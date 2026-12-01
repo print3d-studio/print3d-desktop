@@ -2,247 +2,152 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport" />	
 <title>homepage</title>
-<link rel="stylesheet" type="text/css" href="../include/global.css" />	<!-- ORCA One for all-->
-<link rel="stylesheet" type="text/css" href="./css/home.css" />
-<link rel="stylesheet" type="text/css" href="../print3d/print3d.css" />
-<link rel="stylesheet" type="text/css" href="./css/print3d-home.css" />
-<!-- <link rel="stylesheet" type="text/css" href="./css/dark.css" />	 -->
-
-<script type="text/javascript" src="../include/jquery-3.6.0.min.js"></script>
-<script type="text/javascript" src="../include/json2.js"></script>	
-<script type="text/javascript" src="../include/globalapi.js"></script>	
-
-<link rel="stylesheet" type="text/css" href="../include/swiper/swiper-bundle.min.css" />
-<script type="text/javascript" src="../include/swiper/swiper-bundle.min.js"></script>
-<script type="text/javascript" src="../include/i18n.js"></script>		
-	
-<script type="text/javascript" src="js/home.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(../print3d/fonts/michroma.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6)}
+.lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.body{position:absolute;inset:0;padding:10px 24px 20px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0}
+h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing:.06em}
+.lead{font-size:13.5px;color:var(--mu);margin-top:6px}
+.starts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.st{padding:20px;display:flex;flex-direction:column;gap:10px;min-height:150px;cursor:pointer}
+.st:hover{border-color:rgba(255,255,255,0.22)}
+.st .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,0.06);border:1px solid var(--hl);color:var(--tx)}
+.st b{font-size:15.5px;font-weight:600}.st span{font-size:12.5px;color:var(--mu);line-height:1.45;text-wrap:balance}
+.st.drop{border:1px dashed rgba(255,255,255,0.22);background:rgba(255,255,255,0.025);box-shadow:none}
+.builds{padding:16px 18px;flex:1;min-height:0;display:flex;flex-direction:column}
+.bg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px;overflow-y:auto;min-height:0;padding-right:2px}
+.bg::-webkit-scrollbar{width:0}
+.bd{border-radius:16px;background:var(--sunk);border:1px solid var(--hl);overflow:hidden;cursor:pointer}
+.bd:hover{border-color:rgba(255,255,255,0.22)}
+.bd .th{height:96px;display:grid;place-items:center;background:radial-gradient(160px 90px at 50% 60%,rgba(91,227,138,0.10),transparent 70%)}
+.bd .th img{max-width:100%;max-height:92px;object-fit:contain}
+.bd .meta{padding:10px 12px}.bd .meta b{font-size:13.5px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd .meta span{font-size:11.5px;color:var(--mu)}
+.bd.gone{opacity:.45;cursor:default}
+.emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+.emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:340px;text-wrap:balance;line-height:1.5}
+.pc{padding:16px 18px}
+.note{font-size:13px;color:var(--mu);margin-top:10px;line-height:1.45}
+.cal{padding:16px 18px;flex:1;min-height:0;overflow:hidden}
+.cr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer}
+.cr:first-of-type{border-top:none}
+.cr .ci{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:var(--mu);flex-shrink:0}
+.cr .n{font-size:13.5px}.cr .s{font-size:11.5px;color:var(--mu);margin-top:2px}
+.cr .go{margin-left:auto;white-space:nowrap;flex-shrink:0;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);font-size:12px;display:flex;align-items:center;gap:4px;color:var(--tx)}
+.cr:hover .go{border-color:rgba(255,255,255,0.3)}
+.hide{display:none!important}
+</style>
 </head>
-<body class="p3" onLoad="OnInit()">
-<div id="LeftBoard">
-	<div id="LoginArea">
-
-		<!-- Orca Cloud account -->
-		<div id="OrcaAccount" class="AccountRow" style="display:none" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false"
-			 onClick="OnAccountRowClick('orca')">
-			<span class="AccountAvatar">
-				<img id="UserAvatarIcon" class="AccountAvatarImg" alt="" onerror="OnAvatarLoadError(this)" />
-			</span>
-			<span class="AccountText">
-				<span id="UserName" class="AccountName"></span>
-				<span class="AccountSecondary">Orca Cloud</span>
-			</span>
-			<span class="AccountSignIn" data-i18n="login">Login</span>
-			<svg class="AccountChevron" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-				<path d="M3 4.75L6 7.75L9 4.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-			</svg>
-		</div>
-
-		<!-- Bambu Cloud, a secondary provider folded away under the main account -->
-		<div id="BambuCloudSection">
-			<div id="BambuCloudHeader" tabindex="0" role="button" aria-expanded="false" aria-controls="BambuCloudBody"
-				 onClick="ToggleBambuSection()">
-				<svg class="SectionChevron" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-					<path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-				</svg>
-				<span class="SectionLabel">Bambu Cloud</span>
-				<span id="BambuStatusDot"></span>
-			</div>
-
-			<div id="BambuCloudBody">
-				<div id="BambuAccount" class="AccountRow AccountRowCompact" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false"
-					 onClick="OnAccountRowClick('bambu')">
-					<span class="AccountAvatar">
-						<img id="BambuAvatarIcon" class="AccountAvatarImg" alt="" onerror="OnAvatarLoadError(this)" />
-					</span>
-					<span class="AccountText">
-						<span id="BambuUserName" class="AccountName"></span>
-						<span class="AccountSecondary" data-i18n="not_signed_in">Not signed in</span>
-					</span>
-					<span class="AccountSignIn" data-i18n="login">Login</span>
-					<svg class="AccountChevron" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-						<path d="M3 4.75L6 7.75L9 4.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-					</svg>
-				</div>
-
-				<div id="NoPluginTip">
-					<div id="NoPluginText" class="RedFont"><a class="LinkBtn" onClick="BeginDownloadNetworkPlugin()"></a></div>
-				</div>
-			</div>
-		</div>
-
-		<!-- Shared account menu, anchored under the row it was opened from.
-		     The row already carries the avatar, name and provider, so the menu only
-		     adds the account handle. -->
-		<div id="AccountMenu" role="menu">
-			<div id="AccountMenuHandle" role="presentation"></div>
-			<div id="AccountMenuLogout" role="menuitem" tabindex="0" onClick="OnAccountMenuLogout()">
-				<span id="AccountMenuLogoutIcon"></span>
-				<span data-i18n="log_out">Log Out</span>
-			</div>
-		</div>
-
-	</div>
-
-	<div id="BtnArea">
-		<div menu="recent" class="BtnItem BtnItemSelected" onClick="GotoMenu('recent')">
-			<div data-i18n="recent">Recent</div>
-			<div class="NavArrow icon16"></div>
-		</div>
-		<div menu="orca_cloud" class="BtnItem" style="display:none" onClick="GotoCloud()">
-			<div>OrcaCloud</div>
-			<div class="NavArrow icon16"></div>
-		</div>
-		<div class="BtnItem" style="display:none" onClick="OpenUrlInLocalBrowser('https://orcaslicer.com/wiki')">
-			<div>Wiki</div>
-			<div class="ShortcutIcon icon16"></div>
-		</div>
-	</div>
-</div>
-
-<div id="RightBoard" class="p3-page p3-scroll">
-<div id="ContentBoard" class="p3-mid" board="recent">
-	<h1 class="p3-title" data-i18n="home_title">Home</h1>
-	<p class="p3-lead" data-i18n="home_lead">Every project you open or save shows up here with a picture, so you can get back to it in one click.</p>
-	<div class="p3-open">
-		<div class="p3-card p3-drop" role="button" tabindex="0" onClick="OnClickOpenProject()">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
-			<b data-i18n="open_a_project">Open A Project</b>
-			<span data-i18n="open_a_project_desc">Pick a 3MF, STL, STEP or OBJ file from your computer.</span>
-		</div>
-		<div class="p3-card p3-side">
-			<div class="p3-row"><div><b data-i18n="new_project">New Project</b><span data-i18n="new_project_desc">Start with an empty plate.</span></div>
-				<div class="p3-btn sm" role="button" tabindex="0" onClick="OnClickNewProject()" style="flex:none"><span data-i18n="home_start">Start</span> <span class="chev">&rsaquo;</span></div></div>
-		</div>
-	</div>
-	<div id="MenuArea">
-<!--		<div class="MenuItem" onClick="OnClickModelDepot()">
-			<div class="MenuIcon"><img src="img/i6.png"></div>
-			<div>
-				<div class="trans TextS1" tid="t90">3D Model</div>
-				<div class="MenuDesc trans"  tid="t91">Download 3D Models</div>
-			</div>
-		</div>	-->	
-		<div class="MenuItem" onClick="OnClickNewProject()">
-			<div class="MenuIcon"><img src="img/i4.png"></div>
-			<div>
-				<div class="TextS1" data-i18n="new_project">New Project</div>
-				<div class="MenuDesc" data-i18n="create_new_project">Create new project</div>
-			</div>
-		</div>
-		<div class="MenuItem" onClick="OnClickOpenProject()">
-			<div class="MenuIcon"><img src="img/i5.png"></div>
-			<div>
-				<div class="TextS1" data-i18n="open_project">Open Project</div>
-				<div class="MenuDesc">3mf</div>
-			</div>
-		</div>		
-	</div>
-	
-	<div id="DebugText"></div>	
-	<div id="RecentFileArea">
-		<div id="RecentTitleBlock">
-		    <div id="RecentTitle" data-i18n="your_builds">Your Builds</div>
-			<div id="RecentClearAllBtn" onClick="OnDeleteAllRecentFiles()" data-i18n="clear_all">Clear all</div>
-		</div>
-		<div id="P3Empty" class="p3-card"><b data-i18n="nothing_here_yet">Nothing Here Yet</b><span data-i18n="nothing_here_yet_desc">Open a project or start a new one. It will show up here.</span></div>
-		<div id="FileList">
-			<!-- EXAMPLE GENERATED BLOCK
-			<div class="FileItem" fpath="sPath">
-				<a class="FileTip" title="sPath"></a>
-				<div class="FileImg" >
-					<img src="sImg" onerror="this.onerror=null;this.src=\'img/d.png\';" alt="No Image"/>
-					sLogoBadge
-				</div>
-				<div class="FileNamePack">
-					<div class="FileName TextS1">
-						orca-model.3mf
-					</div>
-				</div>
-				<div class="FileDate">
-					2026/05/27 09:22
-				</div>
-				<div class="FileActions">
-					<div class="FileActionsReveal ButtonStyleRegular ButtonTypeWindow" fpath="btnPath">Show in folder</div>
-					<div class="FileActionsRemove ButtonStyleAlert ButtonTypeWindow" fpath="sPath">
-					<div class="icon16"/></div>
-				</div>
-			</div>
-			-->	
-		</div>
-	</div>
-	
-    <div style="height: 14px;"></div>	
-	<!--
-	<div id="recnet_context_menu">
-		<div id="CT_Delete_Bar" class="CT_Item" onClick="OnDeleteRecentFile()">
-			<div class="CT_Icon CT_Delete"></div>
-			<div class="CT_Text" data-i18n="remove">Remove</div>
-		</div>
-		<div id="CT_Folder_Bar" class="CT_Item " onClick="OnExploreRecentFile()" >
-			<div class="CT_Icon CT_Explore"></div>
-			<div class="CT_Text" data-i18n="open_containing_folder">Open Containing Folder</div>
-		</div>				
+<body>
+<div class="body">
+  <div class="col">
+    <div><h1 id="title">WELCOME BACK</h1><div class="lead" id="lead">Open something to print, or pick up a project.</div></div>
+    <div class="starts">
+      <div class="glass st drop" data-cmd="printed_open_model"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></div><b>Open a Model</b><span>Pick a 3MF, STL, STEP or OBJ from your computer.</span></div>
+      <div class="glass st" data-cmd="homepage_openproject"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div><b>Open a Project</b><span>Pick up a saved project where you left off.</span></div>
     </div>
-	-->	
+    <div class="glass builds" id="projects">
+      <div class="lab">Your projects</div>
+      <div class="bg" id="grid"></div>
+    </div>
+    <div class="glass emp hide" id="noprojects">
+      <svg class="ic" style="color:#6F767B;stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+      <b>No projects yet</b><span>Everything you open or save shows up here with a picture, so you can get back to it in one click.</span>
+    </div>
+  </div>
+  <div class="col">
+    <div class="glass pc"><div class="lab">Printers</div><div class="note">Printer connection is not built yet.</div></div>
+    <div class="glass pc"><div class="lab">Your AI</div><div class="note">AI connection is not built yet.</div></div>
+    <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
+      <div class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow rate</div><div class="s">Makes walls the right thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line sharpness</div><div class="s">Crisp corners at speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="cr" data-cal="temperature"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></div><div><div class="n">Temperature</div><div class="s">Best heat for a new filament</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="cr" data-cal="retraction"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></div><div><div class="n">Retraction</div><div class="s">Stops stringing between parts</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="cr" data-cal="max_volumetric"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 20l7-7M4 20v-5M4 20h5M20 4l-7 7M20 4v5M20 4h-5"/></svg></div><div><div class="n">Max speed</div><div class="s">How fast this filament can flow</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+    </div>
+  </div>
 </div>
+<script>
+// printed Home. Talks to the app (GUI_App::on_... script messages) with Orca's existing
+// homepage commands plus two of printed's own: printed_open_model and printed_calibration.
+(function(){
+  function send(cmd, data){
+    var m = {sequence_id: Math.round(Date.now()/1000), command: cmd};
+    if (data) m.data = data;
+    if (window.wx && typeof window.wx.postMessage === "function") window.wx.postMessage(JSON.stringify(m));
+    else console.log("wx>", JSON.stringify(m));
+  }
+  var CUBE = '<svg viewBox="0 0 24 24" width="64" height="64" class="ic" style="color:#6F767B;stroke-width:1.1"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var images = {};   // the app sends thumbnails once; later lists may leave them out
 
-</div>	
-</body>
-<script type="text/javascript">
-	// PRINT3D: follow the app's light or dark theme, and show the empty state when there are no builds.
-	function P3ApplyTheme(){ document.body.classList.toggle("p3-light", !navigator.userAgent.match(/dark/i)); }
-	P3ApplyTheme(); setInterval(P3ApplyTheme, 1000);
-	(function(){ var show = ShowRecentFileList; ShowRecentFileList = function(list){ show(list);
-		document.body.classList.toggle("p3-empty", !list || !list.length);
-		// Cards read as builds, not files: no extension, and a date without the seconds.
-		$(".FileName").each(function(){ $(this).text($(this).text().replace(/\.3mf$/i, "")); });
-		$(".FileDate").each(function(){ $(this).text($(this).text().replace(/^(.*\d{1,2}:\d{2}):\d{2}$/, "$1")); });
-	}; })();
-	document.body.classList.add("p3-empty");
-	//HandleStudio(TestData);
-    document.onkeydown = function (event) {
-		var e = event || window.event || arguments.callee.caller.arguments[0];
+  // "2026-12-01 13:05:00" -> Today / Yesterday / Nov 28. Anything else (a missing file) is shown as sent.
+  function when(t){
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || "");
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2]-1, +m[3]), now = new Date();
+    var days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - d) / 86400000);
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    return MONTHS[d.getMonth()] + " " + d.getDate() + (d.getFullYear() !== now.getFullYear() ? ", " + d.getFullYear() : "");
+  }
+  function showProjects(list){
+    if (!Array.isArray(list)) list = [];   // an empty list arrives as ""
+    var grid = document.getElementById("grid");
+    grid.textContent = "";
+    list.forEach(function(f){
+      var path = f.path || "", img = f.image || images[path];
+      if (img) images[path] = img;
+      var date = when(f.time), card = document.createElement("div");
+      card.className = "bd" + (date ? "" : " gone");
+      card.title = path;
+      var th = document.createElement("div"); th.className = "th";
+      if (img) { var i = document.createElement("img"); i.src = img; i.alt = ""; i.onerror = function(){ th.innerHTML = CUBE; }; th.appendChild(i); }
+      else th.innerHTML = CUBE;
+      var meta = document.createElement("div"); meta.className = "meta";
+      var b = document.createElement("b"); b.textContent = (f.project_name || "").replace(/\.3mf$/i, "");
+      var s = document.createElement("span"); s.textContent = date || f.time || "";
+      meta.appendChild(b); meta.appendChild(s); card.appendChild(th); card.appendChild(meta);
+      if (date) card.addEventListener("click", function(){ send("homepage_open_recentfile", {path: path}); });
+      grid.appendChild(card);
+    });
+    var none = list.length === 0;
+    document.getElementById("projects").classList.toggle("hide", none);
+    document.getElementById("noprojects").classList.toggle("hide", !none);
+    document.getElementById("title").textContent = none ? "WELCOME TO PRINTED" : "WELCOME BACK";
+    document.getElementById("lead").textContent = none ? "Open a model to make your first print." : "Open something to print, or pick up a project.";
+  }
 
-		if (e.ctrlKey && e.metaKey)
-			OutputKey(e.keyCode, true, false, true);
-		else if (e.ctrlKey)
-			OutputKey(e.keyCode, true, false, false);
-		else if (e.metaKey)
-			OutputKey(e.keyCode, false, false, true);
+  // The app talks back two ways: window.postMessage(obj) and direct calls to these globals.
+  window.HandleStudio = function(v){ if (v && v.command === "get_recent_projects") showProjects(v.response); };
+  window.addEventListener("message", function(e){
+    var v = e.data;
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch (x) { return; } }
+    window.HandleStudio(v);
+  });
+  window.SetCloudMode = function(){};
+  window.SetLoginPanelVisibility = function(){};
+  window.GotoMenu = function(){};
 
-		if (e.shiftKey && e.ctrlKey)
-			OutputKey(e.keyCode, true, true, false);
+  document.addEventListener("click", function(e){
+    var c = e.target.closest("[data-cmd]");
+    if (c) { send(c.getAttribute("data-cmd")); return; }
+    var k = e.target.closest("[data-cal]");
+    if (k) send("printed_calibration", {kind: k.getAttribute("data-cal")});
+  });
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
-		if (e.shiftKey && e.metaKey)
-			OutputKey(e.keyCode, false, true, true);
-
-		if (window.event) {
-			try { e.keyCode = 0; } catch (e) { }
-			e.returnValue = false;
-		}
-	};
-
-	window.addEventListener('mousewheel', function (event) {
-		if (event.ctrlKey === true || event.metaKey) {
-			event.preventDefault();
-		}
-	}, { passive: false });
-
+  showProjects([]);
+  send("get_recent_projects");
+})();
 </script>
+</body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-

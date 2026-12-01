@@ -5647,6 +5647,38 @@ std::string GUI_App::handle_web_request(std::string cmd)
             else if (command_str.compare("homepage_openproject") == 0) {
                 this->request_open_project({});
             }
+            // printed Home: "Open a Model" imports model files onto the plate (Open a Project
+            // above loads a whole project instead).
+            else if (command_str.compare("printed_open_model") == 0) {
+                CallAfter([this] {
+                    if (mainframe == nullptr || plater() == nullptr)
+                        return;
+                    mainframe->select_tab(wxString(TAB_ID_PREPARE));
+                    plater()->add_file();
+                });
+            }
+            // printed Home: the Calibration card opens Orca's calibration tools.
+            else if (command_str.compare("printed_calibration") == 0) {
+                if (root.get_child_optional("data") != boost::none) {
+                    static const std::map<std::string, CalibKind> kinds = {
+                        {"flow_ratio", CalibKind::FlowRatio},
+                        {"pressure_advance", CalibKind::PressureAdvance},
+                        {"temperature", CalibKind::Temperature},
+                        {"retraction", CalibKind::Retraction},
+                        {"max_volumetric", CalibKind::MaxVolumetric},
+                    };
+                    const std::string kind = root.get_child("data").get<std::string>("kind", std::string());
+                    if (const auto it = kinds.find(kind); it != kinds.end()) {
+                        const CalibKind calib = it->second;
+                        CallAfter([this, calib] {
+                            if (mainframe == nullptr)
+                                return;
+                            mainframe->select_tab(wxString(TAB_ID_PREPARE));
+                            mainframe->run_calibration(calib);
+                        });
+                    }
+                }
+            }
             else if (command_str.compare("homepage_open_cloud") == 0) {
                 this->open_orca_cloud();
             }

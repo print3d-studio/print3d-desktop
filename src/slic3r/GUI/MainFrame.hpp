@@ -58,6 +58,7 @@
 class Notebook;
 class BBLTopbar;
 class SideButton;
+class Button;
 class SidePopup;
 class wxLogWindow;
 class wxMenu;
@@ -554,6 +555,7 @@ public:
     mutable int m_print_select{ ePrintAll };
     mutable int m_slice_select{ eSliceAll };
     // Button* m_publish_btn{ nullptr };
+    Button*     m_new_project_btn{ nullptr }; // printed: Home's action in the top bar
     SideButton* m_slice_btn{ nullptr };
     SideButton* m_slice_option_btn{ nullptr };
     SideButton* m_print_btn{ nullptr };

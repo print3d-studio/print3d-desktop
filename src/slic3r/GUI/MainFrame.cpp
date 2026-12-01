@@ -1528,6 +1528,10 @@ void MainFrame::init_tabpanel() {
         wxWindow* panel = m_tabpanel->GetCurrentPage();
         //wxString page_text = m_tabpanel->GetPageText(sel);
         m_last_selected_tab = m_tabpanel->GetSelectedPageName();
+        if (m_new_project_btn != nullptr && m_new_project_btn->IsShown() != (m_last_selected_tab == TAB_ID_HOME)) {
+            m_new_project_btn->Show(m_last_selected_tab == TAB_ID_HOME);
+            fit_tab_labels();
+        }
         if (panel == m_plater) {
             if (m_last_selected_tab == TAB_ID_PREPARE) {
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLVIEWTOOLBAR_3D));
@@ -2368,9 +2372,24 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_slice_option_btn->Enable();
     m_print_option_btn->Enable();
     //sizer->Add(FromDIP(15), 0, 0, 0, 0);
-    sizer->Add(slice_panel);
+    // printed: Home's own action, the green New Project pill. Shown only on the Home tab.
+    m_new_project_btn = new Button(this, _L("New Project"), "p3d_plus_dark", wxNO_BORDER, 16);
+    m_new_project_btn->SetCornerRadius(FromDIP(20));
+    m_new_project_btn->SetFont(Label::Head_14);
+    m_new_project_btn->SetPaddingSize(FromDIP(wxSize(18, 0)));
+    m_new_project_btn->SetIconSpacing(FromDIP(8));
+    m_new_project_btn->SetMinSize(wxSize(-1, FromDIP(40)));
+    m_new_project_btn->SetBackgroundColour(wxColour(5, 6, 7));
+    m_new_project_btn->SetBackgroundColor(StateColor(
+        std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
+        std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
+    m_new_project_btn->SetTextColor(StateColor(std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
+    m_new_project_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { wxGetApp().request_open_project("<new>"); });
+    sizer->Add(m_new_project_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(10));
+
+    sizer->Add(slice_panel, 0, wxALIGN_CENTER_VERTICAL);
     sizer->Add(FromDIP(15), 0, 0, 0, 0);
-    sizer->Add(print_panel);
+    sizer->Add(print_panel, 0, wxALIGN_CENTER_VERTICAL);
     sizer->Add(FromDIP(19), 0, 0, 0, 0);
 
     sizer->Layout();
