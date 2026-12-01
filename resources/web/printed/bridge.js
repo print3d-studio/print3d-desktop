@@ -88,6 +88,10 @@
       else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
       else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
       else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
+      else if (m.type === "store") {
+        // Another page saved something (an alert cleared, a spool added): take it too.
+        if (ready && m.key && store[m.key] !== m.value) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
+      }
       else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }
       else if (m.type === "api") {
         // The app's local API asking what a page would ask (PrintedApi.cpp).

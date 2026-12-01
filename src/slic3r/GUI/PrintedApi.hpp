@@ -23,6 +23,7 @@ namespace GUI {
 //                              "print it" is the confirmation, so no button is pressed.
 //   POST /v1/printer/control   {action: pause | resume}
 //   POST /v1/printer/light     {on}
+//   POST /v1/printer/alerts    {action: clear | ignore | clear_all, id}  (hides them in printed)
 //
 // A print always goes through the Send To Printer window and its checks.
 class PrintedApi

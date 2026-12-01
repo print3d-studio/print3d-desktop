@@ -154,6 +154,14 @@ json tools()
                 {"additionalProperties", {{"type", "string"}}}}}}),
         tool("printed_pause", "Pauses the print that is running."),
         tool("printed_resume", "Resumes a paused print."),
+        tool("printed_alerts",
+             "Clears or ignores the printer's alerts in printed (the alerts are listed in printed_status, each with an "
+             "id). clear hides one until the printer stops reporting it; ignore hides a minor one for good; clear_all "
+             "clears every one. This only tidies printed: it fixes nothing on the printer, so tell the user what the alert "
+             "said first.",
+             {{"action", {{"type", "string"}, {"enum", json::array({"clear", "ignore", "clear_all"})}}},
+              {"id", {{"type", "string"}, {"description", "The alert's id from printed_status. Not needed for clear_all."}}}},
+             json::array({"action"})),
         tool("printed_light", "Turns the printer's light on or off.",
              {{"on", {{"type", "boolean"}, {"description", "true for on, false for off."}}}}, json::array({"on"})),
     });
@@ -178,6 +186,8 @@ json run_tool(const std::string& name, const json& args)
         r = call("POST", "/v1/printer/control", {{"action", "pause"}});
     else if (name == "printed_resume")
         r = call("POST", "/v1/printer/control", {{"action", "resume"}});
+    else if (name == "printed_alerts")
+        r = call("POST", "/v1/printer/alerts", {{"action", args.value("action", std::string())}, {"id", args.value("id", std::string())}});
     else if (name == "printed_light")
         r = call("POST", "/v1/printer/light", {{"on", args.value("on", true)}});
     else

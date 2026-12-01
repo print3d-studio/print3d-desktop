@@ -1685,7 +1685,8 @@ void MainFrame::init_tabpanel() {
         if (command == "printed_open_tab") {
             const std::string id  = data.value("id", std::string());
             const char*       tab = id == "printer" ? TAB_ID_PRINTED_PRINTER : id == "filament" ? TAB_ID_FILAMENT :
-                                    id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME : nullptr;
+                                    id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME :
+                                      id == "settings" ? TAB_ID_PRINTED_SETTINGS : nullptr;
             if (tab != nullptr)
                 select_tab(wxString(tab));
         } else if (command == "printed_open_prefs")

@@ -81,7 +81,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <b>Add your first printer</b><span>It takes about a minute.</span>
       <div class="pill main" style="margin-top:6px" data-tab="printer"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div>
     </div>
-    <div class="glass pc"><div class="lab">Your AI</div><div class="note">AI connection is not built yet.</div></div>
+    <div class="glass pc"><div class="lab">Your AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
     <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
       <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow rate</div><div class="s">Makes walls the right thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line sharpness</div><div class="s">Crisp corners at speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -160,7 +160,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   function showPrinter(){
     if (!window.P3DBridge || !window.P3DHub) return;
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
-    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name]);
+    var nal = s.connected ? (s.alerts || []).length : 0;
+    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name, nal]);
     if (key === lastPrinter) return; lastPrinter = key;
     document.getElementById("printers").classList.toggle("hide", !link.configured);
     document.getElementById("noprinter").classList.toggle("hide", !!link.configured);
@@ -170,9 +171,18 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (busy) { line = (s.state === "PAUSE" ? "Paused" : "Printing") + " \u00b7 " + esc(s.job) + (typeof s.remaining_min === "number" ? " \u00b7 " + mins(s.remaining_min) + " left" : "");
       right = '<div class="pct">' + pct + '<span style="font-family:Inter,sans-serif;font-size:14px">%</span></div>'; }
     else line = '<span class="dot"></span>' + (s.state === "FINISH" ? "Finished" : "Ready");
+    if (nal) line += ' \u00b7 <span style="color:#FF6B5E">' + (nal > 1 ? nal + " Alerts" : "1 Alert") + '</span>';
     document.getElementById("plist").innerHTML = '<div role="button" class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
       '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
   }
+  // Your AI: which AI app is connected (Settings holds the rest).
+  window.P3DAi = function(m){
+    var on = !!(m && m.ai && m.ai.claude_connected);
+    document.getElementById("ailist").innerHTML = '<div role="button" class="pr" data-tab="settings"><div style="min-width:0"><div class="n">' + (on ? "Claude" : "Connect your AI") + '</div><div class="s">' +
+      (on ? '<span class="dot"></span>Connected' : "Tell it what to make and print.") + '</div></div></div>';
+  };
+  var askedAi = false;
+  if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(showPrinter, 1500);
   if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); });
 

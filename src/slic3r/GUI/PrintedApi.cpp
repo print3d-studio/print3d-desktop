@@ -119,7 +119,8 @@ json short_printer(const json& st)
     if (st.contains("alerts") && st["alerts"].is_array())
         for (const json& a : st["alerts"])
             out["alerts"].push_back({{"id", a.value("id", std::string())}, {"level", a.value("level", std::string())},
-                                     {"title", a.value("title", std::string())}, {"detail", a.value("detail", std::string())}});
+                                     {"title", a.value("title", std::string())}, {"detail", a.value("detail", std::string())},
+                                     {"clears", a.value("clears", std::string())}});
     return out;
 }
 
@@ -340,6 +341,14 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (action != "pause" && action != "resume")
             return fail(400, "Only pause and resume can be asked for here.");
         return ask_page("POST", "/api/control", json{{"action", action}}.dump());
+    }
+
+    if (method == "POST" && path == "/v1/printer/alerts") {
+        // Hides alerts in printed, as its Alerts panel does. Nothing is sent to the printer.
+        const std::string action = data.value("action", std::string());
+        if (action != "clear" && action != "ignore" && action != "clear_all")
+            return fail(400, "Ask for clear, ignore or clear_all.");
+        return ask_page("POST", "/api/alerts", json{{"action", action}, {"id", data.value("id", std::string())}}.dump());
     }
 
     if (method == "POST" && path == "/v1/printer/light")

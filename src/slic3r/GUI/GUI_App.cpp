@@ -5671,7 +5671,8 @@ std::string GUI_App::handle_web_request(std::string cmd)
                 if (root.get_child_optional("data") != boost::none) {
                     const std::string id = root.get_child("data").get<std::string>("id", std::string());
                     const char* tab = id == "printer" ? TAB_ID_PRINTED_PRINTER : id == "filament" ? TAB_ID_FILAMENT :
-                                      id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME : nullptr;
+                                      id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME :
+                                      id == "settings" ? TAB_ID_PRINTED_SETTINGS : nullptr;
                     if (tab != nullptr)
                         CallAfter([this, tab] {
                             if (mainframe != nullptr)

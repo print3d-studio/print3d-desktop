@@ -271,6 +271,8 @@ void PrintedHub::on_message(const std::string& text)
         if (!key.empty() && data.contains("value") && data["value"].is_string()) {
             m_data["store"][key] = data["value"];
             save();
+            // Every page keeps its own copy of the saved data; tell the others it changed.
+            broadcast({{"type", "store"}, {"key", key}, {"value", data["value"]}});
         }
     } else if (command == "printed_pref") {
         const std::string key = text_of(data, "key");
