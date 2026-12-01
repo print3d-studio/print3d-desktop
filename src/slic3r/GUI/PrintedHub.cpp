@@ -310,9 +310,13 @@ void PrintedHub::set_job(const json& job, const std::string& file)
     clear_job();
     m_job      = job;
     m_job_file = file;
-    if (m_next_job_auto)
+    if (m_next_job_auto) {
         m_job["auto"] = true;
-    m_next_job_auto = false;
+        if (m_next_job_picks.is_object() && !m_next_job_picks.empty())
+            m_job["picks"] = m_next_job_picks;
+    }
+    m_next_job_auto  = false;
+    m_next_job_picks = json();
     m_last_send     = {{"state", "waiting"}, {"text", "The Send To Printer window is open."}};
 }
 

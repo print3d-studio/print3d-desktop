@@ -125,7 +125,8 @@ json tools()
     return json::array({
         tool("printed_status",
              "What printed and the user's 3D printer are doing right now: the open project, whether the plate is sliced "
-             "(print time, grams), the printer's state, temperatures, progress of a running print, and the spools loaded. "
+             "(print time, grams, and planned_spools: which loaded spool each filament would print from), the printer's state, "
+             "temperatures, progress of a running print, and the spools loaded. "
              "Call this first, and again to follow a slice or a print."),
         tool("printed_filament", "The user's filament library in printed: every spool, its material, colour, grams left, "
                                  "and which spools are loaded in the printer."),
@@ -142,10 +143,15 @@ json tools()
              json::array({"build_plate"})),
         tool("printed_print",
              "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build "
-             "plate, the print time and the filament from printed_status, ask them to check that plate is on the printer "
-             "and the bed is clear, and call this only after they say to print. printed then sends and starts it with no "
-             "button to press, unless something is in the way (printer busy or offline, no matching spool, wrong printer "
-             "model). Call printed_status a few seconds later and read last_send to tell the user how it went."),
+             "plate, the print time, and which spool each filament will print from (planned_spools in printed_status: slot, "
+             "material, colour), ask them to check that plate is on the printer and the bed is clear, and call this only "
+             "after they say to print. To use a different spool than planned, pass spools. printed then sends and starts it "
+             "with no button to press, unless something is in the way (printer busy or offline, no matching spool, wrong "
+             "printer model). Call printed_status a few seconds later and read last_send to tell the user how it went.",
+             {{"spools",
+               {{"type", "object"},
+                {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}."},
+                {"additionalProperties", {{"type", "string"}}}}}}),
         tool("printed_pause", "Pauses the print that is running."),
         tool("printed_resume", "Resumes a paused print."),
         tool("printed_light", "Turns the printer's light on or off.",
@@ -167,7 +173,7 @@ json run_tool(const std::string& name, const json& args)
     else if (name == "printed_slice")
         r = call("POST", "/v1/slice");
     else if (name == "printed_print")
-        r = call("POST", "/v1/print");
+        r = call("POST", "/v1/print", args.contains("spools") && args["spools"].is_object() ? json{{"spools", args["spools"]}} : json::object());
     else if (name == "printed_pause")
         r = call("POST", "/v1/printer/control", {{"action", "pause"}});
     else if (name == "printed_resume")

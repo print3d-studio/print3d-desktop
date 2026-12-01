@@ -70,7 +70,8 @@ public:
     bool has_job() const { return m_job.is_object(); }
     // The next Send To Printer window sends by itself if nothing stands in the way: the user
     // has told their AI to print, which is the confirmation.
-    void send_next_job_unasked() { m_next_job_auto = true; }
+    void send_next_job_unasked(const nlohmann::json& picks = nlohmann::json()) { m_next_job_auto = true; m_next_job_picks = picks; }
+    // The AI named spools for a filament or two: filament index -> slot number (0 = A1).
     // How the last send went, as the window reported it: {state, text}, or null.
     const nlohmann::json& last_send() const { return m_last_send; }
 
@@ -101,6 +102,7 @@ private:
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;
     bool                         m_next_job_auto{false};
+    nlohmann::json               m_next_job_picks;
     nlohmann::json               m_last_send;
     std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer
     int                          m_ask_id{0};

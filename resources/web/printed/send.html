@@ -156,29 +156,13 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     return h ? h + "h " + m + "m" : Math.max(1, m) + "m";
   }
   function grams(g){ g = Number(g) || 0; return (g >= 100 ? Math.round(g) : Math.round(g * 10) / 10) + " g"; }
-  function rgb(c){ var m = /^#?([0-9a-f]{6})/i.exec(String(c || "")); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  var SP = P3DBridge.spools, rgb = SP.rgb, kind = SP.kind, boxSlots = SP.slots, best = SP.best;
   function css(c){ var v = rgb(c); return v ? "rgb(" + v.join(",") + ")" : "#888"; }
-  function far(a, b){ a = rgb(a); b = rgb(b); if (!a || !b) return 1e9; return Math.pow(a[0]-b[0],2) + Math.pow(a[1]-b[1],2) + Math.pow(a[2]-b[2],2); }
-  // "PLA Basic" and "PLA" are the same material as far as matching a spool goes.
-  function kind(t){ return String(t || "").toUpperCase().split(/[\s-]/)[0]; }
-
-  // The first filament box's slots (A1 to A4): the ones the printer can be told to use here.
-  function boxSlots(s){
-    return (s.ams || []).filter(function(a){ return /^A[1-4]$/.test(a.slot); }).map(function(a){
-      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color };
-    });
-  }
-  // Best spool for a filament: same material first, then the closest colour.
-  function best(f, slots){
-    var pick = null, score = 1e12;
-    slots.forEach(function(s){
-      var sc = (kind(s.type) === kind(f.type) ? 0 : 1e10) + far(s.color, f.color);
-      if (sc < score) { score = sc; pick = s; }
-    });
-    return pick;
-  }
+  // Spools named by the user's AI (job.picks: filament index -> slot number): kept as chosen.
+  var asked = {};
 
   function drawJob(){
+    Object.keys(job.picks || {}).forEach(function(k){ var f = parseInt(k, 10), n = parseInt(job.picks[k], 10); if (n >= 0 && n <= 3) { picks[f] = n; touched[f] = true; asked[f] = n; } });
     $("jn").textContent = job.name || "Untitled";
     $("n-time").textContent = clock(job.seconds);
     $("n-grams").textContent = grams(job.grams);
@@ -215,7 +199,8 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       fils.forEach(function(f){
         var cur = picks[f.index];
         var still = slots.some(function(x){ return x.n === cur; });
-        if ((!touched[f.index] || !still) && slots.length) { var b = best(f, slots); picks[f.index] = b ? b.n : undefined; }
+        if (asked[f.index] !== undefined && slots.length) picks[f.index] = asked[f.index];
+        else if ((!touched[f.index] || !still) && slots.length) { var b = best(f, slots); picks[f.index] = b ? b.n : undefined; }
         if (!slots.length) delete picks[f.index];
       });
       var html = "";
@@ -247,6 +232,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else if (busy) block = "Your printer is busy. Send this when it has finished.";
     else if (!fils.length) block = "This plate has nothing to print.";
     else if (!slots.length && fils.length > 1) block = "This print uses " + fils.length + " filaments, and no filament box was found on your printer.";
+    else if (slots.length && fils.some(function(f){ return asked[f.index] !== undefined && picks[f.index] === asked[f.index] && !slots.some(function(x){ return x.n === asked[f.index]; }); })) block = "Slot A" + (asked[fils.filter(function(f){ return asked[f.index] !== undefined && !slots.some(function(x){ return x.n === asked[f.index]; }); })[0].index] + 1) + " has no spool in it. Pick another.";
     else if (slots.length && fils.some(function(f){ return picks[f.index] === undefined; })) block = "Pick a spool for each filament.";
     if (!block && slots.length && fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return sel && kind(sel.type) !== kind(f.type); }))
       warn = "A spool does not match the material this was sliced for.";
@@ -309,7 +295,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   }
   document.addEventListener("click", function(e){
     var sl = e.target.closest("[data-s]");
-    if (sl && view === "review") { var f = parseInt(sl.getAttribute("data-f"), 10); picks[f] = parseInt(sl.getAttribute("data-s"), 10); touched[f] = true; draw(); return; }
+    if (sl && view === "review") { var f = parseInt(sl.getAttribute("data-f"), 10); delete asked[f]; picks[f] = parseInt(sl.getAttribute("data-s"), 10); touched[f] = true; draw(); return; }
     var a = e.target.closest("[data-act]"); if (a) act(a.getAttribute("data-act"));
   });
   document.addEventListener("keydown", function(e){

@@ -50,6 +50,36 @@
     changed();
   }
 
+  // ---- which spool feeds which filament (the Send To Printer window and the local API) ----
+  function rgb(c) { var m = /^#?([0-9a-f]{6})/i.exec(String(c || "")); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function far(a, b) { a = rgb(a); b = rgb(b); if (!a || !b) return 1e9; return Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2); }
+  // "PLA Basic" and "PLA" are the same material as far as matching a spool goes.
+  function kind(t) { return String(t || "").toUpperCase().split(/[\s-]/)[0]; }
+  // The first filament box's slots (A1 to A4): the ones a print can be told to use.
+  function boxSlots(s) {
+    return ((s && s.ams) || []).filter(function (a) { return /^A[1-4]$/.test(a.slot); }).map(function (a) {
+      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain };
+    });
+  }
+  // Best spool for a filament: same material first, then the closest colour.
+  function bestSlot(f, slots) {
+    var pick = null, score = 1e12;
+    slots.forEach(function (x) {
+      var sc = (kind(x.type) === kind(f.type) ? 0 : 1e10) + far(x.color, f.color);
+      if (sc < score) { score = sc; pick = x; }
+    });
+    return pick;
+  }
+  // What the window would pick with nobody choosing: one line per filament.
+  function plan(filaments) {
+    var slots = boxSlots(hub() ? hub().state() : null);
+    return (filaments || []).map(function (f) {
+      var b = slots.length ? bestSlot(f, slots) : null;
+      return { filament: f.index, type: f.type, color: f.color, grams: f.grams, spool: b ? b.slot : null,
+        spool_type: b ? b.type : null, spool_color: b ? b.color : null, same_material: b ? kind(b.type) === kind(f.type) : null };
+    });
+  }
+
   window.P3DBridge = {
     recv: function (m) {
       if (!m) return;
@@ -62,7 +92,8 @@
       else if (m.type === "api") {
         // The app's local API asking what a page would ask (PrintedApi.cpp).
         var st = 503, body = '{"error":"printed is still starting."}';
-        if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"printed could not answer."}'; } }
+        if (ready && hub() && m.path === "/desk/plan") { try { st = 200; body = JSON.stringify({ spools: plan(JSON.parse(m.body || "[]")) }); } catch (e) { st = 400; body = '{"error":"bad request"}'; } }
+        else if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"printed could not answer."}'; } }
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
@@ -75,6 +106,7 @@
     job: function () { return job; },
     // Which AI apps are connected, once asked for with printed_ai_status.
     ai: function () { return ai; },
+    spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
   };

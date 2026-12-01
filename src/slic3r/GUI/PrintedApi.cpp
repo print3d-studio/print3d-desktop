@@ -93,6 +93,36 @@ Answer ask_page(const std::string& method, const std::string& path, const std::s
     return future.get();
 }
 
+// The printer's state, cut down to what someone asking "what is it doing" needs.
+json short_printer(const json& st)
+{
+    if (!st.is_object())
+        return {{"error", "The printer's state is not known yet."}};
+    json out = json::object();
+    for (const char* key : {"printer_name", "connected", "state", "job", "percent", "remaining_min", "layer", "total_layers", "bed", "chamber",
+                            "door", "light", "speed", "ext"})
+        if (st.contains(key))
+            out[key] = st[key];
+    out["nozzles"] = json::array();
+    if (st.contains("nozzles") && st["nozzles"].is_array())
+        for (const json& n : st["nozzles"])
+            out["nozzles"].push_back({{"role", n.value("role", std::string())}, {"temp", n.value("temp", 0)}, {"target", n.value("target", 0)}});
+    out["spools"] = json::array();
+    if (st.contains("ams") && st["ams"].is_array())
+        for (const json& a : st["ams"])
+            out["spools"].push_back({{"slot", a.value("slot", std::string())},
+                                     {"type", a.value("type", std::string())},
+                                     {"color", a.contains("color") ? a["color"] : json()},
+                                     {"percent_left", a.contains("remain") ? a["remain"] : json()},
+                                     {"in_use", a.value("active", false)}});
+    out["alerts"] = json::array();
+    if (st.contains("alerts") && st["alerts"].is_array())
+        for (const json& a : st["alerts"])
+            out["alerts"].push_back({{"id", a.value("id", std::string())}, {"level", a.value("level", std::string())},
+                                     {"title", a.value("title", std::string())}, {"detail", a.value("detail", std::string())}});
+    return out;
+}
+
 fs::path api_file() { return fs::path(data_dir()) / "printed" / "api.json"; }
 
 // Claude Desktop keeps the tools it may start in this file.
@@ -176,7 +206,14 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         json j = json::parse(out.body, nullptr, false);
         if (j.is_object() && j.value("printer_set_up", false)) {
             const Answer p = ask_page("GET", "/api/state", "");
-            j["printer"]   = p.status == 200 ? json::parse(p.body, nullptr, false) : json{{"error", "The printer's state is not known yet."}};
+            j["printer"]   = short_printer(p.status == 200 ? json::parse(p.body, nullptr, false) : json());
+            // Which spool each filament would print from if nobody chooses.
+            if (j["project"].is_object() && j["project"].value("sliced", false)) {
+                const Answer plan = ask_page("POST", "/desk/plan", j["project"]["filaments"].dump());
+                const json   got  = plan.status == 200 ? json::parse(plan.body, nullptr, false) : json();
+                if (got.is_object() && got.contains("spools"))
+                    j["project"]["planned_spools"] = got["spools"];
+            }
         }
         return answer(200, j);
     }
@@ -227,7 +264,18 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     }
 
     if (method == "POST" && path == "/v1/print") {
-        const bool ok = on_gui_wait([] {
+        // Optional: {"spools": {"0": "A3"}}: the spool for a filament, by the filament's number.
+        json picks = json::object();
+        if (data.contains("spools") && data["spools"].is_object())
+            for (const auto& [filament, slot] : data["spools"].items()) {
+                const std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(slot.get<std::string>()) : std::string();
+                const bool        ok   = name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4' && !filament.empty() &&
+                                         filament.find_first_not_of("0123456789") == std::string::npos && filament.size() <= 2;
+                if (!ok)
+                    return fail(400, "Name spools like {\"0\": \"A3\"}: the filament's number from the status, and a slot from A1 to A4.");
+                picks[filament] = name[1] - '1';
+            }
+        const bool ok = on_gui_wait([picks] {
             Plater* p = plater();
             if (p == nullptr)
                 return fail(503, BUSY);
@@ -240,7 +288,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 return fail(409, "The plate is not sliced yet. Slice it first.");
             // The user has told their AI to print; that is the confirmation. The window opens,
             // checks what it always checks, and sends by itself if nothing is in the way.
-            PrintedHub::get().send_next_job_unasked();
+            PrintedHub::get().send_next_job_unasked(picks);
             wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
             return answer(200, {{"ok", true},
                                 {"project", plate},
