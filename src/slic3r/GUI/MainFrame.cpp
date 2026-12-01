@@ -2385,12 +2385,14 @@ wxBoxSizer* MainFrame::create_side_tools()
         std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
     m_new_project_btn->SetTextColor(StateColor(std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
     m_new_project_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { wxGetApp().request_open_project("<new>"); });
-    sizer->Add(m_new_project_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(10));
 
     sizer->Add(slice_panel, 0, wxALIGN_CENTER_VERTICAL);
     sizer->Add(FromDIP(15), 0, 0, 0, 0);
     sizer->Add(print_panel, 0, wxALIGN_CENTER_VERTICAL);
-    sizer->Add(FromDIP(19), 0, 0, 0, 0);
+    sizer->Add(FromDIP(9), 0, 0, 0, 0);
+    // Last, so it sits right beside the gear (Slice and Print are hidden on Home).
+    sizer->Add(m_new_project_btn, 0, wxALIGN_CENTER_VERTICAL);
+    sizer->Add(FromDIP(10), 0, 0, 0, 0);
 
     sizer->Layout();
 
