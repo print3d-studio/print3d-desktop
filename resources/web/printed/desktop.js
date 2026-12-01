@@ -87,7 +87,7 @@
   // ---------- Connect Your Printer ----------
   var CSS = '#p3-connect{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:#050607;' +
     'background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%);font-family:Inter,sans-serif;color:#F4F5F5;overflow:auto}' +
-    '#p3-connect .box{margin:auto;width:520px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px;padding:14px 0}' +
+    '#p3-connect .box{margin:auto;min-height:0!important;width:520px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px!important;padding:14px 0}' +
     '#p3-connect .hero{font-family:Michroma,sans-serif;font-size:21px;letter-spacing:.06em;line-height:1.35}' +
     '#p3-connect .ld{font-size:14px;color:#A3A9AD;line-height:1.5;text-wrap:balance;max-width:460px}' +
     '#p3-connect .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}' +
