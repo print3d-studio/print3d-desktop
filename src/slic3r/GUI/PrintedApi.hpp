@@ -21,6 +21,8 @@ namespace GUI {
 //   POST /v1/print             send the sliced plate and start it, through the Send To Printer
 //                              window and its checks. The AI asks the user in chat first; their
 //                              "print it" is the confirmation, so no button is pressed.
+//   GET  /v1/choices           printers, filaments and qualities that can be picked, by name
+//   POST /v1/printer-preset {printer}, /v1/filament-preset {filament, number}
 //   POST /v1/quality {quality}  pick the quality (process) preset by name
 //   POST /v1/supports {on, kind}  supports on or off; kind: tree | normal
 //   POST /v1/arrange, /v1/clear  arrange the plate; take everything off it

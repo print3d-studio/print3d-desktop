@@ -181,6 +181,135 @@ json settings_json()
     return out;
 }
 
+// Everything an AI app can ask of printed through the connector: what each tool is called,
+// what the AI is told about it, what it takes, and the request it stands for. Written to
+// tools.json beside the key each time the app starts; the connector reads it from there.
+json tool_list()
+{
+    json list = json::array();
+    auto add = [&list](const char* name, const char* method, const char* path, const std::string& description, json properties = json::object(),
+                       json required = json::array(), json body = json(), const char* image = "") {
+        json t = {{"name", name},
+                  {"method", method},
+                  {"path", path},
+                  {"description", description},
+                  {"inputSchema", {{"type", "object"}, {"properties", std::move(properties)}, {"required", std::move(required)}}}};
+        if (body.is_object())
+            t["body"] = std::move(body);
+        if (image[0] != 0)
+            t["image"] = image;
+        list.push_back(std::move(t));
+    };
+    const json text = {{"type", "string"}};
+    auto described = [](const char* type, const char* what) { return json{{"type", type}, {"description", what}}; };
+
+    add("printed_status", "GET", "/v1/status",
+        "What printed and the user's 3D printer are doing right now: the open project, whether the plate is sliced (print time, grams, "
+        "and planned_spools: which loaded spool each filament would print from), the settings (printer, filament, quality, supports), "
+        "the printer's state, temperatures, progress of a running print, the spools loaded and any alerts. Call this first, and again "
+        "to follow a slice or a print.");
+    add("printed_camera", "GET", "/v1/camera",
+        "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check the bed is clear before a "
+        "print, or how a running print looks.", json::object(), json::array(), json(), "jpeg_base64");
+    add("printed_filament", "GET", "/v1/filament",
+        "The user's filament library in printed: every spool, its material, colour, grams left, and which spools are loaded in the printer.");
+    add("printed_choices", "GET", "/v1/choices",
+        "The printers, filament types and print qualities that can be chosen in printed right now, by name. Read this before "
+        "printed_set_printer, printed_set_filament or printed_set_quality.");
+    add("printed_open_model", "POST", "/v1/open",
+        "Opens a 3D model file that is on this computer in printed and puts it on the plate. Takes the full path of an STL, 3MF, STEP or "
+        "OBJ file. To print something you designed, save it as a file first, then open it.",
+        {{"path", described("string", "Full path of the model file on this computer.")}}, json::array({"path"}));
+    add("printed_clear_plate", "POST", "/v1/clear",
+        "Takes every model off the plate. Ask the user first if the models are not ones you put there.");
+    add("printed_arrange", "POST", "/v1/arrange", "Arranges everything on the plate so it fits and nothing overlaps. Slice again afterwards.");
+    add("printed_set_printer", "POST", "/v1/printer-preset",
+        "Chooses which printer the plate is prepared for, by name from printed_choices. It must be the printer the print will be sent "
+        "to. printed switches the filament and quality to ones that fit it. Slice again afterwards.",
+        {{"printer", described("string", "One of the printer names in printed_choices.")}}, json::array({"printer"}));
+    add("printed_set_filament", "POST", "/v1/filament-preset",
+        "Chooses the filament type the plate is sliced for (material and brand profile, which sets temperatures and speeds), by name "
+        "from printed_choices. It should match the spool the print will use. Slice again afterwards.",
+        {{"filament", described("string", "One of the filament names in printed_choices.")},
+         {"number", described("integer", "Optional. Which of the project's filaments to change, counting from 0. Leave out for the first.")}},
+        json::array({"filament"}));
+    add("printed_set_build_plate", "POST", "/v1/plate",
+        "Chooses the build plate the print is sliced for. It must match the plate that is really on the printer: printed cannot see "
+        "the plate's kind for itself, so ask the user if you are not sure. Slice again afterwards.",
+        {{"build_plate", described("string", "Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.")}},
+        json::array({"build_plate"}));
+    add("printed_set_quality", "POST", "/v1/quality",
+        "Picks the print quality (layer height and speed profile) by name. The names that fit this printer are in printed_status under "
+        "settings.qualities. Slice again afterwards.",
+        {{"quality", described("string", "One of the names in settings.qualities.")}}, json::array({"quality"}));
+    add("printed_set_supports", "POST", "/v1/supports",
+        "Turns supports on or off for the plate. Use them for overhangs that would print in mid-air. Slice again afterwards.",
+        {{"on", {{"type", "boolean"}}}, {"kind", {{"type", "string"}, {"enum", json::array({"tree", "normal"})}, {"description", "Optional. tree is the usual choice."}}}},
+        json::array({"on"}));
+    add("printed_slice", "POST", "/v1/slice",
+        "Slices the current plate with the printer, filament and quality chosen in printed. Slicing takes from seconds to minutes: call "
+        "printed_status until it says the plate is sliced.");
+    add("printed_print", "POST", "/v1/print",
+        "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build plate, the print "
+        "time, and which spool each filament will print from (planned_spools in printed_status: slot, material, colour), say whether "
+        "the bed looks clear in printed_camera, and call this only after they say to print. To use a different spool than planned, "
+        "pass spools. printed then sends and starts it with no button to press, unless something is in the way (printer busy or "
+        "offline, no matching spool, wrong printer model). Call printed_status a few seconds later and read last_send to tell the user "
+        "how it went.",
+        {{"spools",
+          {{"type", "object"},
+           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}."},
+           {"additionalProperties", text}}}});
+    add("printed_pause", "POST", "/v1/printer/control", "Pauses the print that is running.", json::object(), json::array(), {{"action", "pause"}});
+    add("printed_resume", "POST", "/v1/printer/control", "Resumes a paused print.", json::object(), json::array(), {{"action", "resume"}});
+    add("printed_stop", "POST", "/v1/printer/control",
+        "Stops the print that is running, for good: it cannot be resumed and the part is lost. ALWAYS ask the user first, unless they "
+        "have just told you to stop it.", json::object(), json::array(), {{"action", "stop"}});
+    add("printed_alerts", "POST", "/v1/printer/alerts",
+        "Clears or ignores the printer's alerts in printed (the alerts are listed in printed_status, each with an id). clear hides one "
+        "until the printer stops reporting it; ignore hides a minor one for good; clear_all clears every one. This only tidies "
+        "printed: it fixes nothing on the printer, so tell the user what the alert said first.",
+        {{"action", {{"type", "string"}, {"enum", json::array({"clear", "ignore", "clear_all"})}}},
+         {"id", described("string", "The alert's id from printed_status. Not needed for clear_all.")}},
+        json::array({"action"}));
+    add("printed_light", "POST", "/v1/printer/light", "Turns the printer's light on or off.",
+        {{"on", described("boolean", "true for on, false for off.")}}, json::array({"on"}));
+    return list;
+}
+
+// The names that can be picked right now: printers set up in printed, and the filaments and
+// qualities that fit the chosen printer. GUI thread.
+json choices_json()
+{
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    json          out    = {{"printers", json::array()}, {"filaments", json::array()}, {"qualities", json::array()}};
+    for (size_t i = 0; i < bundle.printers.size(); ++i) {
+        const Preset& preset = bundle.printers.preset(i);
+        if (preset.is_visible && !preset.is_default)
+            out["printers"].push_back(preset.name);
+    }
+    for (size_t i = 0; i < bundle.filaments.size(); ++i) {
+        const Preset& preset = bundle.filaments.preset(i);
+        if (preset.is_visible && preset.is_compatible && !preset.is_default)
+            out["filaments"].push_back(preset.name);
+    }
+    for (size_t i = 0; i < bundle.prints.size(); ++i) {
+        const Preset& preset = bundle.prints.preset(i);
+        if (preset.is_visible && preset.is_compatible && !preset.is_default)
+            out["qualities"].push_back(preset.name);
+    }
+    out["chosen"] = {{"printer", bundle.printers.get_selected_preset_name()}, {"filaments", bundle.filament_presets}, {"quality", bundle.prints.get_selected_preset_name()}};
+    return out;
+}
+
+bool listed(const json& names, const std::string& name)
+{
+    for (const json& n : names)
+        if (n.is_string() && n.get<std::string>() == name)
+            return true;
+    return false;
+}
+
 } // namespace
 
 PrintedApi& PrintedApi::get()
@@ -231,6 +360,9 @@ void PrintedApi::start()
         }
         boost::system::error_code ec;
         fs::permissions(file, fs::owner_read | fs::owner_write, ec);
+        // What the connector may offer an AI app (see tool_list above).
+        boost::nowide::ofstream tools((file.parent_path() / "tools.json").string(), std::ios::trunc);
+        tools << json{{"tools", tool_list()}}.dump(-1, ' ', false, json::error_handler_t::replace);
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "printed API: could not write its key: " << e.what();
     }
@@ -396,6 +528,63 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}, {"message", "The build plate is set. Slice the plate again before printing."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "GET" && path == "/v1/choices") {
+        const bool ok = on_gui_wait([] { return answer(200, choices_json()); }, out, 10);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/printer-preset") {
+        const std::string name = data.value("printer", std::string());
+        const bool ok = on_gui_wait([name] {
+            Plater* p   = plater();
+            Tab*    tab = wxGetApp().get_tab(Preset::TYPE_PRINTER);
+            if (p == nullptr || tab == nullptr)
+                return fail(503, BUSY);
+            if (p->is_background_process_slicing())
+                return fail(409, "printed is slicing. Try again when it has finished.");
+            const json have = choices_json();
+            if (!listed(have["printers"], name))
+                return answer(400, {{"error", "There is no printer by that name in printed. Use one of the names in printers."}, {"printers", have["printers"]}});
+            if (!tab->select_preset(name))
+                return fail(409, "printed did not switch the printer.");
+            p->on_config_change(wxGetApp().preset_bundle->full_config());
+            return answer(200, {{"ok", true}, {"settings", settings_json()}, {"project", printed_plate_json(p)},
+                                {"message", "Printer set. The filament and quality were switched to ones that fit it. Slice the plate again before printing."}});
+        }, out, 30);
+        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
+    }
+
+    if (method == "POST" && path == "/v1/filament-preset") {
+        const std::string name   = data.value("filament", std::string());
+        const int         number = data.contains("number") && data["number"].is_number_integer() ? data["number"].get<int>() : 0;
+        const bool ok = on_gui_wait([name, number] {
+            Plater* p   = plater();
+            Tab*    tab = wxGetApp().get_tab(Preset::TYPE_FILAMENT);
+            if (p == nullptr || tab == nullptr)
+                return fail(503, BUSY);
+            if (p->is_background_process_slicing())
+                return fail(409, "printed is slicing. Try again when it has finished.");
+            PresetBundle& bundle = *wxGetApp().preset_bundle;
+            const json    have   = choices_json();
+            if (!listed(have["filaments"], name))
+                return answer(400, {{"error", "There is no filament by that name for this printer. Use one of the names in filaments."}, {"filaments", have["filaments"]}});
+            if (number < 0 || number >= static_cast<int>(bundle.filament_presets.size()))
+                return fail(400, "This project has " + std::to_string(bundle.filament_presets.size()) + " filament(s); count from 0.");
+            // What picking a filament in Prepare's Filament list does.
+            bundle.set_filament_preset(static_cast<size_t>(number), name);
+            p->update_project_dirty_from_presets();
+            bundle.export_selections(*wxGetApp().app_config);
+            p->sidebar().update_dynamic_filament_list();
+            p->on_filament_change(static_cast<size_t>(number));
+            if (bundle.filament_presets.size() <= 1)
+                tab->select_preset(name);
+            p->on_config_change(bundle.full_config());
+            p->sidebar().update_all_preset_comboboxes();
+            return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Filament set. Slice the plate again before printing."}});
+        }, out, 30);
+        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
     }
 
     if (method == "POST" && path == "/v1/quality") {

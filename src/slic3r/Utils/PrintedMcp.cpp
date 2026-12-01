@@ -12,11 +12,16 @@
 
 #include <nlohmann/json.hpp>
 
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <mutex>
 #include <string>
+#include <thread>
 
 namespace Slic3r {
 
@@ -113,122 +118,83 @@ Reply call(const std::string& method, const std::string& path, const json& body 
     return reply;
 }
 
-json tool(const char* name, const char* description, json properties = json::object(), json required = json::array())
+// What the connector can do is written down by the app itself, in tools.json beside its key
+// (PrintedApi.cpp): each tool's name, description and inputs for the AI, and the request it
+// stands for. So a newer printed brings new tools without this helper being restarted.
+std::string tools_file()
 {
-    return {{"name", name},
-            {"description", description},
-            {"inputSchema", {{"type", "object"}, {"properties", std::move(properties)}, {"required", std::move(required)}}}};
+    std::string file = api_file();
+    const size_t at  = file.rfind("api.json");
+    return at == std::string::npos ? file + ".tools" : file.substr(0, at) + "tools.json";
 }
 
+std::string read_tools_text()
+{
+    std::ifstream in(tools_file());
+    if (!in.good())
+        return {};
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+json load_tools()
+{
+    const json j = json::parse(read_tools_text(), nullptr, false);
+    if (j.is_object() && j.contains("tools") && j["tools"].is_array() && !j["tools"].empty())
+        return j["tools"];
+    // printed has never been opened on this computer: one tool, which says so when called.
+    return json::array({{{"name", "printed_status"},
+                         {"description", "What printed and the user's 3D printer are doing right now. printed must be open on this computer."},
+                         {"inputSchema", {{"type", "object"}, {"properties", json::object()}, {"required", json::array()}}},
+                         {"method", "GET"},
+                         {"path", "/v1/status"}}});
+}
+
+// The list as an AI app wants it: no word of how a tool is carried out.
 json tools()
 {
-    return json::array({
-        tool("printed_status",
-             "What printed and the user's 3D printer are doing right now: the open project, whether the plate is sliced "
-             "(print time, grams, and planned_spools: which loaded spool each filament would print from), the settings (printer, "
-             "filament, quality, supports), the printer's state, "
-             "temperatures, progress of a running print, and the spools loaded. "
-             "Call this first, and again to follow a slice or a print."),
-        tool("printed_filament", "The user's filament library in printed: every spool, its material, colour, grams left, "
-                                 "and which spools are loaded in the printer."),
-        tool("printed_open_model",
-             "Opens a 3D model file that is on this computer in printed and puts it on the plate. Takes the full path of "
-             "an STL, 3MF, STEP or OBJ file. To print something you designed, save it as a file first, then open it.",
-             {{"path", {{"type", "string"}, {"description", "Full path of the model file on this computer."}}}}, json::array({"path"})),
-        tool("printed_slice", "Slices the current plate with the printer, filament and quality chosen in printed. Slicing "
-                              "takes from seconds to minutes: call printed_status until it says the plate is sliced."),
-        tool("printed_set_build_plate",
-             "Chooses the build plate the print is sliced for. It must match the plate that is really on the printer: "
-             "printed cannot see the bed, so ask the user if you are not sure. Slice again afterwards.",
-             {{"build_plate", {{"type", "string"}, {"description", "Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack."}}}},
-             json::array({"build_plate"})),
-        tool("printed_print",
-             "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build "
-             "plate, the print time, and which spool each filament will print from (planned_spools in printed_status: slot, "
-             "material, colour), ask them to check that plate is on the printer and the bed is clear, and call this only "
-             "after they say to print. To use a different spool than planned, pass spools. printed then sends and starts it "
-             "with no button to press, unless something is in the way (printer busy or offline, no matching spool, wrong "
-             "printer model). Call printed_status a few seconds later and read last_send to tell the user how it went.",
-             {{"spools",
-               {{"type", "object"},
-                {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}."},
-                {"additionalProperties", {{"type", "string"}}}}}}),
-        tool("printed_set_quality",
-             "Picks the print quality (layer height and speed profile) by name. The names that fit this printer are in "
-             "printed_status under settings.qualities. Slice again afterwards.",
-             {{"quality", {{"type", "string"}, {"description", "One of the names in settings.qualities."}}}}, json::array({"quality"})),
-        tool("printed_set_supports",
-             "Turns supports on or off for the plate. Use them for overhangs that would print in mid-air. Slice again afterwards.",
-             {{"on", {{"type", "boolean"}}}, {"kind", {{"type", "string"}, {"enum", json::array({"tree", "normal"})}, {"description", "Optional. tree is the usual choice."}}}},
-             json::array({"on"})),
-        tool("printed_arrange", "Arranges everything on the plate so it fits and nothing overlaps. Slice again afterwards."),
-        tool("printed_clear_plate", "Takes every model off the plate. Ask the user first if the models are not ones you put there."),
-        tool("printed_pause", "Pauses the print that is running."),
-        tool("printed_stop", "Stops the print that is running, for good: it cannot be resumed and the part is lost. ALWAYS ask the user first, "
-                             "unless they have just told you to stop it."),
-        tool("printed_resume", "Resumes a paused print."),
-        tool("printed_camera", "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check "
-                               "the bed is clear before a print, or how a running print looks."),
-        tool("printed_alerts",
-             "Clears or ignores the printer's alerts in printed (the alerts are listed in printed_status, each with an "
-             "id). clear hides one until the printer stops reporting it; ignore hides a minor one for good; clear_all "
-             "clears every one. This only tidies printed: it fixes nothing on the printer, so tell the user what the alert "
-             "said first.",
-             {{"action", {{"type", "string"}, {"enum", json::array({"clear", "ignore", "clear_all"})}}},
-              {"id", {{"type", "string"}, {"description", "The alert's id from printed_status. Not needed for clear_all."}}}},
-             json::array({"action"})),
-        tool("printed_light", "Turns the printer's light on or off.",
-             {{"on", {{"type", "boolean"}, {"description", "true for on, false for off."}}}}, json::array({"on"})),
-    });
+    json out = json::array();
+    for (const json& t : load_tools())
+        if (t.is_object() && t.contains("name"))
+            out.push_back({{"name", t["name"]},
+                           {"description", t.value("description", std::string())},
+                           {"inputSchema", t.contains("inputSchema") ? t["inputSchema"] : json{{"type", "object"}, {"properties", json::object()}}}});
+    return out;
+}
+
+json text_result(const std::string& text, bool error)
+{
+    return {{"content", json::array({{{"type", "text"}, {"text", text}}})}, {"isError", error}};
 }
 
 json run_tool(const std::string& name, const json& args)
 {
-    Reply r;
-    if (name == "printed_camera") {
-        r = call("GET", "/v1/camera");
-        if (r.ok() && r.body.is_object() && r.body.contains("jpeg_base64"))
-            return {{"content", json::array({{{"type", "image"}, {"data", r.body["jpeg_base64"]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
-        return {{"content", json::array({{{"type", "text"}, {"text", r.text()}}})}, {"isError", true}};
+    for (const json& t : load_tools()) {
+        if (!t.is_object() || t.value("name", std::string()) != name)
+            continue;
+        const std::string method = t.value("method", std::string("GET"));
+        const std::string path   = t.value("path", std::string());
+        if (path.rfind("/v1/", 0) != 0)
+            break;
+        // What the AI passed, with anything the tool always sends laid over it.
+        json body = args.is_object() ? args : json::object();
+        if (t.contains("body") && t["body"].is_object())
+            for (const auto& [key, value] : t["body"].items())
+                body[key] = value;
+        const Reply r = call(method, path, method == "POST" ? body : json());
+        const std::string image = t.value("image", std::string());
+        if (!image.empty() && r.ok() && r.body.is_object() && r.body.contains(image) && r.body[image].is_string())
+            return {{"content", json::array({{{"type", "image"}, {"data", r.body[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+        return text_result(r.text(), !r.ok());
     }
-    if (name == "printed_status")
-        r = call("GET", "/v1/status");
-    else if (name == "printed_filament")
-        r = call("GET", "/v1/filament");
-    else if (name == "printed_open_model")
-        r = call("POST", "/v1/open", {{"path", args.value("path", std::string())}});
-    else if (name == "printed_set_build_plate")
-        r = call("POST", "/v1/plate", {{"build_plate", args.value("build_plate", std::string())}});
-    else if (name == "printed_slice")
-        r = call("POST", "/v1/slice");
-    else if (name == "printed_print")
-        r = call("POST", "/v1/print", args.contains("spools") && args["spools"].is_object() ? json{{"spools", args["spools"]}} : json::object());
-    else if (name == "printed_set_quality")
-        r = call("POST", "/v1/quality", {{"quality", args.value("quality", std::string())}});
-    else if (name == "printed_set_supports")
-        r = call("POST", "/v1/supports", args.contains("kind") ? json{{"on", args.value("on", false)}, {"kind", args.value("kind", std::string())}} : json{{"on", args.value("on", false)}});
-    else if (name == "printed_arrange")
-        r = call("POST", "/v1/arrange");
-    else if (name == "printed_clear_plate")
-        r = call("POST", "/v1/clear");
-    else if (name == "printed_stop")
-        r = call("POST", "/v1/printer/control", {{"action", "stop"}});
-    else if (name == "printed_pause")
-        r = call("POST", "/v1/printer/control", {{"action", "pause"}});
-    else if (name == "printed_resume")
-        r = call("POST", "/v1/printer/control", {{"action", "resume"}});
-    else if (name == "printed_alerts")
-        r = call("POST", "/v1/printer/alerts", {{"action", args.value("action", std::string())}, {"id", args.value("id", std::string())}});
-    else if (name == "printed_light")
-        r = call("POST", "/v1/printer/light", {{"on", args.value("on", true)}});
-    else
-        return {{"content", json::array({{{"type", "text"}, {"text", "printed has no tool called " + name + "."}}})}, {"isError", true}};
-    return {{"content", json::array({{{"type", "text"}, {"text", r.text()}}})}, {"isError", !r.ok()}};
+    return text_result("printed has no tool called " + name + ".", true);
 }
+
+std::mutex g_out;
 
 void send(const json& message)
 {
     // One message per line; "replace" keeps a stray byte from stopping the whole connector.
+    std::lock_guard<std::mutex> lock(g_out);
     std::cout << message.dump(-1, ' ', false, json::error_handler_t::replace) << "\n" << std::flush;
 }
 
@@ -237,6 +203,20 @@ void send(const json& message)
 int printed_mcp_main()
 {
     std::ios::sync_with_stdio(false);
+    // A newer printed writes a new list of tools: tell the AI app to read it again.
+    std::atomic<bool> ready{false};
+    std::thread([&ready] {
+        std::string seen = read_tools_text();
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::seconds(3));
+            const std::string now = read_tools_text();
+            if (now == seen || now.empty())
+                continue;
+            seen = now;
+            if (ready.load())
+                send({{"jsonrpc", "2.0"}, {"method", "notifications/tools/list_changed"}});
+        }
+    }).detach();
     std::string line;
     while (std::getline(std::cin, line)) {
         if (line.empty() || line == "\r")
@@ -247,6 +227,8 @@ int printed_mcp_main()
             continue;
         }
         const std::string method = msg.value("method", std::string());
+        if (method == "notifications/initialized")
+            ready.store(true);
         if (!msg.contains("id") || msg["id"].is_null())
             continue; // a notification (or a reply): nothing to answer
         const json id     = msg["id"];
@@ -255,7 +237,7 @@ int printed_mcp_main()
         try {
             if (method == "initialize") {
                 result = {{"protocolVersion", params.value("protocolVersion", std::string("2024-11-05"))},
-                          {"capabilities", {{"tools", json::object()}}},
+                          {"capabilities", {{"tools", {{"listChanged", true}}}}},
                           {"serverInfo", {{"name", "printed"}, {"version", "1"}}},
                           {"instructions",
                            "printed is the user's 3D printing app: slicer, printer control and filament library. Starting a "

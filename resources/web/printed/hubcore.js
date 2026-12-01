@@ -133,6 +133,18 @@
     }
     if ((mod === "07" || mod === "12") && slot && w[3] === "0001")
       return { title: "Filament ran out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
+    // The system group (05) says which part it is in its second block.
+    if (mod === "05" && w.length === 4) {
+      var sys = {
+        "0100": ["Video problem", "The printer's camera or its recording reported a problem."],
+        "0200": ["Network problem", "The printer reported a problem with its network connection."],
+        "0300": ["Printer system problem", "The printer's main system reported a problem."],
+        "0400": ["Print file problem", "The printer had trouble with the print file it was given."],
+        "0500": ["Printer system problem", "The printer's control board reported a problem."],
+        "0600": ["Print head camera problem", "The camera on the print head is not answering."]
+      }[w[1]];
+      if (sys) return { title: sys[0], detail: sys[1], clears: "The printer's screen says what to do. Clear it there.", level: level };
+    }
     var t = {
       "03": ["Printer reported a problem", "Something with heating, fans or movement."],
       "05": ["Printer reported a problem", "Something with storage, Wi-Fi or the camera."],
