@@ -242,6 +242,8 @@ void PrintedHub::on_message(const std::string& text)
     }
 }
 
+void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }
+
 PrintedWebPage::PrintedWebPage(wxWindow* parent, const std::string& page) : wxPanel(parent, wxID_ANY)
 {
     SetBackgroundColour(wxColour(5, 6, 7));

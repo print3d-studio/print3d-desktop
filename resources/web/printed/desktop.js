@@ -90,6 +90,7 @@
     '#p3-connect .box{margin:auto;min-height:0!important;width:520px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px!important;padding:14px 0}' +
     '#p3-connect .hero{font-family:Michroma,sans-serif;font-size:21px;letter-spacing:.06em;line-height:1.35}' +
     '#p3-connect .ld{font-size:14px;color:#A3A9AD;line-height:1.5;text-wrap:balance;max-width:460px}' +
+    '#p3-connect .pick{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#5BE38A;margin-bottom:-4px}' +
     '#p3-connect .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}' +
     '#p3-connect .tile{border-radius:16px;padding:10px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600}' +
     '#p3-connect .tile svg{width:54px;height:54px}' +
@@ -114,7 +115,7 @@
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
       '<div class="ld">Two switches on the printer\'s screen, then type the address and code it shows.</div>' +
-      '<div class="tiles">' + tiles + '</div>' +
+      '<div class="pick">Which printer is it?</div><div class="tiles">' + tiles + '</div>' +
       '<div class="hs"><b>1</b>Settings, then Network, then turn on LAN Only Mode</div>' +
       '<div class="hs"><b>2</b>Turn on Developer Mode</div>' +
       '<div class="row"><label>Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
@@ -129,11 +130,15 @@
     });
     ["p3-host", "p3-code"].forEach(function (id) { document.getElementById(id).addEventListener("input", refresh); });
     document.getElementById("p3-go").addEventListener("click", connect);
+    refresh();
     ov.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
   }
   function refresh() {
-    var ok = model && document.getElementById("p3-host").value.trim() && document.getElementById("p3-code").value.trim().length >= 6 && !busy;
+    var host = document.getElementById("p3-host").value.trim(), code = document.getElementById("p3-code").value.trim();
+    var ok = model && host && code.length >= 6 && !busy;
     document.getElementById("p3-go").classList.toggle("off", !ok);
+    // Say what is still missing, so a greyed-out button is never a puzzle.
+    if (!busy) document.getElementById("p3-msg").textContent = ok ? "" : (!model ? "Pick your printer above." : !host ? "Type the printer's address." : "Type the access code.");
   }
   function error(text) { var e = document.getElementById("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {

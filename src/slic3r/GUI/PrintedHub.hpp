@@ -38,6 +38,9 @@ public:
     // One message from a page (window.wx.postMessage), as JSON text.
     void on_message(const std::string& text);
 
+    // Tells the pages a button in the app's own top bar was pressed, such as "add_filament".
+    void action(const std::string& name);
+
 private:
     PrintedHub();
 

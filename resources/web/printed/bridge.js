@@ -7,7 +7,7 @@
 // connection to the printer.
 //   page -> app   window.wx.postMessage({command, data}): printed_hello, printed_connect,
 //                 printed_finish, printed_forget, printed_publish, printed_save
-//   app -> page   P3DBridge.recv({type: init | link | report, ...})
+//   app -> page   P3DBridge.recv({type: init | link | report | action, ...})
 (function () {
   "use strict";
   var store = {}, info = { model: "", ams: true, host: "", configured: false };
@@ -52,6 +52,7 @@
       if (m.type === "init") { if (!ready) start(m); else { if (m.info) info = m.info; if (m.link) link = m.link; tellHub(false); changed(); } }
       else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
       else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
+      else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
     },
     post: post,
     link: function () { return link; },

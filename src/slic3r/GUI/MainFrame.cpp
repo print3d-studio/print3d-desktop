@@ -1529,9 +1529,15 @@ void MainFrame::init_tabpanel() {
         wxWindow* panel = m_tabpanel->GetCurrentPage();
         //wxString page_text = m_tabpanel->GetPageText(sel);
         m_last_selected_tab = m_tabpanel->GetSelectedPageName();
-        if (m_new_project_btn != nullptr && m_new_project_btn->IsShown() != (m_last_selected_tab == TAB_ID_HOME)) {
-            m_new_project_btn->Show(m_last_selected_tab == TAB_ID_HOME);
-            fit_tab_labels();
+        // printed: the green pill in the top bar is the current page's own action.
+        if (m_new_project_btn != nullptr) {
+            const bool     home = m_last_selected_tab == TAB_ID_HOME, filament = m_last_selected_tab == TAB_ID_FILAMENT;
+            const wxString label = filament ? _L("Add Filament") : _L("New Project");
+            if (m_new_project_btn->IsShown() != (home || filament) || m_new_project_btn->GetLabel() != label) {
+                m_new_project_btn->SetLabel(label);
+                m_new_project_btn->Show(home || filament);
+                fit_tab_labels();
+            }
         }
         if (panel == m_plater) {
             if (m_last_selected_tab == TAB_ID_PREPARE) {
@@ -1659,21 +1665,9 @@ void MainFrame::init_tabpanel() {
     // still selects them by id.
     m_tabpanel->AddPage(TAB_ID_PRINTED_PRINTER, new PrintedWebPage(m_tabpanel, "printer.html"), _L("Printer"), "p3d_tab_printer");
 
-    // printed: the Filament tab. The library itself is build step 7; until then the page says so
-    // plainly rather than showing a design that does nothing.
-    {
-        auto* page = new wxPanel(m_tabpanel, wxID_ANY);
-        page->SetBackgroundColour(wxColour(5, 6, 7));
-        auto* text = new wxStaticText(page, wxID_ANY, _L("The filament library is not built yet."));
-        text->SetForegroundColour(wxColour(163, 169, 173));
-        text->SetFont(Label::Body_14);
-        auto* sizer = new wxBoxSizer(wxVERTICAL);
-        sizer->AddStretchSpacer(1);
-        sizer->Add(text, 0, wxALIGN_CENTER_HORIZONTAL);
-        sizer->AddStretchSpacer(1);
-        page->SetSizer(sizer);
-        m_tabpanel->AddPage(TAB_ID_FILAMENT, page, _L("Filament"), "p3d_tab_filament");
-    }
+    // printed: the Filament tab, the spool library (the phone app's library data, laid out
+    // for the desktop).
+    m_tabpanel->AddPage(TAB_ID_FILAMENT, new PrintedWebPage(m_tabpanel, "filament.html"), _L("Filament"), "p3d_tab_filament");
 
     // printed: the gear opens Settings. Orca's Preferences stand in until the Settings page
     // (build step 8) exists.
@@ -2390,7 +2384,12 @@ wxBoxSizer* MainFrame::create_side_tools()
         std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
         std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
     m_new_project_btn->SetTextColor(StateColor(std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
-    m_new_project_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { wxGetApp().request_open_project("<new>"); });
+    m_new_project_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (m_last_selected_tab == TAB_ID_FILAMENT)
+            PrintedHub::get().action("add_filament");
+        else
+            wxGetApp().request_open_project("<new>");
+    });
 
     sizer->Add(slice_panel, 0, wxALIGN_CENTER_VERTICAL);
     sizer->Add(FromDIP(15), 0, 0, 0, 0);

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>printed Filament</title>
+<script src="bridge.js"></script><script src="hubcore.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--rd:#FF6B5E;--am:#F5B759;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6)}
+.lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.body{position:absolute;inset:0;padding:8px 22px 20px;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;gap:16px}
+.hd h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing:.06em}
+.hd p{font-size:13.5px;color:var(--mu);margin-top:6px}
+.stats{display:flex;gap:12px}
+.stat{padding:14px 18px;min-width:150px}.stat .v{font-family:Michroma,sans-serif;font-size:22px;margin-top:8px}.stat .s{font-size:12px;color:var(--mu);margin-top:6px;white-space:nowrap}
+.bar2{display:flex;gap:8px;align-items:center}
+.f{height:32px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--hl);font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:6px;cursor:pointer}
+.f.on{color:var(--tx);background:rgba(255,255,255,0.12)}
+.search{width:240px;height:34px;border-radius:999px;background:var(--sunk);border:1px solid var(--hl);display:flex;align-items:center;gap:8px;padding:0 13px;color:var(--dim);font-size:13px}
+.search input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--tx);font:inherit;-webkit-user-select:text;user-select:text}
+.scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;margin:-4px -6px;padding:4px 6px}
+.scroll::-webkit-scrollbar{width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.sc{padding:14px 16px 16px;position:relative;cursor:pointer}
+.sc:hover{border-color:rgba(255,255,255,0.22)}
+.sc .sv{height:104px;display:grid;place-items:center;margin:-2px 0 6px}
+.sc .sv svg{height:104px;width:auto}
+.sc .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc .br{font-size:12px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{height:6px;border-radius:999px;background:rgba(255,255,255,0.08);margin:12px 0 8px;overflow:hidden}.meter i{display:block;height:100%;border-radius:999px;background:var(--gr)}
+.sc .ln{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+.sc .ln b{font-family:Michroma,sans-serif;font-weight:400;font-size:13px;color:var(--tx)}
+.badge{position:absolute;top:12px;right:12px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
+.in{background:var(--gr);color:#06130b}.low{background:rgba(245,183,89,0.15);color:var(--am);border:1px solid rgba(245,183,89,0.4)}
+.emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+.emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:360px;text-wrap:balance;line-height:1.5}
+.pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;border:none;font-family:inherit}
+.pill.sec{background:rgba(255,255,255,0.07);border:1px solid var(--hl2);color:var(--tx);font-weight:500}
+.pill.main{background:linear-gradient(180deg,#74F2A2 0%,#4FDB82 100%);color:#03140A;box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),inset 0 -1px 0 rgba(0,0,0,0.12),0 0 0 1px rgba(91,227,138,0.9),0 8px 26px rgba(91,227,138,0.28)}
+.pill.del{background:none;color:var(--rd);font-weight:500;padding:0 8px}
+.hide{display:none!important}
+/* the add / edit panel: slides in from the right */
+#dim{position:fixed;inset:0;background:rgba(3,4,5,0.6);z-index:40;display:none}
+#panel{position:fixed;top:12px;right:12px;bottom:12px;width:380px;z-index:50;border-radius:26px;padding:20px 22px;display:none;flex-direction:column;gap:14px;
+ background:linear-gradient(160deg,#25292b,#141618);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.16),0 40px 90px rgba(0,0,0,0.75)}
+#panel.on,#dim.on{display:flex}
+#panel h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+#panel label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu)}
+#panel input,#panel select{height:44px;border-radius:12px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font-family:inherit;font-size:14.5px;padding:0 12px;outline:none;width:100%;-webkit-user-select:text;user-select:text}
+#panel input:focus,#panel select:focus{border-color:rgba(91,227,138,0.6)}
+#panel input[type=color]{padding:4px;cursor:pointer}
+#panel .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#panel .x{margin-left:auto;width:32px;height:32px;border-radius:999px;display:grid;place-items:center;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);cursor:pointer}
+#panel .ft{margin-top:auto;display:flex;align-items:center;gap:10px}
+#panel .err{font-size:12.5px;color:#FFB4AC;min-height:16px}
+</style>
+</head>
+<body>
+<div class="body">
+  <div class="hd"><div style="flex:1;min-width:0"><h1>FILAMENT LIBRARY</h1><p>Every spool you own, and what is left on it.</p></div>
+    <div class="stats">
+      <div class="glass stat"><div class="lab">Spools</div><div class="v" id="s-count">0</div><div class="s" id="s-loaded">&nbsp;</div></div>
+      <div class="glass stat"><div class="lab">On hand</div><div class="v" id="s-kg">0 kg</div><div class="s" id="s-worth">&nbsp;</div></div>
+      <div class="glass stat"><div class="lab">Running low</div><div class="v" id="s-low">0</div><div class="s" id="s-lowname">&nbsp;</div></div>
+    </div></div>
+  <div class="bar2" id="filters"></div>
+  <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
+  <div class="glass emp hide" id="empty">
+    <svg class="ic" style="color:#6F767B;stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v5M12 15.5v5"/></svg>
+    <b>Your shelf is empty</b><span>Add the spools you own, and printed keeps track of what is left on each one.</span>
+    <button class="pill main" style="margin-top:6px" data-act="add"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Filament</button>
+    <button class="pill sec hide" id="addloaded" data-act="addloaded">Add What Is Loaded Now</button>
+  </div>
+</div>
+<div id="dim"></div>
+<div id="panel">
+  <div style="display:flex;align-items:center"><h2 id="p-title">Add Filament</h2><span class="x" data-act="close"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div>
+  <label>Name<input id="f-name" maxlength="40" placeholder="White PLA"></label>
+  <div class="two"><label>Brand<input id="f-brand" maxlength="40" placeholder="Optional"></label>
+    <label>Material<select id="f-material"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>PC</option><option>PA</option></select></label></div>
+  <div class="two"><label>Color<input id="f-color" type="color" value="#F2F2F2"></label>
+    <label>Price per kg<input id="f-price" inputmode="decimal" placeholder="18"></label></div>
+  <div class="two"><label>Spool size, grams<input id="f-full" inputmode="numeric" placeholder="1000"></label>
+    <label>Grams left<input id="f-grams" inputmode="numeric" placeholder="1000"></label></div>
+  <label id="l-slot">Loaded in<select id="f-slot"></select></label>
+  <div class="err" id="p-err"></div>
+  <div class="ft"><button class="pill del hide" id="p-del" data-act="delete">Delete</button><span style="flex:1"></span><button class="pill main" data-act="save">Save</button></div>
+</div>
+<script>
+var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"><defs><filter id=\"sp-b\" x=\"-30%\" y=\"-60%\" width=\"160%\" height=\"220%\"><feGaussianBlur stdDeviation=\"9\"></feGaussianBlur></filter><linearGradient id=\"sp-sh\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\" stop-opacity=\"0.30\"></stop><stop offset=\"0.45\" stop-color=\"#FFFFFF\" stop-opacity=\"0\"></stop><stop offset=\"1\" stop-color=\"#000000\" stop-opacity=\"0.45\"></stop></linearGradient><linearGradient id=\"sp-fl\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2B2E31\"></stop><stop offset=\"1\" stop-color=\"#121416\"></stop></linearGradient><pattern id=\"sp-dots\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\"><circle cx=\"4.5\" cy=\"4.5\" r=\"1.5\" fill=\"#000000\" fill-opacity=\"0.55\"></circle></pattern></defs><ellipse cx=\"196\" cy=\"278\" rx=\"120\" ry=\"13\" fill=\"#000000\" opacity=\"0.6\" filter=\"url(#sp-b)\"></ellipse><g transform=\"translate(168 150) scale(0.80 1)\"><path d=\"M112 0 A112 112 0 1 0 -112 0 A112 112 0 1 0 112 0 Z\" fill=\"#101214\" stroke=\"rgba(255,255,255,0.30)\" stroke-width=\"1.6\" class=\"extf\"></path></g><path d=\"M168 60 L222 60 A72.0 90 0 0 1 222 240 L168 240 A72.0 90 0 0 1 168 60 Z\" fill=\"var(--extc,#8A8F93)\"></path><path d=\"M168 60 L222 60 A72.0 90 0 0 1 222 240 L168 240 A72.0 90 0 0 1 168 60 Z\" fill=\"url(#sp-sh)\"></path><path d=\"M177.0 60 A72.0 90 0 0 1 177.0 240\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.16\" stroke-width=\"1\"></path><path d=\"M186.0 60 A72.0 90 0 0 1 186.0 240\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.16\" stroke-width=\"1\"></path><path d=\"M195.0 60 A72.0 90 0 0 1 195.0 240\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.16\" stroke-width=\"1\"></path><path d=\"M204.0 60 A72.0 90 0 0 1 204.0 240\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.16\" stroke-width=\"1\"></path><path d=\"M213.0 60 A72.0 90 0 0 1 213.0 240\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.16\" stroke-width=\"1\"></path><g transform=\"translate(222 150) scale(0.80 1)\"><path d=\"M90 0 A90 90 0 1 0 -90 0 A90 90 0 1 0 90 0 Z\" fill=\"var(--extc,#8A8F93)\"></path><path d=\"M90 0 A90 90 0 1 0 -90 0 A90 90 0 1 0 90 0 Z\" fill=\"#000000\" fill-opacity=\"0.18\"></path><circle r=\"58\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.14\" stroke-width=\"1\"></circle><circle r=\"68\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.14\" stroke-width=\"1\"></circle><circle r=\"78\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.14\" stroke-width=\"1\"></circle><circle r=\"86\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.14\" stroke-width=\"1\"></circle><path d=\"M35 0 A35 35 0 1 0 -35 0 A35 35 0 1 0 35 0 Z\" fill=\"#07080A\"></path><path d=\"M112 0 A112 112 0 1 0 -112 0 A112 112 0 1 0 112 0 Z M29 0 A29 29 0 1 0 -29 0 A29 29 0 1 0 29 0 Z M-31.3 -90.8 A96 96 0 0 1 31.3 -90.8 L11.7 -50.7 A52 52 0 0 0 -11.7 -50.7 Z M94.2 18.3 A96 96 0 0 1 63.0 72.5 L38.0 35.5 A52 52 0 0 0 49.7 15.2 Z M-63.0 72.5 A96 96 0 0 1 -94.2 18.3 L-49.7 15.2 A52 52 0 0 0 -38.0 35.5 Z\" fill-rule=\"evenodd\" fill=\"url(#sp-fl)\" fill-opacity=\"0.96\"></path><path d=\"M112 0 A112 112 0 1 0 -112 0 A112 112 0 1 0 112 0 Z M29 0 A29 29 0 1 0 -29 0 A29 29 0 1 0 29 0 Z M-31.3 -90.8 A96 96 0 0 1 31.3 -90.8 L11.7 -50.7 A52 52 0 0 0 -11.7 -50.7 Z M94.2 18.3 A96 96 0 0 1 63.0 72.5 L38.0 35.5 A52 52 0 0 0 49.7 15.2 Z M-63.0 72.5 A96 96 0 0 1 -94.2 18.3 L-49.7 15.2 A52 52 0 0 0 -38.0 35.5 Z\" fill-rule=\"evenodd\" fill=\"url(#sp-dots)\"></path><path d=\"M112 0 A112 112 0 1 0 -112 0 A112 112 0 1 0 112 0 Z\" fill=\"none\" stroke=\"rgba(255,255,255,0.30)\" stroke-width=\"1.8\" class=\"extf\"></path><path d=\"M-31.3 -90.8 A96 96 0 0 1 31.3 -90.8 L11.7 -50.7 A52 52 0 0 0 -11.7 -50.7 Z M94.2 18.3 A96 96 0 0 1 63.0 72.5 L38.0 35.5 A52 52 0 0 0 49.7 15.2 Z M-63.0 72.5 A96 96 0 0 1 -94.2 18.3 L-49.7 15.2 A52 52 0 0 0 -38.0 35.5 Z\" fill=\"none\" stroke=\"rgba(255,255,255,0.22)\" stroke-width=\"1.2\" stroke-linejoin=\"round\"></path><circle r=\"42\" fill=\"#1B1D20\" stroke=\"rgba(255,255,255,0.26)\" stroke-width=\"1.2\"></circle><circle r=\"33\" fill=\"none\" stroke=\"rgba(255,255,255,0.10)\" stroke-width=\"1\"></circle><circle r=\"37\" fill=\"none\" stroke=\"rgba(255,255,255,0.10)\" stroke-width=\"1\"></circle><circle r=\"29\" fill=\"#050607\" stroke=\"rgba(255,255,255,0.30)\" stroke-width=\"1.2\"></circle></g></svg>";
+(function(){
+  "use strict";
+  var LIB = {items:[], slots:{}, usage:[]}, STATE = null, filter = "all", query = "", editing = null, lastKey = "";
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function color(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#808080"; }
+  function left(it){ return (it.grams === null || it.grams === undefined) ? it.full : it.grams; }
+  function isLow(it){ return it.grams !== null && it.grams !== undefined && it.grams <= Math.max(100, it.full * 0.1); }
+  function slotOf(id){ for (var k in LIB.slots) if (LIB.slots[k] === id) return k; return null; }
+  function slotKeys(){ var k = []; if (STATE && STATE.connected) { (STATE.ams || []).forEach(function(a){ k.push(a.slot); }); if (STATE.ext) k.push("Ext"); } return k; }
+  function api(path, body){
+    return fetch(path, body ? {method:"POST", body: JSON.stringify(body)} : {cache:"no-store"}).then(function(r){ return r.json(); });
+  }
+
+  function draw(){
+    var items = LIB.items || [], key = JSON.stringify([items, LIB.slots, filter, query, slotKeys()]);
+    if (key === lastKey) return; lastKey = key;
+    var kg = 0, worth = 0, lows = [], loaded = 0, mats = {};
+    items.forEach(function(it){ var g = left(it); kg += g; worth += g / 1000 * (it.price || 0); if (isLow(it)) lows.push(it); if (slotOf(it.id)) loaded++; mats[it.material] = 1; });
+    $("s-count").textContent = String(items.length);
+    $("s-loaded").textContent = items.length ? loaded + " loaded now" : "\u00a0";
+    $("s-kg").textContent = (kg / 1000).toFixed(1) + " kg";
+    $("s-worth").textContent = items.length ? "worth about $" + Math.round(worth) : "\u00a0";
+    $("s-low").textContent = String(lows.length); $("s-low").style.color = lows.length ? "var(--am)" : "";
+    $("s-lowname").textContent = lows.length ? lows[0].name + ", " + lows[0].grams + " g" : "\u00a0";
+
+    var fs = [["all","All"]]; Object.keys(mats).sort().forEach(function(m){ fs.push(["m:" + m, m]); }); fs.push(["loaded","Loaded now"], ["low","Running low"]);
+    if (!fs.some(function(f){ return f[0] === filter; })) filter = "all";
+    $("filters").innerHTML = fs.map(function(f){ return '<div class="f' + (f[0] === filter ? " on" : "") + '" data-filter="' + esc(f[0]) + '">' + esc(f[1]) + '</div>'; }).join("") +
+      '<span style="flex:1"></span><div class="search"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search spools" value="' + esc(query) + '"></div>';
+
+    var q = query.trim().toLowerCase();
+    var shown = items.filter(function(it){
+      if (filter === "loaded" && !slotOf(it.id)) return false;
+      if (filter === "low" && !isLow(it)) return false;
+      if (filter.indexOf("m:") === 0 && it.material !== filter.slice(2)) return false;
+      return !q || (it.name + " " + it.brand + " " + it.material).toLowerCase().indexOf(q) >= 0;
+    });
+    $("grid").innerHTML = shown.map(function(it){
+      var g = left(it), pct = Math.max(0, Math.min(100, it.full ? g / it.full * 100 : 0)), low = isLow(it), slot = slotOf(it.id);
+      var badge = slot ? '<span class="badge in">' + (slot === "Ext" ? "On holder" : "In " + esc(slot)) + '</span>' : (low ? '<span class="badge low">Low</span>' : "");
+      return '<div class="glass sc" data-id="' + it.id + '">' + badge + '<div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
+        '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
+        '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +
+        '<div class="ln"><span><b>' + Math.round(g) + ' g</b> left</span><span>$' + (it.price || 0) + '/kg</span></div></div>';
+    }).join("");
+    var none = items.length === 0;
+    $("empty").classList.toggle("hide", !none); $("scroll").classList.toggle("hide", none); $("filters").classList.toggle("hide", none);
+    $("addloaded").classList.toggle("hide", !(none && slotKeys().length));
+  }
+
+  function open(it){
+    editing = it || null;
+    $("p-title").textContent = it ? "Edit Filament" : "Add Filament";
+    $("f-name").value = it ? it.name : ""; $("f-brand").value = it ? it.brand : ""; $("f-material").value = it ? it.material : "PLA";
+    if (it && $("f-material").value !== it.material) { var o = document.createElement("option"); o.textContent = it.material; $("f-material").appendChild(o); $("f-material").value = it.material; }
+    $("f-color").value = it ? color(it.color).toLowerCase() : "#f2f2f2"; $("f-price").value = it ? it.price : "";
+    $("f-full").value = it ? it.full : ""; $("f-grams").value = it ? left(it) : "";
+    var keys = slotKeys(), cur = it ? slotOf(it.id) : null;
+    $("f-slot").innerHTML = '<option value="">Not loaded</option>' + keys.map(function(k){ return '<option value="' + esc(k) + '"' + (k === cur ? " selected" : "") + '>' + esc(k === "Ext" ? "Spool holder" : "Slot " + k) + '</option>'; }).join("");
+    $("l-slot").classList.toggle("hide", keys.length === 0);
+    $("p-del").classList.toggle("hide", !it); $("p-err").textContent = "";
+    $("panel").classList.add("on"); $("dim").classList.add("on"); $("f-name").focus();
+  }
+  function close(){ $("panel").classList.remove("on"); $("dim").classList.remove("on"); editing = null; }
+  function num(id, dflt){ var v = parseFloat($(id).value); return isNaN(v) ? dflt : v; }
+  function save(){
+    var name = $("f-name").value.trim();
+    if (!name) { $("p-err").textContent = "Give it a name."; return; }
+    var full = num("f-full", 1000), item = { name: name, brand: $("f-brand").value.trim(), material: $("f-material").value, color: $("f-color").value,
+      price: num("f-price", 18), full: full, grams: Math.min(full, num("f-grams", full)) };
+    var slot = $("f-slot").value, was = editing ? slotOf(editing.id) : null, id = editing ? editing.id : null;
+    var p = editing ? api("/api/library", {action:"update", id: id, item: item}) : api("/api/library", {action:"add", item: item});
+    p.then(function(d){
+      if (d && d.error) { $("p-err").textContent = d.error; return null; }
+      LIB = d;
+      if (id === null) id = d.items.reduce(function(m, x){ return Math.max(m, x.id); }, 0);
+      if (slot !== (was || "")) {
+        var chain = was ? api("/api/library", {action:"assign", slot: was, id: null}) : Promise.resolve(null);
+        return chain.then(function(){ return slot ? api("/api/library", {action:"assign", slot: slot, id: id}) : api("/api/library"); }).then(function(d2){ LIB = d2; return d2; });
+      }
+      return d;
+    }).then(function(d){ if (d) { close(); draw(); } });
+  }
+  function addLoaded(){
+    // One spool per filled slot, named from what the printer reads, and marked as loaded there.
+    var slots = []; (STATE.ams || []).forEach(function(a){ if (a.type) slots.push([a.slot, a]); }); if (STATE.ext && STATE.ext.type) slots.push(["Ext", STATE.ext]);
+    var chain = Promise.resolve();
+    slots.forEach(function(s){
+      chain = chain.then(function(){ return api("/api/library", {action:"add", item:{ name: (s[1].read && s[1].read.preset) || s[1].type, material: s[1].type, color: s[1].color }}); })
+        .then(function(d){ var id = d.items.reduce(function(m, x){ return Math.max(m, x.id); }, 0); return api("/api/library", {action:"assign", slot: s[0], id: id}); })
+        .then(function(d){ LIB = d; });
+    });
+    chain.then(draw);
+  }
+
+  document.addEventListener("click", function(e){
+    var f = e.target.closest("[data-filter]"); if (f) { filter = f.getAttribute("data-filter"); draw(); return; }
+    var a = e.target.closest("[data-act]");
+    if (a) { var act = a.getAttribute("data-act");
+      if (act === "add") open(null); else if (act === "close") close(); else if (act === "save") save(); else if (act === "addloaded") addLoaded();
+      else if (act === "delete" && editing) api("/api/library", {action:"delete", id: editing.id}).then(function(d){ LIB = d; close(); draw(); });
+      return; }
+    if (e.target.id === "dim") { close(); return; }
+    var c = e.target.closest(".sc"); if (c) { var id = parseInt(c.getAttribute("data-id"), 10); var it = (LIB.items || []).filter(function(x){ return x.id === id; })[0]; if (it) open(it); }
+  });
+  document.addEventListener("input", function(e){ if (e.target.id === "q") { query = e.target.value; lastKey = ""; var pos = e.target.selectionStart; draw(); var q = $("q"); q.focus(); q.setSelectionRange(pos, pos); } });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") close(); else if (e.key === "Enter" && $("panel").classList.contains("on")) save(); });
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  // The Add Filament button in the app's top bar.
+  window.P3DAction = function(name){ if (name === "add_filament") open(null); };
+
+  function poll(){
+    Promise.all([api("/api/state"), api("/api/library")]).then(function(r){ STATE = r[0]; if (!$("panel").classList.contains("on")) LIB = r[1]; draw(); }).catch(function(){});
+  }
+  poll(); setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>
