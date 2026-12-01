@@ -173,12 +173,14 @@ jobs:
           if [ -z "${{ vars.SELF_HOSTED }}" ]; then
             brew install libtool
             brew list
-            # printed: on Intel runners Homebrew lives in /usr/local, which clang searches by default.
-            # Its headers (png.h without our symbol prefix, among others) would shadow the deps' own,
-            # so hide them for the build.
-            if [ "$(uname -m)" = "x86_64" ] && [ -d /usr/local/include ]; then
-              sudo mv /usr/local/include /usr/local/include.homebrew-hidden
-              sudo mkdir /usr/local/include
+            # printed: on Intel runners Homebrew lives in /usr/local, which clang and ld search by
+            # default. Unlink the formulae the deps build themselves (libpng has a symbol prefix in
+            # ours), so their headers and libraries cannot shadow the deps' own.
+            if [ "$(uname -m)" = "x86_64" ]; then
+              for f in libpng jpeg-turbo freetype libtiff webp gmp mpfr tbb glew; do
+                brew unlink "$f" 2>/dev/null || true
+              done
+              ls /usr/local/include | head -50
             fi
           fi
           mkdir -p ${{ github.workspace }}/deps/build/${{ inputs.arch }}
