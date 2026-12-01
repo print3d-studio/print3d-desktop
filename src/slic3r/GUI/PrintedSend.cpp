@@ -10,8 +10,10 @@
 
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/GCode/ThumbnailData.hpp"
+#include "libslic3r/Model.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
+#include "libslic3r/ProjectTask.hpp"
 
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
@@ -109,6 +111,20 @@ std::string model_key(const std::string& printer_model)
     return {};
 }
 
+// The build plate in the words on the plate itself.
+const char* build_plate_name(BedType type)
+{
+    switch (type) {
+    case btPC: return "Cool Plate";
+    case btEP: return "Engineering Plate";
+    case btPEI: return "Smooth PEI Plate";
+    case btPTE: return "Textured PEI Plate";
+    case btPCT: return "Textured Cool Plate";
+    case btSuperTack: return "Cool Plate SuperTack";
+    default: return "";
+    }
+}
+
 class PrintedSendDialog : public wxDialog
 {
 public:
@@ -126,6 +142,54 @@ public:
 };
 
 } // namespace
+
+json printed_plate_json(Plater* plater)
+{
+    json job = json::object();
+    if (plater == nullptr)
+        return job;
+    PartPlateList& plates = plater->get_partplate_list();
+    PartPlate*     plate  = plates.get_curr_plate();
+    const PresetBundle&      bundle = *wxGetApp().preset_bundle;
+    const DynamicPrintConfig cfg    = bundle.full_config();
+    const std::string        name   = into_u8(plater->get_project_name());
+    const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");
+    const std::string        printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
+
+    job["name"]          = name.empty() ? std::string("Untitled") : name;
+    job["objects"]       = static_cast<int>(plater->model().objects.size());
+    job["plate"]         = plates.get_curr_plate_index() + 1;
+    job["plates"]        = plates.get_plate_count();
+    job["plate_name"]    = plate != nullptr ? plate->get_plate_name() : std::string();
+    job["build_plate"]   = plate != nullptr ? std::string(build_plate_name(plate->get_bed_type(true))) : std::string();
+    job["printer_model"] = printer_model;
+    job["model"]         = model_key(printer_model);
+    job["slots"]         = static_cast<int>(bundle.filament_presets.size());
+    job["slicing"]       = plater->is_background_process_slicing();
+    job["sliced"]        = plate != nullptr && plate->is_slice_result_valid();
+    job["seconds"]       = 0;
+    job["grams"]         = 0.0;
+    job["filaments"]     = json::array();
+
+    if (plate == nullptr || !plate->is_slice_result_valid())
+        return job;
+    if (const GCodeProcessorResult* result = plate->get_slice_result(); result != nullptr) {
+        const PrintEstimatedStatistics& stats = result->print_statistics;
+        job["seconds"] = static_cast<long long>(std::llround(stats.modes[0].time));
+        double total = 0.0;
+        for (const auto& [idx, volume] : stats.total_volumes_per_extruder) {
+            // mm3 x g/cm3 / 1000 = grams
+            const double grams = volume * number_at(cfg, "filament_density", idx) / 1000.0;
+            total += grams;
+            job["filaments"].push_back({{"index", static_cast<int>(idx)},
+                                        {"type", text_at(cfg, "filament_type", idx)},
+                                        {"color", text_at(cfg, "filament_colour", idx)},
+                                        {"grams", std::round(grams * 10.0) / 10.0}});
+        }
+        job["grams"] = std::round(total * 10.0) / 10.0;
+    }
+    return job;
+}
 
 void printed_send_plate(Plater* plater, int plate_idx)
 {
@@ -161,40 +225,8 @@ void printed_send_plate(Plater* plater, int plate_idx)
             return;
         }
 
-        const PresetBundle&      bundle = *wxGetApp().preset_bundle;
-        const DynamicPrintConfig cfg    = bundle.full_config();
-        const std::string        name   = into_u8(plater->get_project_name());
-        const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");
-        const std::string        printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
-
-        json job;
-        job["name"]          = name.empty() ? std::string("Untitled") : name;
-        job["remote"]        = remote_name(name);
-        job["plate"]         = plater->get_partplate_list().get_curr_plate_index() + 1;
-        job["plates"]        = plater->get_partplate_list().get_plate_count();
-        job["plate_name"]    = plate->get_plate_name();
-        job["printer_model"] = printer_model;
-        job["model"]         = model_key(printer_model);
-        job["slots"]         = static_cast<int>(bundle.filament_presets.size());
-        job["seconds"]       = 0;
-        job["grams"]         = 0.0;
-        job["filaments"]     = json::array();
-
-        if (const GCodeProcessorResult* result = plate->get_slice_result(); result != nullptr) {
-            const PrintEstimatedStatistics& stats = result->print_statistics;
-            job["seconds"] = static_cast<long long>(std::llround(stats.modes[0].time));
-            double total = 0.0;
-            for (const auto& [idx, volume] : stats.total_volumes_per_extruder) {
-                // mm3 x g/cm3 / 1000 = grams
-                const double grams = volume * number_at(cfg, "filament_density", idx) / 1000.0;
-                total += grams;
-                job["filaments"].push_back({{"index", static_cast<int>(idx)},
-                                            {"type", text_at(cfg, "filament_type", idx)},
-                                            {"color", text_at(cfg, "filament_colour", idx)},
-                                            {"grams", std::round(grams * 10.0) / 10.0}});
-            }
-            job["grams"] = std::round(total * 10.0) / 10.0;
-        }
+        json job = printed_plate_json(plater);
+        job["remote"] = remote_name(job.value("name", std::string()));
 
         fs::path picture = file;
         picture.replace_extension("send.png");

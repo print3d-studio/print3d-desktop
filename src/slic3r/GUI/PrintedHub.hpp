@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -65,6 +66,14 @@ public:
     void clear_job();
     // Called when the window's page asks to be closed.
     void set_job_closer(std::function<void()> closer) { m_job_closer = std::move(closer); }
+    // True while the Send To Printer window is open.
+    bool has_job() const { return m_job.is_object(); }
+
+    // Puts one of the pages' own requests (GET /api/state, POST /api/control ...) to a page
+    // and hands back its answer; the pages hold the printer's state and the filament library.
+    // `done` is called on the GUI thread, or never if no page answers.
+    using PageAnswer = std::function<void(int status, const std::string& body)>;
+    void ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done);
 
 private:
     PrintedHub();
@@ -86,6 +95,8 @@ private:
     nlohmann::json               m_job;             // null when no file is waiting
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;
+    std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer
+    int                          m_ask_id{0};
     std::vector<wxWebView*>      m_views;
     nlohmann::json               m_data;      // what is kept on disk: the printer and the hub's saved data
     std::string                  m_state{"idle"};

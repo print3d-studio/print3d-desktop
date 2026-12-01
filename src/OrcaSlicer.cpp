@@ -132,6 +132,7 @@
 #endif
 #include "slic3r/Utils/MeshInspect.hpp"
 #include "slic3r/Utils/PaintCLI.hpp"
+#include "slic3r/Utils/PrintedMcp.hpp"
 #include "slic3r/GUI/PartPlate.hpp"
 #include "slic3r/GUI/BitmapCache.hpp"
 #include "slic3r/GUI/OpenGLManager.hpp"
@@ -8655,6 +8656,9 @@ int main(int argc, char **argv)
     // OrcaSlicer with SIGPIPE (exit 141) and produces no crash report.
     std::signal(SIGPIPE, SIG_IGN);
 #endif
+    // printed: started by an AI app as its connector, not as the app (see PrintedMcp.hpp).
+    if (argc > 1 && std::strcmp(argv[1], "--printed-mcp") == 0)
+        return Slic3r::printed_mcp_main();
     return CLI().run(argc, argv);
 }
 #endif /* _MSC_VER */

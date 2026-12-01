@@ -24,7 +24,8 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
 .pic img{width:100%;height:100%;object-fit:contain}
 .pic svg{width:40px;height:40px;color:var(--dim)}
 .jn{font-family:Outfit,Inter,sans-serif;font-size:19px;font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}
-.nums{display:flex;gap:26px;margin-top:12px}
+.pl{font-size:12.5px;color:var(--mu);margin-top:3px}
+.nums{display:flex;gap:22px;margin-top:12px}
 .nums .v{font-family:Michroma,sans-serif;font-size:16px;margin-top:7px;white-space:nowrap}
 /* the printer */
 .prn{display:flex;align-items:center;gap:14px}
@@ -76,10 +77,11 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       <div class="pic" id="pic"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></div>
       <div style="min-width:0">
         <div class="jn" id="jn"></div>
+        <div class="pl hide" id="n-plate"></div>
         <div class="nums">
           <div><div class="lab">Time</div><div class="v" id="n-time"></div></div>
           <div><div class="lab">Filament</div><div class="v" id="n-grams"></div></div>
-          <div id="n-plate-box"><div class="lab">Plate</div><div class="v" id="n-plate"></div></div>
+          <div id="n-bed-box"><div class="lab">Build plate</div><div class="v" id="n-bed"></div></div>
         </div>
       </div>
     </div>
@@ -180,8 +182,10 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     $("jn").textContent = job.name || "Untitled";
     $("n-time").textContent = clock(job.seconds);
     $("n-grams").textContent = grams(job.grams);
-    $("n-plate").textContent = job.plate + " of " + job.plates;
-    $("n-plate-box").classList.toggle("hide", !(job.plates > 1));
+    $("n-plate").textContent = "Plate " + job.plate + " of " + job.plates;
+    $("n-plate").classList.toggle("hide", !(job.plates > 1));
+    $("n-bed").textContent = String(job.build_plate || "").replace(/ Plate$/, "");
+    $("n-bed-box").classList.toggle("hide", !job.build_plate);
     if (job.thumb) {
       var img = new Image();
       img.onload = function(){ $("pic").innerHTML = ""; $("pic").appendChild(img); };
@@ -246,8 +250,10 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else if (slots.length && fils.some(function(f){ return picks[f.index] === undefined; })) block = "Pick a spool for each filament.";
     if (!block && slots.length && fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return sel && kind(sel.type) !== kind(f.type); }))
       warn = "A spool does not match the material this was sliced for.";
+    // Nothing in the way: the one thing printed cannot check for itself is the plate on the bed.
+    var bed = !block && !warn && job.build_plate ? "Sliced for the " + job.build_plate + ". Check that is the plate on your printer." : "";
     var m = $("msg");
-    m.textContent = block || warn; m.className = "msg" + (block && !/^(Connecting|Checking)/.test(block) ? " bad" : warn ? " warn" : "");
+    m.textContent = block || warn || bed; m.className = "msg" + (block && !/^(Connecting|Checking)/.test(block) ? " bad" : warn ? " warn" : "");
     $("go").classList.toggle("off", !!block);
   }
 

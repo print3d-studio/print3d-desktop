@@ -1,0 +1,320 @@
+#include "PrintedApi.hpp"
+
+#include "GLToolbar.hpp"
+#include "GUI.hpp"
+#include "GUI_App.hpp"
+#include "MainFrame.hpp"
+#include "PartPlate.hpp"
+#include "Plater.hpp"
+#include "PrintedHub.hpp"
+#include "PrintedSend.hpp"
+
+#include "libslic3r/Format/bbs_3mf.hpp"
+#include "libslic3r/Model.hpp"
+#include "libslic3r/Utils.hpp"
+
+#include <boost/algorithm/string/case_conv.hpp>
+#include <boost/filesystem/operations.hpp>
+#include <boost/filesystem/path.hpp>
+#include <boost/log/trivial.hpp>
+#include <boost/nowide/fstream.hpp>
+
+#include <wx/app.h>
+#include <wx/event.h>
+#include <wx/stdpaths.h>
+#include <wx/string.h>
+
+#include <chrono>
+#include <cstdlib>
+#include <exception>
+#include <future>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace Slic3r {
+namespace GUI {
+
+using json   = nlohmann::json;
+using Answer = PrintedApiServer::Answer;
+namespace fs = boost::filesystem;
+
+namespace {
+
+const char* const BUSY = "printed is busy with something on screen. Try again in a moment.";
+
+Answer answer(int status, const json& body) { return {status, body.dump(-1, ' ', false, json::error_handler_t::replace)}; }
+Answer fail(int status, const std::string& why) { return answer(status, {{"error", why}}); }
+
+// Runs `fn` on the GUI thread and waits for what it returns. The API's own threads must not
+// touch the app directly.
+template<class F> bool on_gui_wait(F fn, Answer& out, int seconds)
+{
+    auto done   = std::make_shared<std::promise<Answer>>();
+    auto future = done->get_future();
+    if (wxTheApp == nullptr)
+        return false;
+    wxTheApp->CallAfter([done, fn]() mutable {
+        try {
+            done->set_value(fn());
+        } catch (const std::exception& e) {
+            BOOST_LOG_TRIVIAL(error) << "printed API: " << e.what();
+            done->set_value(fail(500, "printed could not do that."));
+        }
+    });
+    if (future.wait_for(std::chrono::seconds(seconds)) != std::future_status::ready)
+        return false;
+    out = future.get();
+    return true;
+}
+
+// Asks one of printed's pages, which hold the printer's state and the filament library
+// (hubcore.js), the same request the pages make themselves.
+Answer ask_page(const std::string& method, const std::string& path, const std::string& body)
+{
+    auto done   = std::make_shared<std::promise<Answer>>();
+    auto future = done->get_future();
+    if (wxTheApp == nullptr)
+        return fail(503, BUSY);
+    wxTheApp->CallAfter([done, method, path, body] {
+        PrintedHub::get().ask_page(method, path, body, [done](int status, const std::string& text) {
+            try {
+                done->set_value(Answer{status, text});
+            } catch (const std::exception&) {
+                // answered twice, or after the wait ended
+            }
+        });
+    });
+    if (future.wait_for(std::chrono::seconds(6)) != std::future_status::ready)
+        return fail(503, BUSY);
+    return future.get();
+}
+
+fs::path api_file() { return fs::path(data_dir()) / "printed" / "api.json"; }
+
+// Claude Desktop keeps the tools it may start in this file.
+fs::path claude_config()
+{
+#if defined(_WIN32)
+    const char* base = std::getenv("APPDATA");
+    return fs::path(base != nullptr ? base : "") / "Claude" / "claude_desktop_config.json";
+#elif defined(__APPLE__)
+    const char* home = std::getenv("HOME");
+    return fs::path(home != nullptr ? home : "") / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json";
+#else
+    const char* home = std::getenv("HOME");
+    return fs::path(home != nullptr ? home : "") / ".config" / "Claude" / "claude_desktop_config.json";
+#endif
+}
+
+json read_json(const fs::path& file)
+{
+    boost::nowide::ifstream in(file.string());
+    if (!in.good())
+        return json::object();
+    json j = json::parse(in, nullptr, false);
+    return j.is_object() ? j : json();
+}
+
+Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
+
+} // namespace
+
+PrintedApi& PrintedApi::get()
+{
+    // Never destroyed: its threads may still be answering when the app shuts down.
+    static PrintedApi* api = new PrintedApi();
+    return *api;
+}
+
+void PrintedApi::start()
+{
+    if (m_port != 0)
+        return;
+    const std::string token = PrintedApiServer::new_token();
+    m_port = m_server.start(13720, token, [this](const std::string& method, const std::string& path, const std::string& body) {
+        return handle(method, path, body);
+    });
+    if (m_port == 0) {
+        BOOST_LOG_TRIVIAL(error) << "printed API: no port could be opened";
+        return;
+    }
+    try {
+        const fs::path file = api_file();
+        fs::create_directories(file.parent_path());
+        {
+            boost::nowide::ofstream out(file.string(), std::ios::trunc);
+            out << json{{"port", m_port}, {"token", token}}.dump();
+        }
+        boost::system::error_code ec;
+        fs::permissions(file, fs::owner_read | fs::owner_write, ec);
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed API: could not write its key: " << e.what();
+    }
+}
+
+Answer PrintedApi::handle(const std::string& method, const std::string& path, const std::string& body)
+{
+    json data = body.empty() ? json::object() : json::parse(body, nullptr, false);
+    if (!data.is_object())
+        return fail(400, "The request was not understood.");
+    Answer out;
+
+    if (method == "GET" && path == "/v1/status") {
+        const bool ok = on_gui_wait([] {
+            json j = {{"app", "printed"}, {"printer_set_up", PrintedHub::get().has_printer()}, {"send_window_open", PrintedHub::get().has_job()}};
+            j["project"] = printed_plate_json(plater());
+            return answer(200, j);
+        }, out, 10);
+        if (!ok)
+            return fail(503, BUSY);
+        json j = json::parse(out.body, nullptr, false);
+        if (j.is_object() && j.value("printer_set_up", false)) {
+            const Answer p = ask_page("GET", "/api/state", "");
+            j["printer"]   = p.status == 200 ? json::parse(p.body, nullptr, false) : json{{"error", "The printer's state is not known yet."}};
+        }
+        return answer(200, j);
+    }
+
+    if (method == "GET" && path == "/v1/filament")
+        return ask_page("GET", "/api/library", "");
+
+    if (method == "POST" && path == "/v1/open") {
+        const std::string given = data.value("path", std::string());
+        fs::path          file(given);
+        boost::system::error_code ec;
+        const std::string ext = boost::algorithm::to_lower_copy(file.extension().string());
+        if (given.empty() || !file.is_absolute())
+            return fail(400, "Give the full path of the model file.");
+        if (ext != ".stl" && ext != ".3mf" && ext != ".step" && ext != ".stp" && ext != ".obj")
+            return fail(400, "printed opens STL, 3MF, STEP and OBJ files.");
+        if (!fs::is_regular_file(file, ec))
+            return fail(404, "There is no file at " + given + ".");
+        // A file with questions to ask (an older project, a part outside the plate) holds this open.
+        const bool ok = on_gui_wait([file] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
+            if (added.empty())
+                return fail(422, "printed could not read that file as a 3D model.");
+            return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
+        }, out, 90);
+        return ok ? out : fail(503, "printed is asking the user something about that file. Have them answer it in printed.");
+    }
+
+    if (method == "POST" && path == "/v1/slice") {
+        const bool ok = on_gui_wait([] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            if (p->model().objects.empty())
+                return fail(409, "There is nothing on the plate to slice. Open a model first.");
+            if (p->is_background_process_slicing())
+                return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Already slicing. Check the status until the plate is sliced."}});
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            p->update(true, true);
+            wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
+            return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Slicing has started. Check the status until the plate is sliced."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/print") {
+        const bool ok = on_gui_wait([] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            if (!PrintedHub::get().has_printer())
+                return fail(409, "No printer is set up in printed yet. The user adds one on the Printer tab.");
+            if (PrintedHub::get().has_job())
+                return fail(409, "The Send To Printer window is already open in printed, waiting for the user.");
+            const json plate = printed_plate_json(p);
+            if (!plate.value("sliced", false))
+                return fail(409, "The plate is not sliced yet. Slice it first.");
+            // Opens the window and returns: the window stays up until the user answers it.
+            wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
+            return answer(200, {{"ok", true},
+                                {"waiting_for_user", true},
+                                {"project", plate},
+                                {"message", "The Send To Printer window is open in printed. Nothing has been sent. The user "
+                                            "checks the build plate and the spools there and presses Send And Print."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/printer/control") {
+        const std::string action = data.value("action", std::string());
+        if (action != "pause" && action != "resume")
+            return fail(400, "Only pause and resume can be asked for here.");
+        return ask_page("POST", "/api/control", json{{"action", action}}.dump());
+    }
+
+    if (method == "POST" && path == "/v1/printer/light")
+        return ask_page("POST", "/api/light", json{{"on", data.value("on", true)}}.dump());
+
+    return fail(404, "printed has no such request.");
+}
+
+json PrintedApi::ai_status() const
+{
+    json                      status = {{"api", m_port != 0}, {"claude_installed", false}, {"claude_connected", false}};
+    boost::system::error_code ec;
+    const fs::path            file = claude_config();
+    status["claude_installed"] = fs::is_directory(file.parent_path(), ec);
+    const json config = read_json(file);
+    if (config.is_object() && config.contains("mcpServers") && config["mcpServers"].is_object() && config["mcpServers"].contains("printed"))
+        status["claude_connected"] = true;
+    return status;
+}
+
+std::string PrintedApi::connect_claude()
+{
+    try {
+        boost::system::error_code ec;
+        const fs::path            file = claude_config();
+        if (!fs::is_directory(file.parent_path(), ec))
+            return "Claude was not found on this computer. Install the Claude desktop app, open it once, then connect.";
+        json config = read_json(file);
+        if (!config.is_object())
+            return "Claude's settings file could not be read, so printed left it alone.";
+        if (fs::exists(file, ec)) {
+            // One copy of the file as it was before printed first touched it.
+            const fs::path backup = fs::path(file.string() + ".before-printed");
+            if (!fs::exists(backup, ec))
+                fs::copy_file(file, backup, ec);
+        }
+        if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
+            config["mcpServers"] = json::object();
+        config["mcpServers"]["printed"] = {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
+                                           {"args", json::array({"--printed-mcp"})}};
+        boost::nowide::ofstream out(file.string(), std::ios::trunc);
+        out << config.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
+        if (!out.good())
+            return "Claude's settings file could not be saved.";
+        return {};
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: could not connect Claude: " << e.what();
+        return "Claude's settings file could not be changed.";
+    }
+}
+
+std::string PrintedApi::disconnect_claude()
+{
+    try {
+        const fs::path file   = claude_config();
+        json           config = read_json(file);
+        if (!config.is_object() || !config.contains("mcpServers") || !config["mcpServers"].is_object())
+            return {};
+        config["mcpServers"].erase("printed");
+        boost::nowide::ofstream out(file.string(), std::ios::trunc);
+        out << config.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
+        return out.good() ? std::string() : std::string("Claude's settings file could not be saved.");
+    } catch (const std::exception&) {
+        return "Claude's settings file could not be changed.";
+    }
+}
+
+} // namespace GUI
+} // namespace Slic3r

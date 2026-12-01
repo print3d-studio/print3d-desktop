@@ -1,6 +1,7 @@
 #include "PrintedHub.hpp"
 
 #include "GUI.hpp"
+#include "PrintedApi.hpp"
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedLink.hpp"
 #include "slic3r/Utils/PrintedUpload.hpp"
@@ -249,6 +250,20 @@ void PrintedHub::on_message(const std::string& text)
             auto closer = m_job_closer;
             on_gui([closer] { closer(); });
         }
+    } else if (command == "printed_api_reply") {
+        const auto it = m_asked.find(data.value("id", -1));
+        if (it != m_asked.end()) {
+            const PageAnswer done = it->second;
+            m_asked.erase(it);
+            done(data.value("status", 500), text_of(data, "body"));
+        }
+    } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect") {
+        std::string error;
+        if (command == "printed_ai_connect")
+            error = PrintedApi::get().connect_claude();
+        else if (command == "printed_ai_disconnect")
+            error = PrintedApi::get().disconnect_claude();
+        broadcast({{"type", "ai"}, {"ai", PrintedApi::get().ai_status()}, {"error", error}, {"changed", command != "printed_ai_status"}});
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string()) {
@@ -340,6 +355,21 @@ void PrintedHub::start_upload()
                     broadcast({{"type", "send"}, {"state", "failed"}, {"error", error}});
             });
         });
+}
+
+void PrintedHub::ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done)
+{
+    if (m_views.empty() || !done)
+        return;
+    // Requests no page ever answered must not pile up.
+    while (m_asked.size() > 32)
+        m_asked.erase(m_asked.begin());
+    const int id = ++m_ask_id;
+    m_asked[id]  = std::move(done);
+    const json message = {{"type", "api"}, {"id", id}, {"method", method}, {"path", path}, {"body", body}};
+    // One page is enough: every page holds the same state. The first is the oldest, a tab's page.
+    WebView::RunScript(m_views.front(), wxString::FromUTF8("window.P3DBridge&&window.P3DBridge.recv(" +
+                                                           message.dump(-1, ' ', true, json::error_handler_t::replace) + ")"));
 }
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }

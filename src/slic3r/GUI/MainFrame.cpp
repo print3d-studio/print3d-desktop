@@ -106,6 +106,7 @@
 #include "Preferences.hpp"
 #include "Widgets/Button.hpp"
 #include "Widgets/Label.hpp"
+#include "PrintedApi.hpp"
 #include "PrintedHub.hpp"
 #include <wx/stattext.h>
 #include "Widgets/ProgressDialog.hpp"
@@ -1674,6 +1675,9 @@ void MainFrame::init_tabpanel() {
     m_tabpanel->AddPage(TAB_ID_PRINTED_SETTINGS, new PrintedWebPage(m_tabpanel, "settings.html"), _L("Settings"), "");
     if (Button* gear = m_tabpanel->GetBtnsListCtrl()->GetGearButton())
         gear->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { select_tab(wxString(TAB_ID_PRINTED_SETTINGS)); });
+
+    // printed: the local API an AI app's connector talks to.
+    PrintedApi::get().start();
 
     // printed: what its pages ask of the app.
     m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));

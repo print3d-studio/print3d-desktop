@@ -479,6 +479,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/PrinterCloudAuthDialog.hpp
     GUI/Printer/PrinterFileSystem.cpp
     GUI/Printer/PrinterFileSystem.h
+    GUI/PrintedApi.cpp
+    GUI/PrintedApi.hpp
     GUI/PrintedHub.cpp
     GUI/PrintedHub.hpp
     GUI/PrintedSend.cpp
@@ -793,8 +795,12 @@ set(SLIC3R_GUI_SOURCES
     Utils/HexFile.cpp
     Utils/HexFile.hpp
     Utils/Http.cpp
+    Utils/PrintedApiServer.cpp
+    Utils/PrintedApiServer.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
+    Utils/PrintedMcp.cpp
+    Utils/PrintedMcp.hpp
     Utils/PrintedUpload.cpp
     Utils/PrintedUpload.hpp
     Utils/Http.hpp

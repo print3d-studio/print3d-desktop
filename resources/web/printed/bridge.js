@@ -14,7 +14,7 @@
   var store = {}, info = { model: "", ams: true, host: "", configured: false };
   var link = { state: "idle", error: "", configured: false };
   var ready = false, waiting = [], listeners = [];
-  var prefs = {}, job = null;
+  var prefs = {}, job = null, ai = null;
 
   function post(command, data) {
     var m = JSON.stringify({ sequence_id: Math.round(Date.now() / 1000), command: command, data: data || {} });
@@ -58,6 +58,13 @@
       else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
       else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
       else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
+      else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }
+      else if (m.type === "api") {
+        // The app's local API asking what a page would ask (PrintedApi.cpp).
+        var st = 503, body = '{"error":"printed is still starting."}';
+        if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"printed could not answer."}'; } }
+        post("printed_api_reply", { id: m.id, status: st, body: body });
+      }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
     },
     post: post,
@@ -66,6 +73,8 @@
     prefs: function () { return prefs; },
     // The sliced file waiting to be sent (send.html), or null.
     job: function () { return job; },
+    // Which AI apps are connected, once asked for with printed_ai_status.
+    ai: function () { return ai; },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
   };
