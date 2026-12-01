@@ -4,6 +4,7 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/socket_base.hpp>
+#include <boost/asio/write.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http/parser.hpp>
 #include <boost/beast/http/read.hpp>
@@ -31,6 +32,8 @@ struct PrintedApiServer::Impl : std::enable_shared_from_this<PrintedApiServer::I
     tcp::acceptor     acceptor{io};
     std::string       token;
     Handler           handler;
+    std::string       stream_path, stream_key, stream_type;
+    Stream            stream;
     std::atomic<bool> running{false};
 
     void accept_loop();
@@ -63,6 +66,30 @@ void PrintedApiServer::Impl::serve(tcp::socket socket)
         if (ec)
             return;
         const auto& req = parser.get();
+
+        // The one streamed answer: its own key, in the address.
+        {
+            const std::string target = std::string(req.target());
+            const size_t      q      = target.find('?');
+            if (stream && req.method() == http::verb::get && target.substr(0, q) == stream_path) {
+                // "?k=<key>", then anything a page adds to make the address new (&t=...).
+                const std::string query   = q != std::string::npos ? target.substr(q + 1) : std::string();
+                const std::string want    = "k=" + stream_key;
+                const bool        allowed = query.compare(0, want.size(), want) == 0 && (query.size() == want.size() || query[want.size()] == '&');
+                const std::string head = allowed ? "HTTP/1.1 200 OK\r\nContent-Type: " + stream_type +
+                                                       "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" :
+                                                   std::string("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                boost::asio::write(socket, boost::asio::buffer(head), ec);
+                if (allowed && !ec)
+                    stream(stream_path, [&socket](const std::string& piece) {
+                        boost::system::error_code wec;
+                        boost::asio::write(socket, boost::asio::buffer(piece), wec);
+                        return !wec;
+                    });
+                socket.shutdown(tcp::socket::shutdown_both, ec);
+                return;
+            }
+        }
 
         Answer answer;
         // A web page in a browser always names where it came from; the connector never does.
@@ -104,6 +131,10 @@ int PrintedApiServer::start(int first_port, const std::string& token, Handler ha
     auto impl     = std::make_shared<Impl>();
     impl->token   = token;
     impl->handler = std::move(handler);
+    impl->stream_path = m_stream_path;
+    impl->stream_key  = m_stream_key;
+    impl->stream_type = m_stream_type;
+    impl->stream      = m_stream;
     int port      = 0;
     for (int p = first_port; p < first_port + 10 && port == 0; ++p) {
         boost::system::error_code ec;
@@ -127,6 +158,14 @@ int PrintedApiServer::start(int first_port, const std::string& token, Handler ha
     m_impl = impl;
     std::thread([impl] { impl->accept_loop(); }).detach();
     return port;
+}
+
+void PrintedApiServer::set_stream(const std::string& path, const std::string& key, const std::string& content_type, Stream stream)
+{
+    m_stream_path = path;
+    m_stream_key  = key;
+    m_stream_type = content_type;
+    m_stream      = std::move(stream);
 }
 
 void PrintedApiServer::stop()

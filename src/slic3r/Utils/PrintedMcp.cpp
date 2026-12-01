@@ -154,6 +154,8 @@ json tools()
                 {"additionalProperties", {{"type", "string"}}}}}}),
         tool("printed_pause", "Pauses the print that is running."),
         tool("printed_resume", "Resumes a paused print."),
+        tool("printed_camera", "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check "
+                               "the bed is clear before a print, or how a running print looks."),
         tool("printed_alerts",
              "Clears or ignores the printer's alerts in printed (the alerts are listed in printed_status, each with an "
              "id). clear hides one until the printer stops reporting it; ignore hides a minor one for good; clear_all "
@@ -170,6 +172,12 @@ json tools()
 json run_tool(const std::string& name, const json& args)
 {
     Reply r;
+    if (name == "printed_camera") {
+        r = call("GET", "/v1/camera");
+        if (r.ok() && r.body.is_object() && r.body.contains("jpeg_base64"))
+            return {{"content", json::array({{{"type", "image"}, {"data", r.body["jpeg_base64"]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+        return {{"content", json::array({{{"type", "text"}, {"text", r.text()}}})}, {"isError", true}};
+    }
     if (name == "printed_status")
         r = call("GET", "/v1/status");
     else if (name == "printed_filament")

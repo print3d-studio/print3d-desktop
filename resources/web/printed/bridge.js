@@ -92,6 +92,7 @@
         // Another page saved something (an alert cleared, a spool added): take it too.
         if (ready && m.key && store[m.key] !== m.value) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
       }
+      else if (m.type === "camera") { if (typeof window.P3DCamera === "function") window.P3DCamera(m); }
       else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }
       else if (m.type === "api") {
         // The app's local API asking what a page would ask (PrintedApi.cpp).

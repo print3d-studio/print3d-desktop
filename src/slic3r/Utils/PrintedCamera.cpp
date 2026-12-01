@@ -1,0 +1,804 @@
+#include "PrintedCamera.hpp"
+
+#include <boost/asio/connect.hpp>
+#include <boost/asio/executor_work_guard.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/post.hpp>
+#include <boost/asio/ssl/context.hpp>
+#include <boost/asio/ssl/stream.hpp>
+#include <boost/asio/ssl/verify_context.hpp>
+#include <boost/asio/ssl/verify_mode.hpp>
+#include <boost/asio/steady_timer.hpp>
+#include <boost/asio/write.hpp>
+#include <boost/system/error_code.hpp>
+
+#include <openssl/evp.h>
+#include <openssl/x509.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
+#include <CoreMedia/CoreMedia.h>
+#include <CoreVideo/CoreVideo.h>
+#include <ImageIO/ImageIO.h>
+#include <VideoToolbox/VideoToolbox.h>
+#endif
+
+namespace Slic3r {
+
+namespace asio = boost::asio;
+using tcp      = asio::ip::tcp;
+using Bytes    = std::vector<unsigned char>;
+using Clock    = std::chrono::steady_clock;
+
+namespace {
+
+const char* const CONNECTING = "Connecting to the camera";
+const char* const LIVEVIEW   = " On the printer, check that LAN Mode Liveview is on.";
+
+std::string hex(const unsigned char* data, size_t len)
+{
+    std::string out;
+    char        buf[3];
+    for (size_t i = 0; i < len; ++i) {
+        std::snprintf(buf, sizeof(buf), "%02x", data[i]);
+        out += buf;
+    }
+    return out;
+}
+
+std::string md5(const std::string& s)
+{
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int  len = 0;
+    EVP_Digest(s.data(), s.size(), digest, &len, EVP_md5(), nullptr);
+    return hex(digest, len);
+}
+
+Bytes base64(const std::string& s)
+{
+    Bytes out;
+    int   bits = 0, have = 0;
+    for (const char c : s) {
+        int v;
+        if (c >= 'A' && c <= 'Z') v = c - 'A';
+        else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
+        else if (c >= '0' && c <= '9') v = c - '0' + 52;
+        else if (c == '+') v = 62;
+        else if (c == '/') v = 63;
+        else continue;
+        bits = (bits << 6) | v;
+        have += 6;
+        if (have >= 8) {
+            have -= 8;
+            out.push_back(static_cast<unsigned char>((bits >> have) & 0xFF));
+        }
+    }
+    return out;
+}
+
+std::string lower(std::string s)
+{
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    return s;
+}
+
+std::vector<std::string> lines_of(const std::string& text)
+{
+    std::vector<std::string> out;
+    size_t                   at = 0;
+    while (at <= text.size()) {
+        const size_t end = text.find("\r\n", at);
+        if (end == std::string::npos) {
+            out.push_back(text.substr(at));
+            break;
+        }
+        out.push_back(text.substr(at, end - at));
+        at = end + 2;
+    }
+    return out;
+}
+
+// name="value" inside a header line.
+bool quoted(const std::string& text, const std::string& name, std::string& value)
+{
+    const size_t at = text.find(name + "=\"");
+    if (at == std::string::npos)
+        return false;
+    const size_t from = at + name.size() + 2, close = text.find('"', from);
+    if (close == std::string::npos)
+        return false;
+    value = text.substr(from, close - from);
+    return true;
+}
+
+} // namespace
+
+class PrintedCamera::Impl : public std::enable_shared_from_this<PrintedCamera::Impl>
+{
+public:
+    Impl() : m_work(asio::make_work_guard(m_io)), m_watch(m_io), m_again(m_io) {}
+
+    void run() { m_io.run(); }
+
+    void configure(std::string host, std::string code, std::string pin, std::function<void(const std::string&)> on_pin)
+    {
+        asio::post(m_io, [self = shared_from_this(), host = std::move(host), code = std::move(code), pin = std::move(pin),
+                          on_pin = std::move(on_pin)]() mutable {
+            self->stop(false);
+            self->m_host   = std::move(host);
+            self->m_code   = std::move(code);
+            self->m_pin    = std::move(pin);
+            self->m_on_pin = std::move(on_pin);
+            self->m_step   = Step::Idle;
+        });
+    }
+
+    Frame frame()
+    {
+        asked();
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return current();
+    }
+
+    Frame wait_newer(std::uint64_t number, int ms)
+    {
+        asked();
+        std::unique_lock<std::mutex> lock(m_mutex);
+        m_changed.wait_for(lock, std::chrono::milliseconds(ms), [&] { return m_number > number && m_jpeg; });
+        return current();
+    }
+
+private:
+    using Stream = asio::ssl::stream<tcp::socket>;
+    enum class Step { Idle, Describe, Setup, Play, Streaming, Resting };
+
+    // ---- what the askers see (m_mutex) ----
+    Frame current() const
+    {
+        Frame f;
+        f.number = m_number;
+        f.note   = m_note;
+        if (m_jpeg && Clock::now() - m_jpeg_at < std::chrono::seconds(6))
+            f.jpeg = m_jpeg;
+        return f;
+    }
+    void say(const std::string& text)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_note = text;
+    }
+    void asked()
+    {
+        asio::post(m_io, [self = shared_from_this()] {
+            self->m_last_ask = Clock::now();
+            if (self->m_step == Step::Idle)
+                self->start();
+        });
+    }
+
+    std::string url() const { return "rtsps://" + m_host + ":322/streaming/live/1"; }
+
+    // ---- connection ----
+    void start()
+    {
+        if (m_host.empty() || m_code.empty()) {
+            say("Connect a printer first");
+            return;
+        }
+        stop(true);
+        say(CONNECTING);
+        const int gen = m_generation;
+        m_step = Step::Describe;
+        m_cseq = 0;
+        m_realm.clear(); m_nonce.clear(); m_session.clear(); m_track.clear();
+        m_tried_auth = m_stranger = false;
+        m_started_at = m_last_keep_alive = Clock::now();
+
+        m_ssl    = std::make_unique<asio::ssl::context>(asio::ssl::context::tls_client);
+        m_stream = std::make_shared<Stream>(m_io, *m_ssl);
+        m_stream->set_verify_mode(asio::ssl::verify_peer);
+        // The printer signs its own certificate, so it is checked against the one remembered
+        // for its camera; the first one seen is kept once the camera has let us in.
+        m_stream->set_verify_callback([self = shared_from_this(), gen](bool, asio::ssl::verify_context& ctx) {
+            if (gen != self->m_generation)
+                return false;
+            X509_STORE_CTX* store = ctx.native_handle();
+            if (X509_STORE_CTX_get_error_depth(store) != 0)
+                return true;
+            X509* cert = X509_STORE_CTX_get_current_cert(store);
+            unsigned char digest[EVP_MAX_MD_SIZE];
+            unsigned int  len = 0;
+            if (cert == nullptr || X509_digest(cert, EVP_sha256(), digest, &len) != 1)
+                return false;
+            const std::string pin = hex(digest, len);
+            if (self->m_pin.empty()) {
+                self->m_seen_pin = pin;
+                return true;
+            }
+            if (pin == self->m_pin)
+                return true;
+            self->m_stranger = true;
+            return false;
+        });
+
+        m_resolver    = std::make_shared<tcp::resolver>(m_io);
+        auto stream   = m_stream;
+        auto resolver = m_resolver;
+        resolver->async_resolve(m_host, "322",
+            [self = shared_from_this(), gen, stream, resolver](const boost::system::error_code& ec, tcp::resolver::results_type results) {
+                if (gen != self->m_generation)
+                    return;
+                if (ec) {
+                    self->fail(std::string("Can't reach the printer's camera.") + LIVEVIEW);
+                    return;
+                }
+                asio::async_connect(stream->lowest_layer(), results,
+                    [self, gen, stream](const boost::system::error_code& ec, const tcp::endpoint&) {
+                        if (gen != self->m_generation)
+                            return;
+                        if (ec) {
+                            self->fail(std::string("Can't reach the printer's camera.") + LIVEVIEW);
+                            return;
+                        }
+                        stream->async_handshake(asio::ssl::stream_base::client, [self, gen, stream](const boost::system::error_code& ec) {
+                            if (gen != self->m_generation)
+                                return;
+                            if (ec) {
+                                self->fail(self->m_stranger ?
+                                    "The camera's identity has changed since the printer was set up. Forget the printer in Settings and add it again." :
+                                    std::string("Can't reach the printer's camera.") + LIVEVIEW);
+                                return;
+                            }
+                            self->request("DESCRIBE", self->url(), "Accept: application/sdp\r\n");
+                            self->read();
+                        });
+                    });
+            });
+        watch(gen);
+    }
+
+    void watch(int gen)
+    {
+        m_watch.expires_after(std::chrono::seconds(2));
+        m_watch.async_wait([self = shared_from_this(), gen](const boost::system::error_code& ec) {
+            if (ec || gen != self->m_generation)
+                return;
+            const auto now = Clock::now();
+            if (now - self->m_last_ask > std::chrono::seconds(6)) {
+                self->stop(false);
+                self->m_step = Step::Idle;
+                return;
+            }
+            if (self->m_step != Step::Streaming && now - self->m_started_at > std::chrono::seconds(15)) {
+                self->fail(std::string("The camera did not answer.") + LIVEVIEW);
+                return;
+            }
+            if (self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
+                self->m_last_keep_alive = now;
+                self->request("GET_PARAMETER", self->url(), "");
+            }
+            self->watch(gen);
+        });
+    }
+
+    void stop(bool keep_note)
+    {
+        if (m_step == Step::Streaming)
+            request("TEARDOWN", url(), "");
+        ++m_generation;
+        m_watch.cancel();
+        m_again.cancel();
+        if (m_stream) {
+            boost::system::error_code ec;
+            m_stream->lowest_layer().close(ec);
+            m_stream.reset();
+        }
+        m_resolver.reset();
+        m_buf.clear();
+        m_out.clear();
+        m_writing = false;
+        m_fragment.clear();
+        m_unit.clear();
+        m_saw_keyframe = false;
+        m_sps.clear();
+        m_pps.clear();
+        close_decoder();
+        if (!keep_note)
+            say(CONNECTING);
+    }
+
+    // Stops, leaves the reason for whoever is watching, and waits a little before the next
+    // try so a dead camera is not hammered.
+    void fail(const std::string& message)
+    {
+        stop(true);
+        say(message);
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_jpeg.reset();
+        }
+        m_step = Step::Resting;
+        const int gen = m_generation;
+        m_again.expires_after(std::chrono::seconds(5));
+        m_again.async_wait([self = shared_from_this(), gen](const boost::system::error_code& ec) {
+            if (!ec && gen == self->m_generation)
+                self->m_step = Step::Idle;
+        });
+    }
+
+    void read()
+    {
+        auto      stream = m_stream;
+        const int gen    = m_generation;
+        if (!stream)
+            return;
+        stream->async_read_some(asio::buffer(m_chunk), [self = shared_from_this(), gen, stream](const boost::system::error_code& ec, size_t n) {
+            if (gen != self->m_generation)
+                return;
+            if (ec) {
+                self->fail("The camera connection dropped.");
+                return;
+            }
+            self->m_buf.insert(self->m_buf.end(), self->m_chunk.begin(), self->m_chunk.begin() + n);
+            self->drain();
+            if (gen != self->m_generation)
+                return;
+            if (self->m_buf.size() > 8000000) {
+                self->fail("The camera sent something printed could not read.");
+                return;
+            }
+            self->read();
+        });
+    }
+
+    void write_next()
+    {
+        if (m_writing || m_out.empty() || !m_stream)
+            return;
+        m_writing        = true;
+        auto      stream = m_stream;
+        const int gen    = m_generation;
+        auto      text   = std::make_shared<std::string>(std::move(m_out.front()));
+        m_out.erase(m_out.begin());
+        asio::async_write(*stream, asio::buffer(*text), [self = shared_from_this(), gen, stream, text](const boost::system::error_code& ec, size_t) {
+            if (gen != self->m_generation)
+                return;
+            self->m_writing = false;
+            if (!ec)
+                self->write_next();
+        });
+    }
+
+    // ---- RTSP ----
+    void request(const std::string& method, const std::string& target, const std::string& extra)
+    {
+        if (!m_stream)
+            return;
+        std::string text = method + " " + target + " RTSP/1.0\r\nCSeq: " + std::to_string(++m_cseq) + "\r\nUser-Agent: printed\r\n";
+        if (!m_nonce.empty()) {
+            const std::string response = md5(md5("bblp:" + m_realm + ":" + m_code) + ":" + m_nonce + ":" + md5(method + ":" + target));
+            text += "Authorization: Digest username=\"bblp\", realm=\"" + m_realm + "\", nonce=\"" + m_nonce + "\", uri=\"" + target +
+                    "\", response=\"" + response + "\"\r\n";
+        }
+        if (!m_session.empty())
+            text += "Session: " + m_session + "\r\n";
+        text += extra + "\r\n";
+        m_out.push_back(std::move(text));
+        write_next();
+    }
+
+    void drain()
+    {
+        size_t    at  = 0;
+        const int gen = m_generation;
+        while (at < m_buf.size()) {
+            if (m_buf[at] == 0x24) { // a video packet: '$', channel, two length bytes
+                if (m_buf.size() - at < 4)
+                    break;
+                const size_t len = (static_cast<size_t>(m_buf[at + 2]) << 8) | m_buf[at + 3];
+                if (m_buf.size() - at < 4 + len)
+                    break;
+                if (m_buf[at + 1] == 0)
+                    rtp(m_buf.data() + at + 4, len);
+                at += 4 + len;
+            } else if (m_buf.size() - at >= 4 && m_buf[at] == 'R' && m_buf[at + 1] == 'T' && m_buf[at + 2] == 'S' && m_buf[at + 3] == 'P') {
+                size_t end = std::string::npos;
+                for (size_t i = at; i + 3 < m_buf.size(); ++i)
+                    if (m_buf[i] == 13 && m_buf[i + 1] == 10 && m_buf[i + 2] == 13 && m_buf[i + 3] == 10) {
+                        end = i;
+                        break;
+                    }
+                if (end == std::string::npos)
+                    break;
+                const std::string head(m_buf.begin() + at, m_buf.begin() + end);
+                size_t            length = 0;
+                for (const std::string& line : lines_of(head))
+                    if (lower(line).rfind("content-length:", 0) == 0)
+                        length = static_cast<size_t>(std::max(0, std::atoi(line.c_str() + 15)));
+                if (m_buf.size() < end + 4 + length)
+                    break;
+                const std::string body(m_buf.begin() + end + 4, m_buf.begin() + end + 4 + length);
+                at = end + 4 + length;
+                answer(head, body);
+                if (gen != m_generation)
+                    return;
+            } else if (m_buf.size() - at < 4) {
+                break;
+            } else {
+                ++at; // out of step; move on until a packet or reply starts
+            }
+        }
+        if (at > 0)
+            m_buf.erase(m_buf.begin(), m_buf.begin() + std::min(at, m_buf.size()));
+    }
+
+    void answer(const std::string& head, const std::string& body)
+    {
+        const std::vector<std::string> lines = lines_of(head);
+        int                            status = 0;
+        if (!lines.empty()) {
+            const size_t sp = lines[0].find(' ');
+            if (sp != std::string::npos)
+                status = std::atoi(lines[0].c_str() + sp + 1);
+        }
+        switch (m_step) {
+        case Step::Describe: {
+            if (status == 401) {
+                std::string auth, realm, nonce;
+                for (const std::string& line : lines)
+                    if (lower(line).rfind("www-authenticate: digest", 0) == 0)
+                        auth = line;
+                if (m_tried_auth || auth.empty() || !quoted(auth, "realm", realm) || !quoted(auth, "nonce", nonce)) {
+                    fail("The printer did not accept the access code for the camera.");
+                    return;
+                }
+                m_tried_auth = true;
+                m_realm      = realm;
+                m_nonce      = nonce;
+                request("DESCRIBE", url(), "Accept: application/sdp\r\n");
+                return;
+            }
+            if (status != 200) {
+                fail("The camera is not available (code " + std::to_string(status) + ")." + LIVEVIEW);
+                return;
+            }
+            if (body.find("H264") == std::string::npos) {
+                fail("This printer's camera sends a kind of video printed can't show yet.");
+                return;
+            }
+            // The camera let us in: this is the certificate to expect from now on.
+            if (m_pin.empty() && !m_seen_pin.empty()) {
+                m_pin = m_seen_pin;
+                if (m_on_pin)
+                    m_on_pin(m_pin);
+            }
+            std::string  control = "track1";
+            const size_t video   = body.find("m=video");
+            if (video != std::string::npos)
+                for (const std::string& line : lines_of(body.substr(video)))
+                    if (line.rfind("a=control:", 0) == 0) {
+                        control = line.substr(10);
+                        break;
+                    }
+            const size_t sets = body.find("sprop-parameter-sets=");
+            if (sets != std::string::npos) {
+                const size_t      from = sets + 21, end = body.find_first_of(";\r\n", from);
+                const std::string both = body.substr(from, end == std::string::npos ? std::string::npos : end - from);
+                const size_t      comma = both.find(',');
+                if (comma != std::string::npos) {
+                    const size_t second_end = both.find(',', comma + 1);
+                    m_sps = base64(both.substr(0, comma));
+                    m_pps = base64(both.substr(comma + 1, second_end == std::string::npos ? std::string::npos : second_end - comma - 1));
+                }
+            }
+            m_track = control.rfind("rtsp", 0) == 0 ? control : url() + "/" + control;
+            m_step  = Step::Setup;
+            request("SETUP", m_track, "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n");
+            break;
+        }
+        case Step::Setup: {
+            if (status != 200) {
+                fail("The camera refused to start (code " + std::to_string(status) + ").");
+                return;
+            }
+            for (const std::string& line : lines)
+                if (lower(line).rfind("session:", 0) == 0) {
+                    std::string  v    = line.substr(8);
+                    const size_t semi = v.find(';');
+                    if (semi != std::string::npos)
+                        v.erase(semi);
+                    v.erase(0, v.find_first_not_of(" \t"));
+                    v.erase(v.find_last_not_of(" \t") + 1);
+                    m_session = v;
+                }
+            m_step = Step::Play;
+            request("PLAY", url(), "Range: npt=0.000-\r\n");
+            break;
+        }
+        case Step::Play:
+            if (status != 200) {
+                fail("The camera refused to play (code " + std::to_string(status) + ").");
+                return;
+            }
+            m_step            = Step::Streaming;
+            m_last_keep_alive = Clock::now();
+            break;
+        default:
+            break;
+        }
+    }
+
+    // ---- video ----
+    void rtp(const unsigned char* p, size_t n)
+    {
+        if (n <= 12)
+            return;
+        size_t off = 12 + 4 * static_cast<size_t>(p[0] & 0x0F);
+        if (p[0] & 0x10) {
+            if (n < off + 4)
+                return;
+            off += 4 + 4 * ((static_cast<size_t>(p[off + 2]) << 8) | p[off + 3]);
+        }
+        if (n <= off)
+            return;
+        const bool          marker = (p[1] & 0x80) != 0;
+        const unsigned char kind   = p[off] & 0x1F;
+        if (kind >= 1 && kind <= 23) {
+            nal(Bytes(p + off, p + n));
+        } else if (kind == 24) { // several small units in one packet
+            size_t i = off + 1;
+            while (i + 2 <= n) {
+                const size_t len = (static_cast<size_t>(p[i]) << 8) | p[i + 1];
+                i += 2;
+                if (len == 0 || i + len > n)
+                    break;
+                nal(Bytes(p + i, p + i + len));
+                i += len;
+            }
+        } else if (kind == 28 && n > off + 2) { // one large unit split across packets
+            const unsigned char fu = p[off + 1];
+            if (fu & 0x80) {
+                m_fragment.clear();
+                m_fragment.push_back(static_cast<unsigned char>((p[off] & 0xE0) | (fu & 0x1F)));
+            }
+            if (!m_fragment.empty()) {
+                m_fragment.insert(m_fragment.end(), p + off + 2, p + n);
+                if (m_fragment.size() > 4000000)
+                    m_fragment.clear();
+                if (fu & 0x40) {
+                    nal(m_fragment);
+                    m_fragment.clear();
+                }
+            }
+        }
+        if (marker)
+            picture();
+    }
+
+    void nal(const Bytes& unit)
+    {
+        if (unit.empty())
+            return;
+        switch (unit[0] & 0x1F) {
+        case 7: if (unit != m_sps) { m_sps = unit; close_decoder(); } break;
+        case 8: if (unit != m_pps) { m_pps = unit; close_decoder(); } break;
+        case 5: m_saw_keyframe = true; m_unit.push_back(unit); break;
+        case 1: if (m_saw_keyframe) m_unit.push_back(unit); break;
+        default: break;
+        }
+    }
+
+    void publish(std::string jpeg)
+    {
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_jpeg    = std::make_shared<const std::string>(std::move(jpeg));
+            m_jpeg_at = Clock::now();
+            ++m_number;
+        }
+        m_changed.notify_all();
+    }
+
+#ifdef __APPLE__
+    static void decoded(void* self_ptr, void* wanted, OSStatus status, VTDecodeInfoFlags, CVImageBufferRef image, CMTime, CMTime)
+    {
+        if (wanted == nullptr || status != noErr || image == nullptr)
+            return;
+        auto*      self = static_cast<Impl*>(self_ptr);
+        CGImageRef cg   = nullptr;
+        if (VTCreateCGImageFromCVPixelBuffer(image, nullptr, &cg) != noErr || cg == nullptr)
+            return;
+        CFMutableDataRef      data = CFDataCreateMutable(kCFAllocatorDefault, 0);
+        CGImageDestinationRef dest = data != nullptr ? CGImageDestinationCreateWithData(data, CFSTR("public.jpeg"), 1, nullptr) : nullptr;
+        if (dest != nullptr) {
+            const float       q       = 0.6f;
+            CFNumberRef       quality = CFNumberCreate(kCFAllocatorDefault, kCFNumberFloatType, &q);
+            const void*       keys[]  = {kCGImageDestinationLossyCompressionQuality};
+            const void*       vals[]  = {quality};
+            CFDictionaryRef   props   = CFDictionaryCreate(kCFAllocatorDefault, keys, vals, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+            CGImageDestinationAddImage(dest, cg, props);
+            if (CGImageDestinationFinalize(dest))
+                self->publish(std::string(reinterpret_cast<const char*>(CFDataGetBytePtr(data)), static_cast<size_t>(CFDataGetLength(data))));
+            CFRelease(props);
+            CFRelease(quality);
+            CFRelease(dest);
+        }
+        if (data != nullptr)
+            CFRelease(data);
+        CGImageRelease(cg);
+    }
+
+    void close_decoder()
+    {
+        if (m_decoder != nullptr) {
+            VTDecompressionSessionInvalidate(m_decoder);
+            CFRelease(m_decoder);
+            m_decoder = nullptr;
+        }
+        if (m_format != nullptr) {
+            CFRelease(m_format);
+            m_format = nullptr;
+        }
+    }
+
+    // One whole picture has arrived: decode it (every one, each builds on the last) and turn
+    // about fifteen a second into JPEGs.
+    void picture()
+    {
+        if (m_unit.empty())
+            return;
+        std::vector<Bytes> nals;
+        nals.swap(m_unit);
+        if (m_sps.empty() || m_pps.empty())
+            return;
+        bool has_key = false;
+        for (const Bytes& n : nals)
+            has_key = has_key || (n[0] & 0x1F) == 5;
+
+        if (m_format == nullptr) {
+            const uint8_t* sets[]  = {m_sps.data(), m_pps.data()};
+            const size_t   sizes[] = {m_sps.size(), m_pps.size()};
+            if (CMVideoFormatDescriptionCreateFromH264ParameterSets(kCFAllocatorDefault, 2, sets, sizes, 4, &m_format) != noErr || m_format == nullptr) {
+                m_format = nullptr;
+                return;
+            }
+        }
+        if (m_decoder == nullptr) {
+            if (!has_key)
+                return;
+            // Ask for pictures no wider than 1280: quicker to make and to show.
+            const CMVideoDimensions dim = CMVideoFormatDescriptionGetDimensions(m_format);
+            int                     w = dim.width, h = dim.height;
+            if (w > 1280 && h > 0) {
+                h = static_cast<int>(static_cast<double>(h) * 1280.0 / w) & ~1;
+                w = 1280;
+            }
+            const int   pixel   = kCVPixelFormatType_32BGRA;
+            CFNumberRef n_pixel = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &pixel);
+            CFNumberRef n_w     = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &w);
+            CFNumberRef n_h     = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &h);
+            const void* keys[]  = {kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey};
+            const void* vals[]  = {n_pixel, n_w, n_h};
+            CFDictionaryRef want = CFDictionaryCreate(kCFAllocatorDefault, keys, vals, 3, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+            VTDecompressionOutputCallbackRecord callback = {&Impl::decoded, this};
+            const OSStatus made = VTDecompressionSessionCreate(kCFAllocatorDefault, m_format, nullptr, want, &callback, &m_decoder);
+            CFRelease(want);
+            CFRelease(n_pixel);
+            CFRelease(n_w);
+            CFRelease(n_h);
+            if (made != noErr || m_decoder == nullptr) {
+                m_decoder = nullptr;
+                return;
+            }
+        }
+
+        size_t total = 0;
+        for (const Bytes& n : nals)
+            total += n.size() + 4;
+        CMBlockBufferRef block = nullptr;
+        if (CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, total, kCFAllocatorDefault, nullptr, 0, total, 0, &block) != kCMBlockBufferNoErr ||
+            block == nullptr)
+            return;
+        size_t at = 0;
+        bool   ok = true;
+        for (const Bytes& n : nals) {
+            const unsigned char len[4] = {static_cast<unsigned char>(n.size() >> 24), static_cast<unsigned char>(n.size() >> 16),
+                                          static_cast<unsigned char>(n.size() >> 8), static_cast<unsigned char>(n.size())};
+            ok = ok && CMBlockBufferReplaceDataBytes(len, block, at, 4) == kCMBlockBufferNoErr &&
+                 CMBlockBufferReplaceDataBytes(n.data(), block, at + 4, n.size()) == kCMBlockBufferNoErr;
+            at += 4 + n.size();
+        }
+        CMSampleBufferRef sample = nullptr;
+        if (ok && CMSampleBufferCreateReady(kCFAllocatorDefault, block, m_format, 1, 0, nullptr, 1, &total, &sample) == noErr && sample != nullptr) {
+            const auto now    = Clock::now();
+            const bool wanted = now - m_last_encode >= std::chrono::milliseconds(60);
+            if (wanted)
+                m_last_encode = now;
+            // No asynchronous flag: the callback has run by the time this returns.
+            const OSStatus status = VTDecompressionSessionDecodeFrame(m_decoder, sample, 0, wanted ? this : nullptr, nullptr);
+            CFRelease(sample);
+            if (status != noErr) { // the decoder lost its place; it starts again at the next full picture
+                VTDecompressionSessionInvalidate(m_decoder);
+                CFRelease(m_decoder);
+                m_decoder = nullptr;
+            }
+        }
+        CFRelease(block);
+    }
+
+    CMVideoFormatDescriptionRef m_format{nullptr};
+    VTDecompressionSessionRef   m_decoder{nullptr};
+#else
+    void close_decoder() {}
+    void picture()
+    {
+        m_unit.clear();
+        say("Live View is not built for this kind of computer yet.");
+    }
+#endif
+
+    asio::io_context                                          m_io;
+    asio::executor_work_guard<asio::io_context::executor_type> m_work;
+    asio::steady_timer                                        m_watch, m_again;
+    std::unique_ptr<asio::ssl::context>                       m_ssl;
+    std::shared_ptr<Stream>                                   m_stream;
+    std::shared_ptr<tcp::resolver>                            m_resolver;
+    std::array<unsigned char, 65536>                          m_chunk{};
+    Bytes                                                     m_buf;
+    std::vector<std::string>                                  m_out;
+    bool                                                      m_writing{false};
+
+    std::string m_host, m_code, m_pin, m_seen_pin, m_realm, m_nonce, m_session, m_track;
+    std::function<void(const std::string&)> m_on_pin;
+    Step              m_step{Step::Idle};
+    int               m_generation{0};
+    int               m_cseq{0};
+    bool              m_tried_auth{false}, m_stranger{false}, m_saw_keyframe{false};
+    Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
+    Bytes             m_sps, m_pps, m_fragment;
+    std::vector<Bytes> m_unit;
+
+    mutable std::mutex                 m_mutex;
+    std::condition_variable            m_changed;
+    std::shared_ptr<const std::string> m_jpeg;
+    Clock::time_point                  m_jpeg_at{};
+    std::uint64_t                      m_number{0};
+    std::string                        m_note{CONNECTING};
+};
+
+PrintedCamera::PrintedCamera() : m_impl(std::make_shared<Impl>())
+{
+    // Never joined: the camera lives as long as the app.
+    std::thread([impl = m_impl] { impl->run(); }).detach();
+}
+
+PrintedCamera& PrintedCamera::get()
+{
+    static PrintedCamera* camera = new PrintedCamera();
+    return *camera;
+}
+
+void PrintedCamera::configure(const std::string& host, const std::string& code, const std::string& pin, std::function<void(const std::string&)> on_pin)
+{
+    m_impl->configure(host, code, pin, std::move(on_pin));
+}
+
+PrintedCamera::Frame PrintedCamera::frame() { return m_impl->frame(); }
+PrintedCamera::Frame PrintedCamera::wait_newer(std::uint64_t number, int ms) { return m_impl->wait_newer(number, ms); }
+
+} // namespace Slic3r

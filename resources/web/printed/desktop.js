@@ -80,6 +80,57 @@
     card.style.gap = "14px";
   }
 
+  // ---------- Live View ----------
+  // The printer's camera in place of the drawing. The video is a stream of pictures the app
+  // serves on this computer (info.camera); the app says how the camera is doing when asked.
+  var live = false, camSrcAt = 0, camLive = false;
+  function drawing() { return document.querySelector('section[aria-label="Printer view"]>div[style*="position: relative"]'); }
+  function camStart() {
+    var info = window.P3DBridge ? window.P3DBridge.info() : null, img = document.getElementById("p3-cam-img");
+    if (!info || !info.camera || !img) return;
+    camSrcAt = Date.now();
+    img.src = info.camera + "&t=" + camSrcAt;
+  }
+  function setLive(on) {
+    live = on;
+    var b = document.getElementById("p3-live"), box = document.getElementById("p3-cam"), d = drawing(), img = document.getElementById("p3-cam-img");
+    if (!b || !box) return;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    box.style.display = on ? "block" : "none";
+    if (d) d.style.display = on ? "none" : "";
+    if (on) { camLive = false; showCam("Connecting to the camera"); camStart(); window.P3DBridge.post("printed_camera"); }
+    else { box.classList.remove("full"); img.removeAttribute("src"); }
+  }
+  function showCam(note) {
+    document.getElementById("p3-cam-note").style.display = note ? "flex" : "none";
+    document.getElementById("p3-cam-note").textContent = note || "";
+    document.getElementById("p3-cam-tag").style.display = note ? "none" : "inline-flex";
+    document.getElementById("p3-cam-img").style.visibility = note ? "hidden" : "visible";
+  }
+  window.P3DCamera = function (m) {
+    if (!live) return;
+    var img = document.getElementById("p3-cam-img");
+    camLive = !!m.live;
+    if (camLive && img.naturalWidth > 0) showCam("");
+    else showCam(m.note || "Connecting to the camera");
+    // No pictures arriving on this connection: open it again, but not more than every few seconds.
+    if ((!camLive || !(img.naturalWidth > 0)) && Date.now() - camSrcAt > 6000) camStart();
+  };
+  function buildLive() {
+    var state = document.getElementById("pstate"), d = drawing();
+    if (!state || !d || document.getElementById("p3-live")) return;
+    var b = el('<button type="button" id="p3-live" aria-pressed="false" aria-label="Live View"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5l5-2.5v8l-5-2.5"/></svg>Live View</button>');
+    state.parentNode.insertBefore(b, state.nextSibling);
+    state.parentNode.style.alignItems = "center";
+    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
+      '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
+    d.parentNode.insertBefore(box, d);
+    b.addEventListener("click", function () { setLive(!live); });
+    document.getElementById("p3-cam-full").addEventListener("click", function () { box.classList.toggle("full"); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.classList.remove("full"); });
+    setInterval(function () { if (live && window.P3DBridge) window.P3DBridge.post("printed_camera"); }, 1500);
+  }
+
   function poll() {
     fetch("/api/state", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) { showNow(s); showBox(s); }).catch(function () {});
   }
@@ -180,6 +231,7 @@
 
   function start() {
     buildNow();
+    buildLive();
     buildConnect();
     if (window.P3DBridge) window.P3DBridge.watch(onLink);
     poll();

@@ -797,6 +797,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/Http.cpp
     Utils/PrintedApiServer.cpp
     Utils/PrintedApiServer.hpp
+    Utils/PrintedCamera.cpp
+    Utils/PrintedCamera.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
     Utils/PrintedMcp.cpp
@@ -1022,6 +1024,8 @@ elseif (APPLE)
     else()
         target_link_libraries(libslic3r_gui ${DISKARBITRATION_LIBRARY} "-framework Security")
     endif()
+    # printed: Live View decodes the printer's video and makes JPEGs of it.
+    target_link_libraries(libslic3r_gui "-framework VideoToolbox" "-framework CoreMedia" "-framework CoreVideo" "-framework ImageIO" "-framework CoreGraphics" "-framework CoreFoundation")
 endif()
 
 if (SLIC3R_STATIC)

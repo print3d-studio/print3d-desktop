@@ -21,6 +21,14 @@ public:
     };
     using Handler = std::function<Answer(const std::string& method, const std::string& path, const std::string& body)>;
 
+    // A long answer sent in pieces (the camera's video for the pages): called with the request's
+    // path and a function that sends one piece and says whether the other end is still there.
+    // The pages cannot send the key in a header, so a stream has its own key in the address
+    // ("?k=...") and can only be read, never asked to do anything.
+    using Writer = std::function<bool(const std::string& piece)>;
+    using Stream = std::function<void(const std::string& path, const Writer& write)>;
+    void set_stream(const std::string& path, const std::string& key, const std::string& content_type, Stream stream);
+
     PrintedApiServer();
     ~PrintedApiServer();
     PrintedApiServer(const PrintedApiServer&) = delete;
@@ -37,6 +45,8 @@ public:
 private:
     struct Impl;
     std::shared_ptr<Impl> m_impl;
+    std::string           m_stream_path, m_stream_key, m_stream_type;
+    Stream                m_stream;
 };
 
 } // namespace Slic3r

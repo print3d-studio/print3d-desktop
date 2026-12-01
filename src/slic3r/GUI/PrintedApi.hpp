@@ -22,6 +22,7 @@ namespace GUI {
 //                              window and its checks. The AI asks the user in chat first; their
 //                              "print it" is the confirmation, so no button is pressed.
 //   POST /v1/printer/control   {action: pause | resume}
+//   GET  /v1/camera            the newest picture from the printer's camera (JPEG, base64)
 //   POST /v1/printer/light     {on}
 //   POST /v1/printer/alerts    {action: clear | ignore | clear_all, id}  (hides them in printed)
 //
@@ -33,6 +34,10 @@ public:
 
     // Starts answering. Safe to call more than once. GUI thread.
     void start();
+
+    // Where a page finds the printer's live video (an MJPEG stream on this computer), or an
+    // empty string before the API has started.
+    std::string camera_url() const;
 
     // Which AI apps are connected: {api, claude_installed, claude_connected}.
     nlohmann::json ai_status() const;
@@ -47,6 +52,7 @@ private:
 
     PrintedApiServer m_server;
     int              m_port{0};
+    std::string      m_camera_key;
 };
 
 } // namespace GUI

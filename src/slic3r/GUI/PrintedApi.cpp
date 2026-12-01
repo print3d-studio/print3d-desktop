@@ -10,6 +10,8 @@
 #include "PrintedSend.hpp"
 
 #include "libslic3r/Format/bbs_3mf.hpp"
+#include "slic3r/Utils/PrintedCamera.hpp"
+
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -23,11 +25,13 @@
 #include <boost/nowide/fstream.hpp>
 
 #include <wx/app.h>
+#include <wx/base64.h>
 #include <wx/event.h>
 #include <wx/stdpaths.h>
 #include <wx/string.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <future>
@@ -166,6 +170,26 @@ void PrintedApi::start()
     if (m_port != 0)
         return;
     const std::string token = PrintedApiServer::new_token();
+    // The printer's live video for printed's own pages: one JPEG after another for as long as
+    // the page keeps the connection open.
+    m_camera_key = PrintedApiServer::new_token();
+    m_server.set_stream("/camera.mjpg", m_camera_key, "multipart/x-mixed-replace; boundary=frame",
+                        [](const std::string&, const PrintedApiServer::Writer& write) {
+                            std::uint64_t seen  = 0;
+                            int           empty = 0;
+                            while (empty < 20) { // twenty seconds with no picture: let the page ask again
+                                const PrintedCamera::Frame f = PrintedCamera::get().wait_newer(seen, 1000);
+                                if (!f.jpeg || f.number == seen) {
+                                    ++empty;
+                                    continue;
+                                }
+                                empty = 0;
+                                seen  = f.number;
+                                if (!write("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + std::to_string(f.jpeg->size()) + "\r\n\r\n") ||
+                                    !write(*f.jpeg) || !write("\r\n"))
+                                    return;
+                            }
+                        });
     m_port = m_server.start(13720, token, [this](const std::string& method, const std::string& path, const std::string& body) {
         return handle(method, path, body);
     });
@@ -217,6 +241,18 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             }
         }
         return answer(200, j);
+    }
+
+    if (method == "GET" && path == "/v1/camera") {
+        if (!PrintedHub::get().has_printer())
+            return fail(409, "No printer is set up in printed yet.");
+        // The camera may have been asleep: give it a few seconds to wake.
+        PrintedCamera::Frame f = PrintedCamera::get().frame();
+        for (int i = 0; i < 12 && !f.jpeg; ++i)
+            f = PrintedCamera::get().wait_newer(f.number, 1000);
+        if (!f.jpeg)
+            return fail(503, f.note.empty() ? std::string("The camera has no picture yet.") : f.note);
+        return answer(200, {{"jpeg_base64", wxBase64Encode(f.jpeg->data(), f.jpeg->size()).utf8_string()}});
     }
 
     if (method == "GET" && path == "/v1/filament")
@@ -355,6 +391,11 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         return ask_page("POST", "/api/light", json{{"on", data.value("on", true)}}.dump());
 
     return fail(404, "printed has no such request.");
+}
+
+std::string PrintedApi::camera_url() const
+{
+    return m_port != 0 ? "http://127.0.0.1:" + std::to_string(m_port) + "/camera.mjpg?k=" + m_camera_key : std::string();
 }
 
 json PrintedApi::ai_status() const

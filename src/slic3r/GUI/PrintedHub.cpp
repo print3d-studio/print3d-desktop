@@ -3,6 +3,7 @@
 #include "GUI.hpp"
 #include "PrintedApi.hpp"
 #include "Widgets/WebView.hpp"
+#include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedLink.hpp"
 #include "slic3r/Utils/PrintedUpload.hpp"
 
@@ -146,6 +147,13 @@ bool PrintedHub::configured() const { return !text_of(m_data, "host").empty() &&
 void PrintedHub::connect()
 {
     m_started = true;
+    // The camera is the same printer on another port; it remembers its own certificate.
+    PrintedCamera::get().configure(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "cam_pin"), [this](const std::string& pin) {
+        on_gui([this, pin] {
+            m_data["cam_pin"] = pin;
+            save();
+        });
+    });
     m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
 }
 
@@ -165,6 +173,7 @@ json PrintedHub::info_json() const
     return {{"model", text_of(m_data, "model")},
             {"ams", m_data.value("ams", true)},
             {"host", text_of(m_data, "host")},
+            {"camera", PrintedApi::get().camera_url()},
             {"configured", configured()}};
 }
 
@@ -211,6 +220,7 @@ void PrintedHub::on_message(const std::string& text)
         if (text_of(m_data, "host") != host) {
             m_data.erase("serial");
             m_data.erase("pin");
+            m_data.erase("cam_pin");
         }
         m_data["host"] = host;
         m_data["code"] = code;
@@ -229,7 +239,8 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_forget") {
         m_link->stop();
         m_started = false;
-        for (const char* key : {"host", "code", "serial", "pin", "model", "ams"})
+        PrintedCamera::get().configure("", "", "", nullptr);
+        for (const char* key : {"host", "code", "serial", "pin", "cam_pin", "model", "ams"})
             m_data.erase(key);
         save();
         m_state = "idle";
@@ -244,6 +255,10 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_send_cancel") {
         if (m_upload)
             m_upload->cancel();
+    } else if (command == "printed_camera") {
+        // A page showing Live View asks how the camera is doing; asking keeps it running.
+        const PrintedCamera::Frame f = PrintedCamera::get().frame();
+        broadcast({{"type", "camera"}, {"live", f.jpeg != nullptr}, {"note", f.note}});
     } else if (command == "printed_send_note") {
         m_last_send = {{"state", text_of(data, "state")}, {"text", text_of(data, "text")}};
     } else if (command == "printed_send_close") {
