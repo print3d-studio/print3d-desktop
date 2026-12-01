@@ -173,6 +173,13 @@ jobs:
           if [ -z "${{ vars.SELF_HOSTED }}" ]; then
             brew install libtool
             brew list
+            # printed: on Intel runners Homebrew lives in /usr/local, which clang searches by default.
+            # Its headers (png.h without our symbol prefix, among others) would shadow the deps' own,
+            # so hide them for the build.
+            if [ "$(uname -m)" = "x86_64" ] && [ -d /usr/local/include ]; then
+              sudo mv /usr/local/include /usr/local/include.homebrew-hidden
+              sudo mkdir /usr/local/include
+            fi
           fi
           mkdir -p ${{ github.workspace }}/deps/build/${{ inputs.arch }}
 
