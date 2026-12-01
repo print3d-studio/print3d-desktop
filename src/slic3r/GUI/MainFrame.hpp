@@ -52,6 +52,7 @@
 #define TAB_ID_PROJECT       "project"
 #define TAB_ID_CALIBRATION   "calibration"
 #define TAB_ID_FILAMENT      "filament" // printed
+#define TAB_ID_PRINTED_PRINTER "printed_printer" // printed: its own Printer page
 
 #define ENABEL_PRINT_ALL 0
 

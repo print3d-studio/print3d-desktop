@@ -1,0 +1,263 @@
+#include "PrintedHub.hpp"
+
+#include "GUI.hpp"
+#include "Widgets/WebView.hpp"
+#include "slic3r/Utils/PrintedLink.hpp"
+
+#include "libslic3r/Utils.hpp"
+
+#include <boost/filesystem/operations.hpp>
+#include <boost/filesystem/path.hpp>
+#include <boost/log/trivial.hpp>
+#include <boost/nowide/fstream.hpp>
+
+#include <wx/app.h>
+#include <wx/colour.h>
+#include <wx/sizer.h>
+#include <wx/string.h>
+#include <wx/webview.h>
+
+#include <algorithm>
+#include <exception>
+#include <utility>
+
+namespace Slic3r {
+namespace GUI {
+
+using json = nlohmann::json;
+namespace fs = boost::filesystem;
+
+namespace {
+
+fs::path data_file() { return fs::path(data_dir()) / "printed" / "printer.json"; }
+
+std::string text_of(const json& j, const char* key)
+{
+    const auto it = j.find(key);
+    return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
+}
+
+std::string trimmed(std::string s)
+{
+    const char* ws = " \t\r\n";
+    s.erase(0, s.find_first_not_of(ws));
+    s.erase(s.find_last_not_of(ws) + 1);
+    return s;
+}
+
+const char* state_name(PrintedLink::State s)
+{
+    switch (s) {
+    case PrintedLink::State::Connecting: return "connecting";
+    case PrintedLink::State::Connected: return "connected";
+    case PrintedLink::State::Failed: return "failed";
+    default: return "idle";
+    }
+}
+
+// Runs `fn` on the GUI thread. The link's callbacks arrive on its own thread.
+template<class F> void on_gui(F&& fn)
+{
+    if (wxTheApp != nullptr)
+        wxTheApp->CallAfter(std::forward<F>(fn));
+}
+
+} // namespace
+
+PrintedHub& PrintedHub::get()
+{
+    // Never destroyed: the link's thread may still be delivering when the app shuts down.
+    static PrintedHub* hub = new PrintedHub();
+    return *hub;
+}
+
+PrintedHub::PrintedHub()
+{
+    load();
+    PrintedLink::Callbacks cb;
+    cb.on_state = [this](PrintedLink::State s, const std::string& error) {
+        on_gui([this, name = std::string(state_name(s)), error] {
+            m_state = name;
+            m_error = error;
+            broadcast({{"type", "link"}, {"link", link_json()}});
+        });
+    };
+    cb.on_report = [this](const std::string& text) {
+        on_gui([this, text] { broadcast({{"type", "report"}, {"text", text}}); });
+    };
+    cb.on_serial = [this](const std::string& serial) {
+        on_gui([this, serial] {
+            if (text_of(m_data, "serial") != serial) {
+                m_data["serial"] = serial;
+                save();
+            }
+        });
+    };
+    cb.on_pin = [this](const std::string& pin) {
+        on_gui([this, pin] {
+            m_data["pin"] = pin;
+            save();
+        });
+    };
+    m_link = std::make_unique<PrintedLink>(std::move(cb));
+}
+
+void PrintedHub::load()
+{
+    m_data = json::object();
+    try {
+        boost::nowide::ifstream in(data_file().string());
+        if (in.good()) {
+            json j = json::parse(in, nullptr, false);
+            if (j.is_object())
+                m_data = std::move(j);
+        }
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(warning) << "printed: could not read the saved printer: " << e.what();
+    }
+    if (!m_data.contains("store") || !m_data["store"].is_object())
+        m_data["store"] = json::object();
+}
+
+void PrintedHub::save() const
+{
+    try {
+        const fs::path file = data_file();
+        fs::create_directories(file.parent_path());
+        {
+            boost::nowide::ofstream out(file.string(), std::ios::trunc);
+            out << m_data.dump(1, ' ', false, json::error_handler_t::replace);
+        }
+        // The file holds the printer's access code: readable by this user only.
+        boost::system::error_code ec;
+        fs::permissions(file, fs::owner_read | fs::owner_write, ec);
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: could not save the printer: " << e.what();
+    }
+}
+
+bool PrintedHub::configured() const { return !text_of(m_data, "host").empty() && !text_of(m_data, "code").empty(); }
+
+void PrintedHub::connect()
+{
+    m_started = true;
+    m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
+}
+
+void PrintedHub::start_if_configured()
+{
+    if (!m_started && configured())
+        connect();
+}
+
+json PrintedHub::link_json() const
+{
+    return {{"state", m_state}, {"error", m_error}, {"configured", configured()}};
+}
+
+json PrintedHub::info_json() const
+{
+    return {{"model", text_of(m_data, "model")},
+            {"ams", m_data.value("ams", true)},
+            {"host", text_of(m_data, "host")},
+            {"configured", configured()}};
+}
+
+void PrintedHub::attach(wxWebView* view)
+{
+    if (view != nullptr && std::find(m_views.begin(), m_views.end(), view) == m_views.end())
+        m_views.push_back(view);
+}
+
+void PrintedHub::detach(wxWebView* view) { m_views.erase(std::remove(m_views.begin(), m_views.end(), view), m_views.end()); }
+
+void PrintedHub::broadcast(const json& message)
+{
+    if (m_views.empty())
+        return;
+    // ASCII-only JSON is also a valid JavaScript literal.
+    const wxString js = wxString::FromUTF8("window.P3DBridge&&window.P3DBridge.recv(" +
+                                           message.dump(-1, ' ', true, json::error_handler_t::replace) + ")");
+    for (wxWebView* view : m_views)
+        WebView::RunScript(view, js);
+}
+
+void PrintedHub::on_message(const std::string& text)
+{
+    const json msg = json::parse(text, nullptr, false);
+    if (!msg.is_object())
+        return;
+    const std::string command = text_of(msg, "command");
+    const json        data    = msg.contains("data") && msg["data"].is_object() ? msg["data"] : json::object();
+
+    if (command == "printed_hello") {
+        // A page has loaded: give it the saved data and the state of the connection, and ask
+        // the printer for a full report so the page is not left waiting for the next change.
+        start_if_configured();
+        broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}});
+        if (m_state == "connected")
+            m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+    } else if (command == "printed_connect") {
+        const std::string host = trimmed(text_of(data, "host"));
+        const std::string code = trimmed(text_of(data, "code"));
+        if (host.empty() || code.empty())
+            return;
+        if (text_of(m_data, "host") != host) {
+            m_data.erase("serial");
+            m_data.erase("pin");
+        }
+        m_data["host"] = host;
+        m_data["code"] = code;
+        save();
+        m_state = "connecting";
+        m_error.clear();
+        connect();
+        broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
+    } else if (command == "printed_finish") {
+        if (data.contains("model") && data["model"].is_string())
+            m_data["model"] = data["model"].get<std::string>().substr(0, 24);
+        if (data.contains("ams") && data["ams"].is_boolean())
+            m_data["ams"] = data["ams"];
+        save();
+        broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+    } else if (command == "printed_forget") {
+        m_link->stop();
+        m_started = false;
+        for (const char* key : {"host", "code", "serial", "pin", "model", "ams"})
+            m_data.erase(key);
+        save();
+        m_state = "idle";
+        m_error.clear();
+        broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
+    } else if (command == "printed_publish") {
+        const std::string payload = text_of(data, "json");
+        if (!payload.empty())
+            m_link->send(payload);
+    } else if (command == "printed_save") {
+        const std::string key = text_of(data, "key");
+        if (!key.empty() && data.contains("value") && data["value"].is_string()) {
+            m_data["store"][key] = data["value"];
+            save();
+        }
+    }
+}
+
+PrintedWebPage::PrintedWebPage(wxWindow* parent, const std::string& page) : wxPanel(parent, wxID_ANY)
+{
+    SetBackgroundColour(wxColour(5, 6, 7));
+    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    const wxString url = file_url_from_path(fs::path(resources_dir()) / "web" / "printed" / page);
+    m_browser = WebView::CreateWebView(this, url);
+    if (m_browser != nullptr) {
+        m_browser->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED,
+                        [](wxWebViewEvent& evt) { PrintedHub::get().on_message(evt.GetString().utf8_string()); });
+        PrintedHub::get().attach(m_browser);
+        sizer->Add(m_browser, 1, wxEXPAND);
+    }
+    SetSizer(sizer);
+}
+
+PrintedWebPage::~PrintedWebPage() { PrintedHub::get().detach(m_browser); }
+
+} // namespace GUI
+} // namespace Slic3r

@@ -1,0 +1,619 @@
+/* PRINT3D hub core.
+ *
+ * The part of the PRINT3D hub that turns a printer's own status reports into the data the
+ * PRINT3D screens show, and turns button presses into printer commands. It is plain
+ * JavaScript with no page or network code, so the same file runs inside the phone app and
+ * in a test harness.
+ *
+ * The host supplies four functions on globalThis.__p3dEnv:
+ *   load(key)        -> saved text for key, or null
+ *   save(key, text)  -> keep text under key
+ *   publish(text)    -> send a JSON command to the printer
+ *   now()            -> current time in seconds
+ * and calls P3DHub.onMessage(text) for every report the printer sends,
+ * P3DHub.setLink({...}) when the connection changes, and
+ * P3DHub.handle(method, path, bodyText) for each /api request from a screen.
+ */
+(function (root) {
+  "use strict";
+
+  var env = root.__p3dEnv || {};
+  var now = function () { return env.now ? env.now() : Date.now() / 1000; };
+
+  // ---- saved data ---------------------------------------------------------
+  function loadJSON(key, fallback) {
+    try {
+      var t = env.load ? env.load(key) : null;
+      return t ? JSON.parse(t) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function saveJSON(key, value) {
+    try { if (env.save) env.save(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var raw = {};                                   // merged printer report
+  var meta = { connected: false, configured: false, last_msg: 0, error: "" };
+  var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
+  var library = null;
+  var stats = null;
+  var statsRt = { t: 0, state: "", saved: 0 };
+
+  function loadAll() {
+    applySettings(loadJSON("settings", {}), false);
+    library = loadJSON("library", {});
+    if (!Array.isArray(library.items)) library.items = [];
+    if (!library.slots || typeof library.slots !== "object") library.slots = {};
+    if (!library.snap || typeof library.snap !== "object") library.snap = {};
+    if (!Array.isArray(library.usage)) library.usage = [];
+    if (typeof library.next !== "number") library.next = 1;
+    stats = loadJSON("stats", {});
+    if (typeof stats.since !== "number") stats.since = now();
+    if (typeof stats.run !== "number") stats.run = 0;
+    if (typeof stats.prints !== "number") stats.prints = 0;
+    if (typeof stats.failed !== "number") stats.failed = 0;
+    if (!Array.isArray(stats.history)) stats.history = [];
+    alertStore = loadJSON("alerts", {});
+    ["ignored", "cleared", "seen"].forEach(function (k) { if (!isDict(alertStore[k])) alertStore[k] = {}; });
+  }
+
+  function applySettings(d, save) {
+    if (d && typeof d === "object") {
+      if (typeof d.name === "string" && d.name.trim()) settings.name = d.name.trim().slice(0, 40);
+      ["farmloop", "hide_ludicrous"].forEach(function (k) {
+        if (typeof d[k] === "boolean") settings[k] = d[k];
+      });
+      var v = parseFloat(d.price_per_kg);
+      if (!isNaN(v) && v >= 1 && v <= 500) settings.price_per_kg = Math.round(v * 100) / 100;
+    }
+    if (save !== false) saveJSON("settings", settings);
+    return JSON.parse(JSON.stringify(settings));
+  }
+
+  // ---- small helpers (same rules as the Pi hub) ---------------------------
+  function num(v, dflt) {
+    if (dflt === undefined) dflt = null;
+    if (v === null || v === undefined || v === "" || typeof v === "object") return dflt;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    var n = Number(v);
+    return isNaN(n) ? dflt : n;
+  }
+  function toInt(v, dflt) {
+    if (typeof v === "number") return Math.trunc(v);
+    if (typeof v === "string" && /^\s*[-+]?\d+\s*$/.test(v)) return parseInt(v, 10);
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (dflt !== undefined) return dflt;
+    throw new Error("not a whole number");
+  }
+  function fanPct(v) {
+    var n = num(v);
+    if (n === null) return null;
+    return n <= 15 ? Math.round(n / 15.0 * 100) : Math.trunc(n);
+  }
+  function hexcolor(c) {
+    c = String(c || "").trim();
+    return c.length >= 6 ? "#" + c.slice(0, 6) : null;
+  }
+  function hex4(n) { return ("0000" + (n & 0xFFFF).toString(16).toUpperCase()).slice(-4); }
+  function isDict(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function merge(dst, src) {
+    Object.keys(src).forEach(function (k) {
+      var v = src[k];
+      if (isDict(v) && isDict(dst[k])) merge(dst[k], v); else dst[k] = v;
+    });
+  }
+  function namePlates(name) {
+    var m = /(\d+)\s*[-_ ]?plates?/i.exec(String(name || ""));
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  // ---- alerts -------------------------------------------------------------
+  // Clear hides an alert until the printer stops reporting it (if it comes back, it shows again).
+  // Ignore hides that alert for good, until it is taken off the ignored list. Nothing here is sent to the printer.
+  var alertStore = { ignored: {}, cleared: {}, seen: {} };
+  function alertCodes(p) {
+    var list = (p.hms || []).filter(isDict).map(function (h) {
+      var a = toInt(h.attr === undefined ? 0 : h.attr, 0), c = toInt(h.code === undefined ? 0 : h.code, 0);
+      return hex4(Math.floor(a / 65536)) + "-" + hex4(a) + "-" + hex4(Math.floor(c / 65536)) + "-" + hex4(c);
+    });
+    var pe = toInt(p.print_error === undefined ? 0 : p.print_error, 0);
+    if (pe) list.push(hex4(Math.floor(pe / 65536)) + "-" + hex4(pe));
+    return list.filter(function (c, i) { return list.indexOf(c) === i; });
+  }
+  // Plain words for a code. Exact wording only where the code's meaning is known; otherwise the part of the printer it came from.
+  function describeAlert(code) {
+    var w = code.split("-"), mod = w[0].slice(0, 2), unit = parseInt(w[0].slice(2), 16) || 0;
+    var sev = w.length === 4 ? parseInt(w[2], 16) : 2;          // Bambu: 1 fatal, 2 pauses the print until cleared, 3 info
+    var level = sev <= 2 ? "serious" : sev === 3 ? "warning" : "info";
+    var box = "ABCD".charAt(unit) || "", slot = 0;
+    if (w.length === 4 && /^2[0-3]00$/.test(w[1])) slot = parseInt(w[1].charAt(1), 10) + 1;
+    var where = mod === "07" ? (slot ? "Slot " + box + slot : "Filament box " + box) : (slot ? "Slot " + slot : "The filament box");
+    if (w.length === 2) {
+      if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
+      return { title: "Print stopped with an error", detail: "The printer could not finish the print.", clears: "Check the printer screen to clear it.", level: "serious" };
+    }
+    if ((mod === "07" || mod === "12") && slot && w[3] === "0001")
+      return { title: "Filament ran out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
+    var t = {
+      "03": ["Printer reported a problem", "Something with heating, fans or movement."],
+      "05": ["Printer reported a problem", "Something with storage, Wi-Fi or the camera."],
+      "07": ["Filament box problem", where + " needs a look."],
+      "12": ["Filament box problem", where + " needs a look."],
+      "18": ["Filament dryer problem", "The filament dryer reported a fault."],
+      "08": ["Print head problem", "The print head reported a fault."],
+      "0C": ["Camera spotted a problem", "The printer camera flagged the print."]
+    }[mod] || ["Printer reported a problem", "Check the printer for details."];
+    return { title: t[0], detail: t[1], clears: "Check the printer screen to clear it.", level: level };
+  }
+  function buildAlerts(p) {
+    var codes = alertCodes(p), t = now(), changed = false;
+    codes.forEach(function (c) { if (!alertStore.seen[c]) { alertStore.seen[c] = Math.round(t); changed = true; } });
+    if (meta.connected) {
+      // Forget what the printer no longer reports, so a cleared alert shows again if it comes back.
+      ["cleared", "seen"].forEach(function (k) {
+        Object.keys(alertStore[k]).forEach(function (c) { if (codes.indexOf(c) < 0) { delete alertStore[k][c]; changed = true; } });
+      });
+    }
+    if (changed) saveJSON("alerts", alertStore);
+    var order = { serious: 0, warning: 1, info: 2 };
+    return codes.filter(function (c) { return !alertStore.ignored[c] && !alertStore.cleared[c]; }).map(function (c) {
+      var d = describeAlert(c);
+      return { id: c, title: d.title, detail: d.detail, clears: d.clears, level: d.level, since: alertStore.seen[c] || null };
+    }).sort(function (a, b) { return (order[a.level] - order[b.level]) || ((b.since || 0) - (a.since || 0)); });
+  }
+  function alertAction(d) {
+    var id = String(d.id || ""), act = d.action, codes = alertCodes(raw.print || {});
+    if (act === "clear_all") codes.forEach(function (c) { if (!alertStore.ignored[c]) alertStore.cleared[c] = 1; });
+    else if (!/^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/.test(id)) return [400, { error: "bad alert" }];
+    else if (act === "clear") alertStore.cleared[id] = 1;
+    else if (act === "ignore") {
+      if (describeAlert(id).level === "serious") return [400, { error: "Serious alerts can only be cleared" }];
+      alertStore.ignored[id] = describeAlert(id).title;
+    }
+    else if (act === "unignore") delete alertStore.ignored[id];
+    else return [400, { error: "bad action" }];
+    saveJSON("alerts", alertStore);
+    return [200, { ok: true, alerts: buildAlerts(raw.print || {}) }];
+  }
+  var STAGES = ["cooling", "peeling", "ejecting", "closing", "resetting"];
+  var STAGE_SEED = { cooling: 1113, peeling: 194, ejecting: 42, closing: 50, resetting: 92 };
+
+  // Bambu's preset codes, as the printer reports them for each slot
+  var PRESETS = {
+    GFL99: "Generic PLA", GFL96: "Generic PLA Silk", GFL95: "Generic PLA High Speed", GFL98: "Generic PLA-CF",
+    GFA00: "Bambu PLA Basic", GFA01: "Bambu PLA Matte", GFA05: "Bambu PLA Silk", GFL03: "eSUN PLA+",
+    GFL04: "Overture PLA", GFL00: "PolyLite PLA", GFG99: "Generic PETG", GFG96: "Generic PETG HF",
+    GFG98: "Generic PETG-CF", GFB99: "Generic ABS", GFB98: "Generic ASA", GFU99: "Generic TPU",
+    GFN99: "Generic PA", GFC99: "Generic PC", GFS99: "Generic PVA", GFS98: "Generic HIPS"
+  };
+
+  // ---- filament library ---------------------------------------------------
+  function applyLibrary(out) {
+    // A slot set by hand shows the library filament, until the printer reads something new there.
+    var changed = false;
+    var entries = (out.ams || []).map(function (a) { return [a.slot, a]; });
+    if (out.ext) entries.push(["Ext", out.ext]);
+    var byId = {};
+    library.items.forEach(function (it) { byId[it.id] = it; });
+    entries.forEach(function (pair) {
+      var key = pair[0], a = pair[1];
+      var read = [a.color === undefined ? null : a.color, a.type === undefined ? null : a.type];
+      var idx = a.idx; delete a.idx;
+      a.read = { color: read[0], type: read[1], preset: PRESETS[idx || ""] || null };
+      var lid = library.slots[key];
+      if (lid === undefined || lid === null) return;
+      var it = byId[lid];
+      var snap = library.snap[key];
+      var snapSet = snap !== undefined && snap !== null;
+      if (!it || (snapSet && JSON.stringify(snap) !== JSON.stringify(read))) {
+        delete library.slots[key]; delete library.snap[key]; changed = true;
+        return;
+      }
+      if (!snapSet) { library.snap[key] = read; changed = true; }
+      a.color = it.color; a.type = it.material;
+      a.lib = { id: it.id, name: it.name, brand: it.brand };
+      if (it.grams !== null && it.grams !== undefined) {
+        a.remain_g = it.grams;
+        a.full_g = it.full === undefined ? 1000 : it.full;
+      }
+    });
+    if (changed) saveJSON("library", library);
+  }
+
+  function cleanItem(d) {
+    function s(k, n) { return String(d[k] || "").trim().slice(0, n || 40); }
+    function f(k, lo, hi, dflt) {
+      var v = d[k];
+      if (v === null || v === undefined || v === "" || typeof v === "object") return dflt;
+      var n = Number(v);
+      return isNaN(n) ? dflt : Math.max(lo, Math.min(hi, n));
+    }
+    var color = s("color", 7);
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) color = "#808080";
+    var full = Math.trunc(f("full", 100, 10000, 1000));
+    var grams = (d.grams === null || d.grams === undefined || d.grams === "") ? null : Math.trunc(f("grams", 0, full, full));
+    return {
+      name: s("name") || "Unnamed", brand: s("brand"), material: s("material", 16) || "PLA", color: color.toUpperCase(),
+      tmin: Math.trunc(f("tmin", 150, 350, 190)), tmax: Math.trunc(f("tmax", 150, 350, 230)),
+      price: Math.round(f("price", 0, 500, 18) * 100) / 100, count: Math.trunc(f("count", 0, 999, 1)),
+      full: full, grams: grams, used: Math.trunc(f("used", 0, 9999, 0))
+    };
+  }
+
+  function libraryBody(extra) {
+    var o = extra || {};
+    o.items = library.items;
+    o.slots = library.slots;
+    o.usage = library.usage.slice(-8).reverse();
+    return o;
+  }
+
+  function libraryAction(d) {
+    var act = d.action, items = library.items, i;
+    if (act === "add") {
+      if (items.length >= 300) return [400, { error: "library is full" }];
+      var it = cleanItem(d.item || {}); it.id = library.next; library.next += 1;
+      items.push(it);
+    } else if (act === "update") {
+      for (i = 0; i < items.length; i++) {
+        if (items[i].id === d.id) {
+          var src = Object.assign({}, d.item || {});
+          if (!("full" in src)) src.full = items[i].full === undefined ? 1000 : items[i].full;
+          src.used = items[i].used || 0;
+          if (!("grams" in src)) src.grams = items[i].grams;
+          var nw = cleanItem(src); nw.id = items[i].id; items[i] = nw;
+        }
+      }
+    } else if (act === "delete") {
+      library.items = items.filter(function (x) { return x.id !== d.id; });
+      var slots = {}, snap = {};
+      Object.keys(library.slots).forEach(function (k) { if (library.slots[k] !== d.id) slots[k] = library.slots[k]; });
+      Object.keys(library.snap).forEach(function (k) { if (k in slots) snap[k] = library.snap[k]; });
+      library.slots = slots; library.snap = snap;
+    } else if (act === "start" || act === "replace") {
+      items.forEach(function (x) {
+        if (x.id === d.id) {
+          x.grams = x.full === undefined ? 1000 : x.full;
+          if (act === "replace") {
+            // one spool is finished and the next one of the same filament is on
+            x.used = (x.used || 0) + 1;
+            x.count = Math.max(1, (x.count === undefined ? 1 : x.count) - 1);
+          }
+        }
+      });
+    } else if (act === "assign") {
+      var slot = String(d.slot || "").slice(0, 4);
+      delete library.snap[slot];
+      if (d.id === null || d.id === undefined) delete library.slots[slot];
+      else if (slot && items.some(function (x) { return x.id === d.id; })) library.slots[slot] = d.id;
+    } else if (act === "usage" || act === "skip") {
+      // filament counting needs the sliced file, which the phone does not have; nothing to do
+    } else {
+      return [400, { error: "unknown action" }];
+    }
+    saveJSON("library", library);
+    return [200, libraryBody({ ok: true })];
+  }
+
+  // ---- hours and print history, counted while the app is connected --------
+  function trackStats(p, t) {
+    var st = p.gcode_state || "";
+    if (!st) return;
+    var name = p.subtask_name || p.gcode_file || "";
+    var task = String(p.task_id || "");
+    var lt = statsRt.t, ls = statsRt.state;
+    if (ls === "RUNNING" && lt && t - lt < 120) stats.run += t - lt;
+    var cur = stats.cur, event = false;
+    if (st === "RUNNING" || st === "PAUSE" || st === "PREPARE") {
+      if (!cur || cur.task !== task) {
+        // ls === "" means the app connected after the job started, so the length is only what it saw
+        cur = stats.cur = { task: task, name: name, start: t, partial: ls === "" };
+        event = true;
+      } else if (name && !cur.name) cur.name = name;
+    } else if (cur && (st === "FINISH" || st === "FAILED" || st === "IDLE")) {
+      var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
+      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial });
+      stats.history = stats.history.slice(-40);
+      stats.prints += 1;
+      if (result !== "done") stats.failed += 1;
+      stats.cur = null;
+      event = true;
+    }
+    statsRt.t = t; statsRt.state = st;
+    if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
+  }
+
+  // ---- the report -> screen data translation ------------------------------
+  function normalize() {
+    var p = JSON.parse(JSON.stringify(raw.print || {}));
+    var dev = p.device || {};
+    var out = {
+      configured: meta.configured, connected: meta.connected, error: meta.error,
+      age: meta.last_msg ? now() - meta.last_msg : null,
+      build: 1,
+      state: p.gcode_state || "UNKNOWN",
+      job: p.subtask_name || p.gcode_file || "",
+      percent: num(p.mc_percent),
+      remaining_min: num(p.mc_remaining_time),
+      layer: num(p.layer_num),
+      total_layers: num(p.total_layer_num),
+      speed: num(p.spd_lvl),
+      plate: num(p.plate_idx), plates: num(p.plate_cnt),
+      wifi: p.wifi_signal === undefined ? null : p.wifi_signal,
+      faults: [],
+      print_error: num(p.print_error, 0),
+      fans: { part: fanPct(p.cooling_fan_speed), aux: fanPct(p.big_fan1_speed), chamber: fanPct(p.big_fan2_speed) },
+      nozzles: [], bed: null, chamber: null, ams: [], ext: null, door: null
+    };
+    // door sensor: bit 23 of the "stat" status word on newer printers (home_flag on older ones)
+    try {
+      var word = null;
+      if (p.stat !== undefined && p.stat !== null) word = parseInt(String(p.stat), 16);
+      else if (p.home_flag !== undefined && p.home_flag !== null) word = toInt(p.home_flag);
+      if (word !== null && !isNaN(word)) out.door = (Math.floor(word / 8388608) % 2) ? "open" : "closed";
+    } catch (e) {}
+    out.alerts = buildAlerts(p);
+    out.faults = out.alerts.map(function (a) { return a.id; });
+    out.task_id = String(p.task_id || "");
+
+    // multi-plate jobs and whole-job timing (the eject stages need a FarmLoop kit and a hub)
+    var medians = {}; STAGES.forEach(function (n) { medians[n] = STAGE_SEED[n]; });
+    var overheadAll = STAGES.reduce(function (s, n) { return s + medians[n]; }, 0) / 60.0;
+    var plates = Math.max(namePlates(out.job), Math.trunc(out.plates || 1));
+    var plate = Math.trunc(out.plate || 1);
+    out.phase = ""; out.stage_left_min = null; out.cool = null;
+    out.job_percent = null; out.job_remaining_min = null;
+    var isFarm = false;
+    if (out.state === "RUNNING" || out.state === "PAUSE" || out.state === "PREPARE") {
+      out.plates = plates; out.plate = Math.min(plate, plates);
+      var prep = (out.percent || 0) <= 0 && !out.layer;
+      out.phase = prep ? "preparing" : "printing";
+      var curRem = out.remaining_min || 0.0;
+      isFarm = plates > 1 || String(out.job).toUpperCase().indexOf("FL_") === 0;
+      var stageRem = isFarm ? overheadAll : 0.0;
+      if (isFarm) {
+        var pc = out.percent || 0;
+        var guess = pc < 97 ? (out.remaining_min || 0.0) / (1 - pc / 100.0) : (out.remaining_min || 0.0);
+        var cur = Math.trunc(out.plate);
+        var future = 0, i;
+        for (i = cur + 1; i <= plates; i++) future += guess + overheadAll;
+        var remaining = plate > plates ? 0.0 : curRem + stageRem + future;
+        var total = guess * plates + overheadAll * plates;
+        out.job_remaining_min = Math.round(remaining * 10) / 10;
+        if (total > 0) out.job_percent = Math.round(Math.max(0.0, Math.min(100.0, 100.0 * (1 - remaining / total))) * 10) / 10;
+      }
+    }
+    out.farm = isFarm;
+    out.stage_min = {};
+    STAGES.forEach(function (n) { out.stage_min[n] = Math.round(medians[n] / 60.0 * 10) / 10; });
+    out.light = null;
+    (p.lights_report || []).forEach(function (lr) {
+      if (isDict(lr) && lr.node === "chamber_light") out.light = lr.mode === undefined ? null : lr.mode;
+    });
+    out.mapping = (p.mapping || []).filter(function (m) { return Number.isInteger(m) && m !== 65535; });
+    out.price_per_kg = settings.price_per_kg;
+    out.has_farmloop = !!settings.farmloop;
+    out.printer_name = settings.name || "My printer";
+    out.hide_ludicrous = !!settings.hide_ludicrous;
+    out.jobfile = null;
+
+    // nozzles: newer dual-nozzle layout first, classic single-nozzle fields as fallback
+    try {
+      (((dev.extruder || {}).info) || []).forEach(function (e) {
+        var t = toInt(e.temp === undefined ? 0 : e.temp);
+        // on dual-nozzle printers the AMS-fed (main) nozzle reports as id 1 and the aux nozzle as id 0
+        var star = e.star;
+        out.nozzles.push({
+          id: e.id === undefined ? null : e.id, role: e.id === 1 ? "Main" : "Aux",
+          temp: t & 0xFFFF, target: t >> 16,
+          snow: (star !== null && star !== undefined && star !== 65535) ? star : (e.snow === undefined ? null : e.snow)
+        });
+      });
+      var main = out.nozzles.filter(function (n) { return n.role === "Main"; });
+      var rest = out.nozzles.filter(function (n) { return n.role !== "Main"; });
+      out.nozzles = main.concat(rest);
+    } catch (e) {}
+    if (!out.nozzles.length && p.nozzle_temper !== undefined && p.nozzle_temper !== null) {
+      out.nozzles.push({ id: 0, temp: num(p.nozzle_temper), target: num(p.nozzle_target_temper) });
+    }
+    if (p.bed_temper !== undefined && p.bed_temper !== null) {
+      out.bed = { temp: num(p.bed_temper), target: num(p.bed_target_temper) };
+    } else {
+      try {
+        var bt = toInt(((dev.bed || {}).info || {}).temp);
+        out.bed = { temp: bt & 0xFFFF, target: bt >> 16 };
+      } catch (e) {}
+    }
+    if (p.chamber_temper !== undefined && p.chamber_temper !== null) {
+      out.chamber = num(p.chamber_temper);
+    } else {
+      try { out.chamber = toInt(((dev.ctc || {}).info || {}).temp) & 0xFFFF; } catch (e) {}
+    }
+    // newer printers report exact fan percentages here; prefer them over the coarse 0-15 values
+    try {
+      (((dev.airduct || {}).parts) || []).forEach(function (part) {
+        var key = { 0: "part", 5: "aux", 2: "chamber" }[part.func];
+        if (key) out.fans[key] = toInt(part.state);
+      });
+    } catch (e) {}
+
+    var ams = p.ams || {};
+    var trayNow = String(ams.tray_now === undefined ? "" : ams.tray_now);
+    (ams.ams || []).forEach(function (unit) {
+      var u = toInt(unit.id === undefined ? 0 : unit.id, 0);
+      (unit.tray || []).forEach(function (tray) {
+        var t = toInt(tray.id === undefined ? 0 : tray.id, 0);
+        if (!tray.tray_type) return;
+        var r = num(tray.remain);
+        out.ams.push({
+          slot: String.fromCharCode(65 + u) + (t + 1), type: tray.tray_type,
+          color: hexcolor(tray.tray_color),
+          remain: (r !== null && r >= 0) ? Math.trunc(r) : null,
+          active: trayNow === String(u * 4 + t),
+          tmin: num(tray.nozzle_temp_min), tmax: num(tray.nozzle_temp_max),
+          idx: tray.tray_info_idx === undefined ? null : tray.tray_info_idx
+        });
+      });
+      if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp) };
+    });
+    var vt = p.vt_tray;
+    if (!vt && Array.isArray(p.vir_slot) && p.vir_slot.length) vt = p.vir_slot[0];
+    if (isDict(vt) && vt.tray_type) {
+      out.ext = {
+        type: vt.tray_type, color: hexcolor(vt.tray_color),
+        tmin: num(vt.nozzle_temp_min), tmax: num(vt.nozzle_temp_max),
+        idx: vt.tray_info_idx === undefined ? null : vt.tray_info_idx
+      };
+    }
+    try { applyLibrary(out); } catch (e) {}
+
+    // which nozzle is active, and which spool feeds each one
+    var activeId = null;
+    try { activeId = (toInt((dev.extruder || {}).state) >> 4) & 0xF; } catch (e) { activeId = null; }
+    out.nozzles.forEach(function (n) {
+      n.active = (activeId !== null && out.nozzles.length > 1) ? (n.id === activeId) : !!n.target;
+      n.feed = null;
+      var sn = n.snow; delete n.snow;
+      if (Number.isInteger(sn) && sn !== 65535) {
+        var unit = sn >> 8, tray = sn & 0xFF;
+        if (unit >= 254) {
+          // 254 and 255 are the two external spool positions
+          (p.vir_slot || []).forEach(function (v) {
+            if (isDict(v) && String(v.id) === String(unit) && v.tray_type) {
+              var e = out.ext || {};
+              n.feed = { name: "Ext", type: e.type || v.tray_type, color: e.color || hexcolor(v.tray_color), label: (e.lib || {}).name || null };
+            }
+          });
+        } else {
+          var slot = String.fromCharCode(65 + unit) + (tray + 1);
+          out.ams.forEach(function (a) {
+            if (a.slot === slot) n.feed = { name: slot, type: a.type, color: a.color, label: (a.lib || {}).name || null };
+          });
+        }
+      } else if (out.nozzles.length === 1) {
+        out.ams.forEach(function (a) {
+          if (a.active) n.feed = { name: a.slot, type: a.type, color: a.color, label: (a.lib || {}).name || null };
+        });
+      }
+    });
+    out.stats = {
+      since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: false,
+      prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse()
+    };
+    return out;
+  }
+
+  // ---- commands -----------------------------------------------------------
+  function publish(obj) {
+    if (!env.publish) return false;
+    env.publish(JSON.stringify(obj));
+    return true;
+  }
+  function parseBody(text) {
+    if (!text) return {};
+    try { var d = JSON.parse(text); return isDict(d) ? d : {}; } catch (e) { return null; }
+  }
+  function reply(status, obj) { return { status: status, type: "application/json", body: JSON.stringify(obj) }; }
+
+  function handle(method, path, bodyText) {
+    path = String(path || "").split("?")[0];
+    method = String(method || "GET").toUpperCase();
+    if (method === "GET") {
+      if (path === "/api/state") return reply(200, normalize());
+      if (path === "/api/settings") {
+        var s = JSON.parse(JSON.stringify(settings));
+        s.printer_connected = !!meta.connected; s.configured = !!meta.configured;
+        return reply(200, s);
+      }
+      if (path === "/api/library") return reply(200, libraryBody({ price_per_kg: settings.price_per_kg }));
+      if (path === "/api/jobs") return reply(200, { jobs: [], price_per_kg: settings.price_per_kg });
+      if (path === "/api/alerts/ignored") return reply(200, { ignored: Object.keys(alertStore.ignored).map(function (c) {
+        return { id: c, title: describeAlert(c).title };
+      }) });
+      return reply(404, { error: "not found" });
+    }
+    if (method !== "POST") return reply(405, { error: "not allowed" });
+    var d = parseBody(bodyText);
+    if (d === null) return reply(400, { error: "bad request" });
+    if (path === "/api/settings") return reply(200, applySettings(d));
+    if (path === "/api/library") { var r = libraryAction(d); return reply(r[0], r[1]); }
+    if (path === "/api/alerts") { var ra = alertAction(d); return reply(ra[0], ra[1]); }
+    if (path === "/api/job") return reply(404, { error: "not found" });
+
+    var state = (raw.print || {}).gcode_state || "";
+    if (!meta.connected) return reply(503, { error: "printer not connected" });
+    if (path === "/api/control") {
+      var act = d.action;
+      var busy = ["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(state) >= 0;
+      var ok = (act === "pause" && state === "RUNNING") || (act === "resume" && state === "PAUSE") || (act === "stop" && busy);
+      if (!ok) return reply(409, { error: "the printer is " + (state.toLowerCase() || "not ready") + ", so it can't " + act });
+      if (act === "stop" && stats.cur) stats.cur.stopped = true;
+      publish({ print: { sequence_id: "0", command: act, param: "" } });
+      return reply(200, { ok: true });
+    }
+    var working = ["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(state) >= 0;
+    if (path === "/api/move") {
+      // Jogging is only for an idle printer. The moves are relative, with the printer's own travel limits switched on.
+      if (working) return reply(409, { error: "The printer is busy, so it can't be moved by hand right now" });
+      if (d.home === true) {
+        publish({ print: { sequence_id: "0", command: "gcode_line", param: "G28 \n" } });
+        return reply(200, { ok: true });
+      }
+      var axis = String(d.axis || "").toUpperCase(), dist = Number(d.dist);
+      if (["X", "Y", "Z"].indexOf(axis) < 0 || !isFinite(dist) || dist === 0 || Math.abs(dist) > 50) return reply(400, { error: "bad move" });
+      var feed = axis === "Z" ? 900 : 3000;
+      publish({ print: { sequence_id: "0", command: "gcode_line",
+        param: "M211 S \nM211 X1 Y1 Z1\nM1002 push_ref_mode\nG91 \nG1 " + axis + dist.toFixed(1) + " F" + feed + "\nM1002 pop_ref_mode\nM211 R\n" } });
+      return reply(200, { ok: true });
+    }
+    if (path === "/api/print") {
+      // Starts a sliced file that the app has just copied onto the printer's storage.
+      if (working) return reply(409, { error: "The printer is already busy" });
+      var remote = String(d.remote || ""), plate = parseInt(d.plate, 10) || 1;
+      if (!/^[A-Za-z0-9_.-]{1,80}\.gcode\.3mf$/.test(remote)) return reply(400, { error: "bad file name" });
+      var map = Array.isArray(d.mapping) ? d.mapping.map(function (m) { m = parseInt(m, 10); return m >= 0 && m <= 3 ? m : -1; }) : [];
+      var useAms = d.use_ams !== false && map.some(function (m) { return m >= 0; });
+      publish({ print: {
+        sequence_id: "0", command: "project_file", param: "Metadata/plate_" + plate + ".gcode",
+        project_id: "0", profile_id: "0", task_id: "0", subtask_id: "0", subtask_name: String(d.name || remote.replace(/\.gcode\.3mf$/, "")).slice(0, 80),
+        file: "", url: "ftp:///" + remote, md5: "", timelapse: false, bed_type: "auto", bed_levelling: true,
+        flow_cali: false, vibration_cali: false, layer_inspect: false, use_ams: useAms, ams_mapping: useAms ? map : [],
+        ams_mapping2: useAms ? map.map(function (m) { return m >= 0 ? { ams_id: 0, slot_id: m } : { ams_id: 255, slot_id: 255 }; }) : [] } });
+      return reply(200, { ok: true });
+    }
+    if (path === "/api/light") {
+      publish({ system: { sequence_id: "0", command: "ledctrl", led_node: "chamber_light", led_mode: d.on ? "on" : "off",
+        led_on_time: 500, led_off_time: 500, loop_times: 0, interval_time: 0 } });
+      return reply(200, { ok: true });
+    }
+    if (path === "/api/speed") {
+      var level = parseInt(d.level, 10);
+      // Silent, Standard, Sport, Ludicrous
+      if ([1, 2, 3, 4].indexOf(level) < 0) return reply(400, { error: "speed must be 1 to 4" });
+      if (level === 4 && settings.hide_ludicrous) return reply(400, { error: "Ludicrous is switched off in Settings" });
+      publish({ print: { sequence_id: "0", command: "print_speed", param: String(level) } });
+      return reply(200, { ok: true });
+    }
+    return reply(404, { error: "not found" });
+  }
+
+  // ---- host entry points --------------------------------------------------
+  function onMessage(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return; }
+    if (!isDict(data)) return;
+    merge(raw, data);
+    meta.last_msg = now();
+    try { trackStats(raw.print || {}, meta.last_msg); } catch (e) {}
+  }
+  function setLink(m) {
+    if (!m) return;
+    ["connected", "configured"].forEach(function (k) { if (typeof m[k] === "boolean") meta[k] = m[k]; });
+    if (typeof m.error === "string") meta.error = m.error;
+    if (m.reset) { raw = {}; meta.last_msg = 0; }
+  }
+  // Sent once when the connection opens: ask the printer for its full status.
+  function hello() { return JSON.stringify({ pushing: { sequence_id: "0", command: "pushall" } }); }
+
+  loadAll();
+  root.P3DHub = { onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
+})(typeof globalThis !== "undefined" ? globalThis : this);

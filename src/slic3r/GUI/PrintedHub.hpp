@@ -1,0 +1,73 @@
+#pragma once
+
+#include <wx/panel.h>
+
+#include <nlohmann/json.hpp>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+class wxWebView;
+class wxWindow;
+
+namespace Slic3r {
+
+class PrintedLink;
+
+namespace GUI {
+
+// printed's printer side on the desktop: owns the connection to the printer (PrintedLink),
+// remembers the printer between runs, and passes messages between the connection and
+// printed's web pages (resources/web/printed). The pages run the same hub logic as the
+// phone app (hubcore.js); this class is the desktop counterpart of `Direct` in Direct.swift.
+//
+// All members are used on the GUI thread only.
+class PrintedHub
+{
+public:
+    static PrintedHub& get();
+
+    // Opens the saved connection, if a printer has been set up. Safe to call more than once.
+    void start_if_configured();
+
+    // Pages that want the printer's reports and the connection state.
+    void attach(wxWebView* view);
+    void detach(wxWebView* view);
+
+    // One message from a page (window.wx.postMessage), as JSON text.
+    void on_message(const std::string& text);
+
+private:
+    PrintedHub();
+
+    void load();
+    void save() const;
+    bool configured() const;
+    void connect();
+    void broadcast(const nlohmann::json& message);
+    nlohmann::json link_json() const;
+    nlohmann::json info_json() const;
+
+    std::unique_ptr<PrintedLink> m_link;
+    std::vector<wxWebView*>      m_views;
+    nlohmann::json               m_data;      // what is kept on disk: the printer and the hub's saved data
+    std::string                  m_state{"idle"};
+    std::string                  m_error;
+    bool                         m_started{false};
+};
+
+// A tab page showing one of printed's web pages.
+class PrintedWebPage : public wxPanel
+{
+public:
+    // `page` is a file name under resources/web/printed, such as "printer.html".
+    PrintedWebPage(wxWindow* parent, const std::string& page);
+    ~PrintedWebPage() override;
+
+private:
+    wxWebView* m_browser{nullptr};
+};
+
+} // namespace GUI
+} // namespace Slic3r

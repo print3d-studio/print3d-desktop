@@ -1,0 +1,89 @@
+// Shared by the app's bundled screens: what the phone-only build does differently from the hub's pages.
+(function () {
+  // A double tap never zooms the page. Controls that are not wired up without a hub are taken away, not left dead.
+  var st = document.createElement('style');
+  st.textContent = 'html,body,button,a,svg,canvas,img{touch-action:manipulation}' +
+    '#pb-light{grid-column:1/-1}' +
+    // Wide screens: the temperature rows stay together at the bottom of their card and the toolhead drawing takes the spare room.
+    '@media(min-width:880px){section[aria-label="Temperature targets"]{justify-content:flex-start!important}#thead{flex:1 1 auto!important;min-height:0}#thead{flex-wrap:wrap!important;gap:14px 22px!important}#thead>svg{height:min(48%,170px)!important;width:auto!important;flex:none}}' +
+    '[data-off],#btn-door,#btn-clear,section[aria-label="Controls"] button[disabled]:not([id]){display:none!important}';
+  document.documentElement.appendChild(st);
+
+  // Enclosed models have a drawing with the AMS on top; the open-frame ones are drawn on their own.
+  var WITH_AMS = { p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1 };
+  var KNOWN = { a1mini: 1, a1: 1, p1p: 1, p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1, x2d: 1 };
+
+  /** Swaps the printer picture for the model chosen in setup. The page's own drawing (an X2D with an AMS)
+   *  stays in the page, hidden, so the page's code that updates it keeps working. */
+  function drawing(info) {
+    var model = info && info.model, ams = !info || info.ams !== false;
+    if (!KNOWN[model] || (model === 'x2d' && ams)) return;
+    var old = document.querySelector('svg[viewBox="-64 -674 653 798"]');
+    if (!old) return;
+    var file = '/printers/' + model + (ams && WITH_AMS[model] ? '-ams' : '') + '.svg';
+    fetch(file).then(function (r) { return r.ok ? r.text() : null; }).then(function (text) {
+      if (!text) return;
+      var box = document.createElement('div');
+      box.innerHTML = text;
+      var svg = box.querySelector('svg');
+      if (!svg) return;
+      svg.setAttribute('style', old.getAttribute('style') || 'width:100%;height:100%;display:block');
+      svg.setAttribute('aria-label', old.getAttribute('aria-label') || 'The printer');
+      old.parentNode.insertBefore(svg, old);
+      old.style.display = 'none';
+      old.setAttribute('aria-hidden', 'true');
+    }).catch(function () {});
+  }
+
+  function controls() {
+    var sec = document.querySelector('section[aria-label="Controls"]');
+    if (!sec) return;
+    var n = 0, bs = sec.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) if (getComputedStyle(bs[i]).display !== 'none') n++;
+    if (n) sec.style.setProperty('grid-template-columns', 'repeat(' + Math.min(n, 5) + ', minmax(0, 1fr))', 'important');
+  }
+
+  /** The Move pad on the Printer screen: nudges the head or the bed by the chosen step, or homes the printer. */
+  function movePad() {
+    var sec = document.querySelector('section[aria-label="Move"]');
+    if (!sec) return;
+    var step = 10, bs = sec.querySelectorAll('button'), note = document.createElement('p');
+    note.style.cssText = 'margin:0;min-height:18px;text-align:center;font-size:12.5px;color:#A3A9AD';
+    sec.appendChild(note);
+    var MOVES = { 'Move left': ['x', -1], 'Move right': ['x', 1], 'Move back': ['y', 1], 'Move forward': ['y', -1], 'Bed up': ['z', -1], 'Bed down': ['z', 1] };
+    function send(body) {
+      note.textContent = '';
+      fetch('/api/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) note.textContent = d.error || 'That did not work'; }); })
+        .catch(function () { note.textContent = 'That did not work'; });
+    }
+    for (var i = 0; i < bs.length; i++) (function (b) {
+      b.removeAttribute('data-off');           // so the page does not grey these out
+      var label = b.getAttribute('aria-label') || '', mm = parseFloat(b.textContent);
+      if (MOVES[label]) b.addEventListener('click', function () { send({ axis: MOVES[label][0], dist: MOVES[label][1] * step }); });
+      else if (/motors off/i.test(b.textContent)) { b.style.display = 'none'; b.parentNode.style.gridTemplateColumns = '1fr'; }
+      else if (label === 'Home all axes' || /^\s*home all\s*$/i.test(b.textContent)) b.addEventListener('click', function () { send({ home: true }); });
+      else if (mm > 0) b.addEventListener('click', function () {
+        step = mm;
+        var all = b.parentNode.querySelectorAll('button');
+        for (var k = 0; k < all.length; k++) {
+          var on = all[k] === b;
+          all[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+          all[k].style.background = on ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
+          all[k].style.borderColor = on ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.12)';
+        }
+      });
+    })(bs[i]);
+  }
+
+  function apply() {
+    movePad();
+    controls();
+    fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var p = document.getElementById('pname');
+      if (p && d && d.name) p.textContent = d.name;
+    }).catch(function () {});
+    fetch('/api/setup/info', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(drawing).catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+})();

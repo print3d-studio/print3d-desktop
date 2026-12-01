@@ -329,8 +329,8 @@ public:
 
     ButtonsListCtrl* GetBtnsListCtrl() const { return static_cast<ButtonsListCtrl*>(m_bookctrl); }
 
-    // printed: the bar shows Home, Prepare, Printer and Filament. Preview, Project, Calibration
-    // and Multi-device stay in the book (code all over selects them by id) but have no tab.
+    // printed: the bar shows Home, Prepare, Printer and Filament. Preview, Project, Calibration,
+    // Multi-device and Orca's own device pages stay in the book (code all over selects them by id) but have no tab.
     // Preview lights up Prepare while it is showing.
     void UpdateHiddenTabs()
     {
@@ -339,7 +339,7 @@ public:
             const wxString& id = m_pageNames[i];
             if (id == "preview")
                 GetBtnsListCtrl()->SetPageHidden(i, true, prepare);
-            else if (id == "project" || id == "calibration" || id == "multi_device")
+            else if (id == "project" || id == "calibration" || id == "multi_device" || id == "monitor" || id == "monitor_web")
                 GetBtnsListCtrl()->SetPageHidden(i, true);
         }
         // The stored selection may now map to another tab (Prepare was inserted after Preview).

@@ -1,0 +1,116 @@
+// printed desktop bridge. Loaded first by every page in this folder.
+//
+// The pages here are the phone app's own screens. On the phone they ask the app for data
+// with fetch('/api/...'), and the app answers from hubcore.js. On the desktop hubcore.js runs
+// inside the page itself, and this file is the glue: it answers the same /api requests from
+// it, and carries messages between it and the app (PrintedHub.cpp), which owns the real
+// connection to the printer.
+//   page -> app   window.wx.postMessage({command, data}): printed_hello, printed_connect,
+//                 printed_finish, printed_forget, printed_publish, printed_save
+//   app -> page   P3DBridge.recv({type: init | link | report, ...})
+(function () {
+  "use strict";
+  var store = {}, info = { model: "", ams: true, host: "", configured: false };
+  var link = { state: "idle", error: "", configured: false };
+  var ready = false, waiting = [], listeners = [];
+
+  function post(command, data) {
+    var m = JSON.stringify({ sequence_id: Math.round(Date.now() / 1000), command: command, data: data || {} });
+    if (window.wx && typeof window.wx.postMessage === "function") window.wx.postMessage(m);
+  }
+
+  // What hubcore.js asks of its host.
+  window.__p3dEnv = {
+    load: function (key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+    save: function (key, text) { store[key] = text; post("printed_save", { key: key, value: text }); },
+    publish: function (text) { post("printed_publish", { json: text }); },
+    now: function () { return Date.now() / 1000; }
+  };
+
+  function hub() { return window.P3DHub; }
+  function tellHub(reset) {
+    if (!hub()) return;
+    hub().setLink({ connected: link.state === "connected", configured: !!link.configured, error: link.state === "failed" ? link.error : "", reset: !!reset });
+  }
+  function changed() { for (var i = 0; i < listeners.length; i++) { try { listeners[i](link, info); } catch (e) {} } }
+
+  function start(m) {
+    store = (m && m.store) || {};
+    if (m && m.info) info = m.info;
+    if (m && m.link) link = m.link;
+    if (hub()) hub().reload();
+    tellHub(false);
+    ready = true;
+    var w = waiting; waiting = [];
+    for (var i = 0; i < w.length; i++) w[i]();
+    changed();
+  }
+
+  window.P3DBridge = {
+    recv: function (m) {
+      if (!m) return;
+      if (m.type === "init") { if (!ready) start(m); else { if (m.info) info = m.info; if (m.link) link = m.link; tellHub(false); changed(); } }
+      else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
+      else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
+    },
+    post: post,
+    link: function () { return link; },
+    info: function () { return info; },
+    // fn(link, info) is called now (once ready) and every time the connection changes.
+    watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
+  };
+
+  // ---- the setup requests the phone app answers natively (Direct.setup) ----
+  function setup(method, path, body) {
+    var d = {};
+    try { d = body ? JSON.parse(body) : {}; } catch (e) { d = {}; }
+    if (method === "POST" && path === "/api/setup/connect") {
+      var host = String(d.host || "").trim(), code = String(d.code || "").trim();
+      if (!host || host.length > 64 || !/^[A-Za-z0-9.\-:]+$/.test(host)) return [400, { error: "Enter the printer's address, for example 10.0.0.25." }];
+      if (code.length < 6 || code.length > 16) return [400, { error: "Enter the 8-character access code from the printer's screen." }];
+      link = { state: "connecting", error: "", configured: true };
+      post("printed_connect", { host: host, code: code });
+      return [200, { ok: true }];
+    }
+    if (method === "GET" && path === "/api/setup/status") return [200, { state: link.state, error: link.state === "failed" ? link.error : "" }];
+    if (method === "POST" && path === "/api/setup/finish") {
+      if (typeof d.model === "string") info.model = d.model;
+      if (typeof d.ams === "boolean") info.ams = d.ams;
+      post("printed_finish", { model: info.model, ams: info.ams });
+      if (d.name && hub()) hub().handle("POST", "/api/settings", JSON.stringify({ name: d.name }));
+      return [200, { ok: true }];
+    }
+    if (method === "POST" && path === "/api/setup/forget") { post("printed_forget"); return [200, { ok: true }]; }
+    if (method === "GET" && path === "/api/setup/info") return [200, info];
+    return [404, { error: "not found" }];
+  }
+
+  function answer(url, opts) {
+    var method = String((opts && opts.method) || "GET").toUpperCase(), body = (opts && typeof opts.body === "string") ? opts.body : "";
+    var path = url.split("?")[0], status, text;
+    if (path.indexOf("/api/setup/") === 0) { var r = setup(method, path, body); status = r[0]; text = JSON.stringify(r[1]); }
+    else if (hub()) { var h = hub().handle(method, path, body); status = h.status; text = h.body; }
+    else { status = 500; text = '{"error":"printed could not answer"}'; }
+    return new Response(text, { status: status, headers: { "Content-Type": "application/json" } });
+  }
+
+  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (input, opts) {
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.indexOf("/api/") === 0) {
+      return new Promise(function (resolve) {
+        var go = function () { resolve(answer(url, opts)); };
+        if (ready) go(); else waiting.push(go);
+      });
+    }
+    if (url.indexOf("/printers/") === 0) {
+      var name = url.slice(10).replace(/\.svg$/, ""), text = (window.P3D_PRINTERS || {})[name];
+      return Promise.resolve(new Response(text || "", { status: text ? 200 : 404, headers: { "Content-Type": "image/svg+xml" } }));
+    }
+    return realFetch ? realFetch(input, opts) : Promise.reject(new Error("no fetch"));
+  };
+
+  post("printed_hello");
+  // Opened outside the app (a browser, for checking the layout): start with nothing saved.
+  setTimeout(function () { if (!ready && !(window.wx && window.wx.postMessage)) start(null); }, 600);
+})();

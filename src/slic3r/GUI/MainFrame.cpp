@@ -106,6 +106,7 @@
 #include "Preferences.hpp"
 #include "Widgets/Button.hpp"
 #include "Widgets/Label.hpp"
+#include "PrintedHub.hpp"
 #include <wx/stattext.h>
 #include "Widgets/ProgressDialog.hpp"
 #include "Widgets/StaticBox.hpp"
@@ -1652,6 +1653,11 @@ void MainFrame::init_tabpanel() {
     m_calibration_page = new LazyPage<CalibrationPanel>(m_tabpanel, TAB_ID_CALIBRATION, 30);
     m_lazy_pages.push_back(m_calibration_page);
     m_tabpanel->AddPage(TAB_ID_CALIBRATION, m_calibration_page, _L("Calibration"), "tab_calibration_active");
+
+    // printed: the Printer tab is printed's own page (the phone's Printer screen on printed's
+    // own connection). Orca's device pages stay in the book, without tabs, for the code that
+    // still selects them by id.
+    m_tabpanel->AddPage(TAB_ID_PRINTED_PRINTER, new PrintedWebPage(m_tabpanel, "printer.html"), _L("Printer"), "p3d_tab_printer");
 
     // printed: the Filament tab. The library itself is build step 7; until then the page says so
     // plainly rather than showing a design that does nothing.
