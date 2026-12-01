@@ -21,6 +21,8 @@
 #include <wx/defs.h>
 #include <wx/notebook.h>
 
+#include "wxExtensions.hpp"
+
 class wxObject;
 
 class Button;
@@ -44,6 +46,15 @@ public:
     bool SetPageImage(size_t n, const std::string& bmp_name) const;
     void SetPageText(size_t n, const wxString& strText);
     void SetCompact(size_t n, bool compact); // ORCA
+    // printed: keep a page in the book but take its button off the bar; while that page is
+    // selected the tab of page `shown_as` lights up (-1: none).
+    void SetPageHidden(size_t n, bool hidden, int shown_as = -1);
+    bool IsPageHidden(size_t n) const;
+    size_t GetPageCount() const { return m_pageButtons.size(); }
+    // printed: re-centre the tab bubble after anything in the bar changed size or visibility.
+    void UpdateLayout();
+    // printed: the Settings gear at the right end of the bar.
+    Button* GetGearButton() const { return m_gear; }
     wxString GetPageText(size_t n) const;
     // ORCA: the full page label, unaffected by SetCompact() blanking the button text.
     wxString GetPageLabel(size_t n) const;
@@ -70,6 +81,13 @@ private:
     std::vector<wxString>           m_pageLabels; // ORCA
     std::vector<std::string>        m_pageIcons;  // ORCA: resource icon name per page, plugin pages empty
     wxWindow*                       m_overflow_button{nullptr}; // ORCA
+    // printed
+    void StyleTab(size_t n, bool on);
+    std::vector<int>                m_pageShownAs; // per page: tab to light up while hidden, or -1
+    ScalableBitmap                  m_logo;
+    Button*                         m_gear{nullptr};
+    wxSizer*                        m_side_tools{nullptr};
+    bool                            m_in_layout{false};
 };
 
 class Notebook : public wxBookCtrlBase
@@ -205,6 +223,7 @@ public:
         if (!DoSetSelectionAfterInsertion(n, bSelect))
             page->Hide();
 
+        UpdateHiddenTabs();
         return true;
     }
 
@@ -309,6 +328,24 @@ public:
     }
 
     ButtonsListCtrl* GetBtnsListCtrl() const { return static_cast<ButtonsListCtrl*>(m_bookctrl); }
+
+    // printed: the bar shows Home, Prepare, Printer and Filament. Preview, Project, Calibration
+    // and Multi-device stay in the book (code all over selects them by id) but have no tab.
+    // Preview lights up Prepare while it is showing.
+    void UpdateHiddenTabs()
+    {
+        const int prepare = FindPageByName("prepare");
+        for (size_t i = 0; i < m_pageNames.size(); ++i) {
+            const wxString& id = m_pageNames[i];
+            if (id == "preview")
+                GetBtnsListCtrl()->SetPageHidden(i, true, prepare);
+            else if (id == "project" || id == "calibration" || id == "multi_device")
+                GetBtnsListCtrl()->SetPageHidden(i, true);
+        }
+        // The stored selection may now map to another tab (Prepare was inserted after Preview).
+        if (const int sel = GetSelection(); sel != wxNOT_FOUND)
+            GetBtnsListCtrl()->SetSelection(sel);
+    }
     void SetOverflowButton(wxWindow* button) { GetBtnsListCtrl()->SetOverflowButton(button); }
 
     // Insertion index just past the first of `ids` that is present, or the end of the bar
@@ -478,6 +515,7 @@ protected:
             m_pageNames.erase(m_pageNames.begin() + page);
             GetBtnsListCtrl()->RemovePage(page);
             DoSetSelectionAfterRemoval(page);
+            UpdateHiddenTabs();
         }
 
         return win;

@@ -105,6 +105,8 @@
 #include "PartPlate.hpp"
 #include "Preferences.hpp"
 #include "Widgets/Button.hpp"
+#include "Widgets/Label.hpp"
+#include <wx/stattext.h>
 #include "Widgets/ProgressDialog.hpp"
 #include "Widgets/StaticBox.hpp"
 #include "BindDialog.hpp"
@@ -1252,7 +1254,7 @@ void MainFrame::update_layout()
             m_tabpanel->InsertPage(prepare_pos++, TAB_ID_DESIGN, m_design_page, _L("Design"), "tab_design_active");
         }
 #endif
-        m_tabpanel->InsertPage(prepare_pos, TAB_ID_PREPARE, m_plater, _L("Prepare"), "tab_3d_active");
+        m_tabpanel->InsertPage(prepare_pos, TAB_ID_PREPARE, m_plater, _L("Prepare"), "p3d_tab_prepare");
         m_tabpanel->InsertPage(prepare_pos + 1, TAB_ID_PREVIEW, m_plater, _L("Preview"), "tab_preview_active");
         m_main_sizer->Add(m_tabpanel, 1, wxEXPAND | wxTOP, 0);
 
@@ -1463,6 +1465,7 @@ void MainFrame::show_option(bool show)
             m_slice_option_btn->Hide();
             m_print_option_btn->Hide();
             Layout();
+            fit_tab_labels();
         }
     } else {
         if (!m_slice_btn->IsShown()) {
@@ -1471,6 +1474,7 @@ void MainFrame::show_option(bool show)
             m_slice_option_btn->Show();
             m_print_option_btn->Show();
             Layout();
+            fit_tab_labels();
         }
     }
 }
@@ -1583,7 +1587,7 @@ void MainFrame::init_tabpanel() {
             select_tab(TAB_ID_HOME);
             WebViewPanel::ensure()->load_url(url);
         });
-        m_tabpanel->AddPage(TAB_ID_HOME, m_home_page, "", "tab_home_active");
+        m_tabpanel->AddPage(TAB_ID_HOME, m_home_page, _L("Home"), "p3d_tab_home");
         m_param_panel = new ParamsPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBK_LEFT | wxTAB_TRAVERSAL);
     }
 
@@ -1611,7 +1615,7 @@ void MainFrame::init_tabpanel() {
         //BBS add pages
     m_monitor_page = new LazyPage<MonitorPanel>(m_tabpanel, TAB_ID_MONITOR, 20);
     m_lazy_pages.push_back(m_monitor_page);
-    m_tabpanel->AddPage(TAB_ID_MONITOR, m_monitor_page, _L("Printer"), "tab_monitor_active");
+    m_tabpanel->AddPage(TAB_ID_MONITOR, m_monitor_page, _L("Printer"), "p3d_tab_printer");
 
     m_printer_view_page = new LazyPage<PrinterWebView>(m_tabpanel, TAB_ID_MONITOR_WEB, 50, [this](wxWindow* parent) {
         auto* view = new PrinterWebView(parent);
@@ -1644,6 +1648,27 @@ void MainFrame::init_tabpanel() {
     m_calibration_page = new LazyPage<CalibrationPanel>(m_tabpanel, TAB_ID_CALIBRATION, 30);
     m_lazy_pages.push_back(m_calibration_page);
     m_tabpanel->AddPage(TAB_ID_CALIBRATION, m_calibration_page, _L("Calibration"), "tab_calibration_active");
+
+    // printed: the Filament tab. The library itself is build step 7; until then the page says so
+    // plainly rather than showing a design that does nothing.
+    {
+        auto* page = new wxPanel(m_tabpanel, wxID_ANY);
+        page->SetBackgroundColour(wxColour(5, 6, 7));
+        auto* text = new wxStaticText(page, wxID_ANY, _L("The filament library is not built yet."));
+        text->SetForegroundColour(wxColour(163, 169, 173));
+        text->SetFont(Label::Body_14);
+        auto* sizer = new wxBoxSizer(wxVERTICAL);
+        sizer->AddStretchSpacer(1);
+        sizer->Add(text, 0, wxALIGN_CENTER_HORIZONTAL);
+        sizer->AddStretchSpacer(1);
+        page->SetSizer(sizer);
+        m_tabpanel->AddPage(TAB_ID_FILAMENT, page, _L("Filament"), "p3d_tab_filament");
+    }
+
+    // printed: the gear opens Settings. Orca's Preferences stand in until the Settings page
+    // (build step 8) exists.
+    if (Button* gear = m_tabpanel->GetBtnsListCtrl()->GetGearButton())
+        gear->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { wxGetApp().CallAfter([] { wxGetApp().open_preferences(); }); });
 
     // Plugin pages are appended after the built-in tabs; their ids are namespaced
     // (plugin.<plugin_key>.<name>) so they can't collide with the built-in TAB_ID_* constants.
@@ -1691,7 +1716,7 @@ void MainFrame::show_device(bool should_use_native) {
             }
             m_monitor_page->Show(false);
             m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PREVIEW}), TAB_ID_MONITOR, m_monitor_page,
-                                   _L("Printer"), "tab_monitor_active");
+                                   _L("Printer"), "p3d_tab_printer");
         }
 
         if (wxGetApp().is_enable_multi_machine()) {
@@ -1715,7 +1740,7 @@ void MainFrame::show_device(bool should_use_native) {
                 m_printer_view_page->Show(false);
                 // Immediately right of the native Device tab, not at the end of the tab bar.
                 m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_MONITOR}), TAB_ID_MONITOR_WEB,
-                                       m_printer_view_page, _L("Device (Web)"), "tab_monitor_active");
+                                       m_printer_view_page, _L("Printer"), "p3d_tab_printer");
             } else {
                 m_tabpanel->SetPageText(idx, _L("Device (Web)"));
             }
@@ -1746,7 +1771,7 @@ void MainFrame::show_device(bool should_use_native) {
         // Insert monitor page
         m_monitor_page->Show(false);
         m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PREVIEW}), TAB_ID_MONITOR, m_monitor_page,
-                               _L("Printer"), "tab_monitor_active");
+                               _L("Printer"), "p3d_tab_printer");
 
         if (wxGetApp().is_enable_multi_machine()) {
             // TODO: change the bitmap
@@ -1783,7 +1808,7 @@ void MainFrame::show_device(bool should_use_native) {
         }
         m_printer_view_page->Show(false);
         m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PREVIEW}), TAB_ID_MONITOR, m_printer_view_page,
-                               _L("Printer"), "tab_monitor_active");
+                               _L("Printer"), "p3d_tab_printer");
     }
     fit_tab_labels(); // ORCA on printer change
     m_plugin_pages->relayout(); // re-sync plugin tabs against the native tabs just mutated above
@@ -1802,28 +1827,21 @@ void MainFrame::fit_tab_labels()
     if (!m_tabpanel || !m_slice_option_btn) // ignore layout change while slice/print buttons not visible
         return;
 
-    auto* ctrl  = m_tabpanel->GetBtnsListCtrl();
-    auto* sizer = ctrl->GetBtnsSizer();
-    int   count = sizer->GetItemCount();
+    auto*        ctrl  = m_tabpanel->GetBtnsListCtrl();
+    const size_t count = m_tabpanel->GetPageCount();
 
     // Restore all
-    for (size_t i = 1; i < count; ++i)
+    for (size_t i = 0; i < count; ++i)
         ctrl->SetCompact(i, false);
-    m_tabpanel->Refresh();
-    Layout();
+    ctrl->UpdateLayout();
 
-    // Compact (last to first)
-    for (size_t i = count - 1; i >= 1; --i) {
-        int right = ScreenToClient(m_slice_option_btn->ClientToScreen({})).x;
-        int left  = sizer->GetSize().GetWidth();
-        // The overflow button sits between the tab buttons and the side tools, so it is not free space.
-        if (const wxWindow* overflow = ctrl->GetOverflowButton())
-            left += overflow->GetSize().GetWidth();
-        if (right - left - FromDIP(15) > 0) return;
-        ctrl->SetCompact(i, true);
-        m_tabpanel->Refresh();
-        Layout();
-    }
+    // printed: the tab bubble sits in the middle of the window between the wordmark and the
+    // right-hand buttons. When the three no longer fit, drop labels from the last tab back.
+    auto fits = [ctrl]() { return ctrl->GetSizer()->CalcMin().GetWidth() <= ctrl->GetClientSize().GetWidth(); };
+    for (size_t i = count; i-- > 0 && !fits();)
+        if (!ctrl->IsPageHidden(i))
+            ctrl->SetCompact(i, true);
+    m_tabpanel->Refresh();
 }
 
 bool MainFrame::preview_only_hint()

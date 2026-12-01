@@ -35,7 +35,9 @@ wxFont Label::sysFont(int size, bool bold)
     size = size * 4 / 5;
 #endif
 
-    wxString face = "HarmonyOS Sans SC";
+    // printed: Inter is the UI font (bundled in resources/fonts; glyphs it lacks fall back to
+    // the system's fonts).
+    wxString face = "Inter";
 
     // Check if the current locale is Korean
     if (wxLocale::GetSystemLanguage() == wxLANGUAGE_KOREAN) {
@@ -112,6 +114,8 @@ void Label::initSysFont()
 #endif
     if (load_fonts) {
         const std::string &resource_path = Slic3r::resources_dir();
+        wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Inter.ttf"));
+        wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Michroma-Regular.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/HarmonyOS_Sans_SC_Bold.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/HarmonyOS_Sans_SC_Regular.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/NanumGothic-Regular.ttf"));

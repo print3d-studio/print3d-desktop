@@ -5,6 +5,9 @@
 #include "GUI_App.hpp"
 #include "wxExtensions.hpp"
 #include "Widgets/Button.hpp"
+#include "Widgets/Label.hpp"
+#include "Widgets/StateColor.hpp"
+#include "I18N.hpp"
 
 //BBS set font size
 
@@ -17,12 +20,39 @@
 #include <wx/button.h>
 #include <wx/colour.h>
 #include <wx/dcclient.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
 #include <wx/event.h>
 #include <wx/gdicmn.h>
 #include <wx/sizer.h>
 #include <wx/window.h>
 
 wxDEFINE_EVENT(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED, wxCommandEvent);
+
+// printed: the top bar. Wordmark left, the tabs in a centred pill ("bubble"), page actions and
+// the Settings gear right. Colours are the prototype's translucent whites flattened onto #050607,
+// because a wx control cannot blend with what is behind it.
+namespace {
+const wxColour P3D_BAR_BG      (5, 6, 7);       // #050607
+const wxColour P3D_BUBBLE_BG   (16, 17, 18);    // rgba(255,255,255,0.045) on the bar
+const wxColour P3D_BUBBLE_LINE (30, 31, 32);    // rgba(255,255,255,0.10)
+const wxColour P3D_TAB_HOVER   (26, 27, 28);
+const wxColour P3D_TAB_ON_BG   (27, 49, 37);    // rgba(91,227,138,0.15) on the bubble
+const wxColour P3D_TAB_ON_LINE (61, 144, 90);   // rgba(91,227,138,0.6)
+const wxColour P3D_TEXT        (244, 245, 245); // #F4F5F5
+const wxColour P3D_TEXT_MUTED  (163, 169, 173); // #A3A9AD
+const wxColour P3D_TEXT_ON     (110, 240, 154); // #6EF09A
+const wxColour P3D_GEAR_BG     (22, 23, 24);    // rgba(255,255,255,0.07)
+const wxColour P3D_GEAR_LINE   (40, 41, 42);    // rgba(255,255,255,0.14)
+
+const int P3D_BAR_HEIGHT  = 58;
+const int P3D_TAB_HEIGHT  = 36;
+const int P3D_BUBBLE_PAD  = 5;
+const int P3D_SIDE_PAD    = 18;
+const int P3D_LOGO_HEIGHT = 17;
+
+bool p3d_has_on_icon(const std::string& icon) { return icon.rfind("p3d_tab_", 0) == 0; }
+}
 
 ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxTAB_TRAVERSAL)
@@ -31,29 +61,33 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     SetDoubleBuffered(true);
 #endif //__WINDOWS__
 
-    wxColour default_btn_bg;
-#ifdef __APPLE__
-    default_btn_bg = wxColour("#3B4446"); // Gradient #414B4E
-#else
-    default_btn_bg = wxColour("#2D2D30"); // Gradient #414B4E
-#endif
+    SetBackgroundColour(P3D_BAR_BG);
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
 
-   
-    SetBackgroundColour(default_btn_bg);
+    m_btn_margin  = FromDIP(4); // gap between two tabs
+    m_line_margin = 0;
 
-    int em = em_unit(this);// Slic3r::GUI::wxGetApp().em_unit();
-    // BBS: no gap
-    m_btn_margin = 0; // std::lround(0.3 * em);
-    m_line_margin = std::lround(0.1 * em);
+    m_logo = ScalableBitmap(this, "p3d_wordmark", P3D_LOGO_HEIGHT);
 
     m_sizer = new wxBoxSizer(wxHORIZONTAL);
     this->SetSizer(m_sizer);
 
-    m_buttons_sizer = new wxFlexGridSizer(1, m_btn_margin, m_btn_margin);
-    m_sizer->Add(m_buttons_sizer, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxBOTTOM, m_btn_margin);
+    // [0] left spacer: holds the wordmark, and is kept as wide as the right-hand group so the
+    //     bubble sits in the middle of the window, not the middle of the leftover space.
+    m_sizer->Add(0, FromDIP(P3D_BAR_HEIGHT), 0);
+    // [1] stretch
+    m_sizer->AddStretchSpacer(1);
+    // [2] the tab buttons; the bubble is painted behind them in OnPaint().
+    //     No sizer gap: a hidden tab would still leave its gap behind. Each button carries
+    //     half the 4px gap on either side instead, and the bubble's side padding allows for it.
+    m_buttons_sizer = new wxFlexGridSizer(1, 0, 0);
+    m_sizer->Add(m_buttons_sizer, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, FromDIP(P3D_BUBBLE_PAD) - m_btn_margin / 2);
+    // [3] stretch
+    m_sizer->AddStretchSpacer(1);
+    // [4] right spacer: makes up the difference when the wordmark side is the wider one.
+    m_sizer->Add(0, 0, 0);
 
     if (side_tools != NULL) {
-        m_sizer->AddStretchSpacer(1);
         for (size_t idx = 0; idx < side_tools->GetItemCount(); idx++) {
             wxSizerItem* item = side_tools->GetItem(idx);
             wxWindow* item_win = item->GetWindow();
@@ -61,47 +95,75 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
                 item_win->Reparent(this);
             }
         }
-        m_sizer->Add(side_tools, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, m_btn_margin);
+        m_side_tools = side_tools;
+        m_sizer->Add(side_tools, 0, wxALIGN_CENTER_VERTICAL);
     }
 
-    // BBS: disable custom paint
-    //this->Bind(wxEVT_PAINT, &ButtonsListCtrl::OnPaint, this);
+    m_gear = new Button(this, wxString(), "p3d_gear", wxNO_BORDER, 18);
+    m_gear->SetCornerRadius(FromDIP(20));
+    m_gear->SetMinSize(FromDIP(wxSize(40, 40)));
+    m_gear->SetBackgroundColour(P3D_BAR_BG);
+    m_gear->SetBackgroundColor(StateColor(
+        std::pair{P3D_GEAR_LINE, (int) StateColor::Hovered},
+        std::pair{P3D_GEAR_BG, (int) StateColor::Normal}));
+    m_gear->SetBorderWidth(1);
+    m_gear->SetBorderColor(StateColor(std::pair{P3D_GEAR_LINE, (int) StateColor::Normal}));
+    m_gear->SetToolTip(_L("Settings"));
+    m_sizer->Add(m_gear, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(P3D_SIDE_PAD));
+
+    this->Bind(wxEVT_PAINT, &ButtonsListCtrl::OnPaint, this);
+    this->Bind(wxEVT_SIZE, [this](wxSizeEvent& e) { UpdateLayout(); e.Skip(); });
     Bind(wxEVT_SYS_COLOUR_CHANGED, [](auto& e){
     });
 }
 
+// Keeps the bubble centred in the window: both outer groups are padded to the same width.
+void ButtonsListCtrl::UpdateLayout()
+{
+    if (m_in_layout || m_sizer->GetItemCount() < 5)
+        return;
+    m_in_layout = true;
+
+    int right = FromDIP(P3D_SIDE_PAD);
+    if (m_gear != nullptr && m_gear->IsShown())
+        right += m_gear->GetMinSize().GetWidth();
+    if (m_side_tools != nullptr)
+        right += m_side_tools->CalcMin().GetWidth();
+    const int left = FromDIP(P3D_SIDE_PAD + 4) + m_logo.GetBmpWidth() + FromDIP(16);
+    const int side = std::max(left, right);
+
+    m_sizer->GetItem(size_t(0))->SetMinSize(side, FromDIP(P3D_BAR_HEIGHT));
+    m_sizer->GetItem(size_t(4))->SetMinSize(side - right, 0);
+    m_sizer->Layout();
+    Refresh();
+
+    m_in_layout = false;
+}
+
 void ButtonsListCtrl::OnPaint(wxPaintEvent&)
 {
-    //Slic3r::GUI::wxGetApp().UpdateDarkUI(this);
     const wxSize sz = GetSize();
-    wxPaintDC dc(this);
+    wxAutoBufferedPaintDC dc(this);
 
-    if (m_selection < 0 || m_selection >= (int)m_pageButtons.size())
-        return;
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(P3D_BAR_BG));
+    dc.DrawRectangle(0, 0, sz.x, sz.y);
 
-    wxColour selected_btn_bg("#1F8EEA");
-    wxColour default_btn_bg("#3B4446"); // Gradient #414B4E
-    const wxColour& btn_marker_color = Slic3r::GUI::wxGetApp().get_color_hovered_btn_label();
+    if (m_logo.bmp().IsOk())
+        dc.DrawBitmap(m_logo.bmp(), FromDIP(P3D_SIDE_PAD + 4), (sz.y - m_logo.GetBmpHeight()) / 2, true);
 
-    // highlight selected notebook button
-
-    for (int idx = 0; idx < int(m_pageButtons.size()); idx++) {
-        Button* btn = m_pageButtons[idx];
-
-        btn->SetBackgroundColor(idx == m_selection ? selected_btn_bg : default_btn_bg);
-
-        wxPoint pos = btn->GetPosition();
-        wxSize size = btn->GetSize();
-        const wxColour& clr = idx == m_selection ? btn_marker_color : default_btn_bg;
-        dc.SetPen(clr);
-        dc.SetBrush(clr);
-        dc.DrawRectangle(pos.x, pos.y + size.y, size.x, sz.y - size.y);
+    // The bubble: one pill around every visible tab button.
+    const wxPoint pos  = m_buttons_sizer->GetPosition();
+    const wxSize  size = m_buttons_sizer->GetSize();
+    if (size.x > 0 && size.y > 0) {
+        const int pad_y = FromDIP(P3D_BUBBLE_PAD);
+        const int pad_x = pad_y - m_btn_margin / 2;
+        wxRect rc(pos.x - pad_x, pos.y - pad_y, size.x + 2 * pad_x, size.y + 2 * pad_y);
+        wxGCDC gdc(dc);
+        gdc.SetPen(wxPen(P3D_BUBBLE_LINE, 1));
+        gdc.SetBrush(wxBrush(P3D_BUBBLE_BG));
+        gdc.DrawRoundedRectangle(rc, rc.height / 2.0);
     }
-    // Draw orange bottom line
-
-    dc.SetPen(btn_marker_color);
-    dc.SetBrush(btn_marker_color);
-    dc.DrawRectangle(1, sz.y - m_line_margin, sz.x, m_line_margin);
 }
 
 void ButtonsListCtrl::UpdateMode()
@@ -114,8 +176,7 @@ void ButtonsListCtrl::Rescale()
     //m_mode_sizer->msw_rescale();
     int em = em_unit(this);
     for (Button* btn : m_pageButtons) {
-        //BBS
-        btn->SetMinSize({(btn->GetLabel().empty() ? 40 : 132) * em / 10, 36 * em / 10});
+        btn->SetMinSize(wxSize(-1, FromDIP(P3D_TAB_HEIGHT)));
         btn->Rescale();
     }
 
@@ -125,25 +186,46 @@ void ButtonsListCtrl::Rescale()
     //m_buttons_sizer->SetVGap(m_btn_margin);
     //m_buttons_sizer->SetHGap(m_btn_margin);
 
-    m_sizer->Layout();
+    UpdateLayout();
+}
+
+void ButtonsListCtrl::StyleTab(size_t n, bool on)
+{
+    if (n >= m_pageButtons.size())
+        return;
+    Button* btn = m_pageButtons[n];
+    if (on) {
+        btn->SetBackgroundColor(StateColor(std::pair{P3D_TAB_ON_BG, (int) StateColor::Normal}));
+        btn->SetBorderColor(StateColor(std::pair{P3D_TAB_ON_LINE, (int) StateColor::Normal}));
+        btn->SetTextColor(StateColor(std::pair{P3D_TEXT_ON, (int) StateColor::Normal}));
+    } else {
+        btn->SetBackgroundColor(StateColor(
+            std::pair{P3D_TAB_HOVER, (int) StateColor::Hovered},
+            std::pair{P3D_BUBBLE_BG, (int) StateColor::Normal}));
+        btn->SetBorderColor(StateColor(
+            std::pair{P3D_TAB_HOVER, (int) StateColor::Hovered},
+            std::pair{P3D_BUBBLE_BG, (int) StateColor::Normal}));
+        btn->SetTextColor(StateColor(
+            std::pair{P3D_TEXT, (int) StateColor::Hovered},
+            std::pair{P3D_TEXT_MUTED, (int) StateColor::Normal}));
+    }
+    const std::string& icon = m_pageIcons[n];
+    if (p3d_has_on_icon(icon))
+        btn->SetIcon(wxString::FromUTF8(on ? icon + "_on" : icon));
+    btn->Refresh();
 }
 
 void ButtonsListCtrl::SetSelection(int sel)
 {
+    // printed: a page whose button is hidden lights up the tab it belongs to instead
+    // (Preview is part of Prepare).
+    if (sel >= 0 && sel < static_cast<int>(m_pageShownAs.size()) && m_pageShownAs[sel] >= 0)
+        sel = m_pageShownAs[sel];
+
     if (m_selection == sel && sel >= 0 && sel < static_cast<int>(m_pageButtons.size()))
         return;
-    // BBS: change button color
-    wxColour selected_btn_bg("#22A35C");    // Gradient #22A35C
-    if (m_selection >= 0 && m_selection < static_cast<int>(m_pageButtons.size())) {
-        StateColor bg_color = StateColor(
-        std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
-        std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
-        m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
-        StateColor text_color = StateColor(
-        std::pair{wxColour(254,254, 254), (int) StateColor::Normal}
-        );
-        m_pageButtons[m_selection]->SetTextColor(text_color);
-    }
+    if (m_selection >= 0 && m_selection < static_cast<int>(m_pageButtons.size()))
+        StyleTab(size_t(m_selection), false);
 
     if (sel < 0 || sel >= static_cast<int>(m_pageButtons.size())) {
         m_selection = -1;
@@ -152,50 +234,42 @@ void ButtonsListCtrl::SetSelection(int sel)
     }
 
     m_selection = sel;
+    StyleTab(size_t(m_selection), true);
 
-    StateColor bg_color = StateColor(
-        std::pair{wxColour(34, 38, 41), (int) StateColor::Hovered},
-        std::pair{wxColour(28, 32, 34), (int) StateColor::Normal});
-    m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
-
-    StateColor text_color = StateColor(
-        std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}
-        );
-    m_pageButtons[m_selection]->SetTextColor(text_color);
-    
     Refresh();
+}
+
+// printed: keep a page in the book but take its button off the bar. `shown_as` is the page
+// whose tab lights up while the hidden page is selected, or -1 for none.
+void ButtonsListCtrl::SetPageHidden(size_t n, bool hidden, int shown_as)
+{
+    if (n >= m_pageButtons.size())
+        return;
+    m_pageButtons[n]->Show(!hidden);
+    m_pageShownAs[n] = hidden ? shown_as : -1;
+    UpdateLayout();
+}
+
+bool ButtonsListCtrl::IsPageHidden(size_t n) const
+{
+    return n < m_pageButtons.size() && !m_pageButtons[n]->IsShown();
 }
 
 bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /* = false*/, const std::string &bmp_name /* = ""*/, const wxBitmap &bmp /* = wxNullBitmap */)
 {
-    Button * btn = new Button(this, text, bmp_name, wxNO_BORDER);
-    btn->SetCornerRadius(0);
+    Button * btn = new Button(this, text, bmp_name, wxNO_BORDER, 17);
+    btn->SetCornerRadius(FromDIP(P3D_TAB_HEIGHT / 2));
+    btn->SetBorderWidth(1);
+    btn->SetBackgroundColour(P3D_BUBBLE_BG);
+    btn->SetFont(Label::Body_13);
+    btn->SetPaddingSize(FromDIP(wxSize(16, 0)));
 
     if (bmp_name.empty() && bmp.IsOk())
         btn->SetIcon(bmp);
 
-    // The label no longer carries a leading space, so widen the icon<->text gap to keep the
-    // original spacing between a tab's icon and its caption.
-    {
-        wxClientDC dc(btn);
-        dc.SetFont(btn->GetFont());
-        int space_w = 0;
-        dc.GetTextExtent(" ", &space_w, nullptr);
-        btn->SetIconSpacing(5 + space_w);
-    }
+    btn->SetIconSpacing(FromDIP(7));
+    btn->SetMinSize(wxSize(-1, FromDIP(P3D_TAB_HEIGHT)));
 
-    int em = em_unit(this);
-    //BBS set size for button
-    btn->SetMinSize({(text.empty() ? 40 : 136) * em / 10, 36 * em / 10});
-
-    StateColor bg_color = StateColor(
-        std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
-        std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
-
-    btn->SetBackgroundColor(bg_color);
-    StateColor text_color = StateColor(
-        std::pair{wxColour(254,254, 254), (int) StateColor::Normal});
-    btn->SetTextColor(text_color);
     btn->Bind(wxEVT_BUTTON, [this, btn](wxCommandEvent& event) {
         if (auto it = std::find(m_pageButtons.begin(), m_pageButtons.end(), btn); it != m_pageButtons.end()) {
             auto sel = it - m_pageButtons.begin();
@@ -207,13 +281,20 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
             wxPostEvent(this->GetParent(), evt);
         }
     });
-    Slic3r::GUI::wxGetApp().UpdateDarkUI(btn);
     m_pageButtons.insert(m_pageButtons.begin() + n, btn);
     m_pageLabels.insert(m_pageLabels.begin() + n, text); // ORCA
     m_pageIcons.insert(m_pageIcons.begin() + n, bmp_name);
-    m_buttons_sizer->Insert(n, new wxSizerItem(btn));
+    // Indices stored in m_pageShownAs point at pages; keep them right across the insertion.
+    for (int& shown_as : m_pageShownAs)
+        if (shown_as >= static_cast<int>(n))
+            ++shown_as;
+    m_pageShownAs.insert(m_pageShownAs.begin() + n, -1);
+    if (m_selection >= static_cast<int>(n))
+        ++m_selection;
+    m_buttons_sizer->Insert(n, btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, m_btn_margin / 2);
     m_buttons_sizer->SetCols(m_buttons_sizer->GetCols() + 1);
-    m_sizer->Layout();
+    StyleTab(n, false);
+    UpdateLayout();
     return true;
 }
 
@@ -231,6 +312,13 @@ void ButtonsListCtrl::RemovePage(size_t n)
     m_pageButtons.erase(m_pageButtons.begin() + n);
     m_pageLabels.erase(m_pageLabels.begin() + n); // ORCA
     m_pageIcons.erase(m_pageIcons.begin() + n);
+    m_pageShownAs.erase(m_pageShownAs.begin() + n);
+    for (int& shown_as : m_pageShownAs) {
+        if (shown_as == static_cast<int>(n))
+            shown_as = -1;
+        else if (shown_as > static_cast<int>(n))
+            --shown_as;
+    }
     m_buttons_sizer->Remove(n);
 #if __WXOSX__
     RemoveChild(btn);
@@ -238,7 +326,7 @@ void ButtonsListCtrl::RemovePage(size_t n)
     btn->Reparent(nullptr);
 #endif
     btn->Destroy();
-    m_sizer->Layout();
+    UpdateLayout();
 }
 
 bool ButtonsListCtrl::SetPageImage(size_t n, const std::string& bmp_name) const
@@ -264,10 +352,13 @@ void ButtonsListCtrl::SetPageText(size_t n, const wxString& strText)
 // ORCA
 void ButtonsListCtrl::SetCompact(size_t n, bool compact)
 {
-    int em = em_unit(this);
+    if (n >= m_pageButtons.size())
+        return;
     Button* btn = m_pageButtons[n];
-    btn->SetMinSize({(compact ? 40 : 136) * em / 10, 36 * em / 10});
+    btn->SetPaddingSize(FromDIP(wxSize(compact ? 11 : 16, 0)));
+    btn->SetMinSize(wxSize(-1, FromDIP(P3D_TAB_HEIGHT)));
     btn->SetLabel(compact ? "" : m_pageLabels[n]);
+    UpdateLayout();
 }
 
 wxString ButtonsListCtrl::GetPageText(size_t n) const
@@ -288,16 +379,21 @@ void ButtonsListCtrl::SetOverflowButton(wxWindow* button)
     if (m_overflow_button == button)
         return;
 
-    if (m_overflow_button != nullptr)
-        m_sizer->Detach(m_overflow_button);
+    if (m_overflow_button != nullptr) {
+        m_buttons_sizer->Detach(m_overflow_button);
+        m_buttons_sizer->SetCols(std::max(1, m_buttons_sizer->GetCols() - 1));
+    }
 
     m_overflow_button = button;
 
     if (m_overflow_button != nullptr)
-        // Right after the tab buttons (index 0), ahead of any stretch spacer / side_tools.
-        m_sizer->Insert(1, m_overflow_button, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxBOTTOM, m_btn_margin);
+        // Among the tab buttons, at the end of the bubble, so the fixed outer layout
+        // (spacer, stretch, bubble, stretch, spacer, tools, gear) keeps its item indices.
+        m_buttons_sizer->Add(m_overflow_button, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, m_btn_margin / 2);
 
-    m_sizer->Layout();
+    if (m_overflow_button != nullptr)
+        m_buttons_sizer->SetCols(m_buttons_sizer->GetCols() + 1);
+    UpdateLayout();
 }
 
 //#endif // _WIN32

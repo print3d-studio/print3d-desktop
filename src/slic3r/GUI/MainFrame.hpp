@@ -51,6 +51,7 @@
 #define TAB_ID_MULTI_DEVICE  "multi_device"
 #define TAB_ID_PROJECT       "project"
 #define TAB_ID_CALIBRATION   "calibration"
+#define TAB_ID_FILAMENT      "filament" // printed
 
 #define ENABEL_PRINT_ALL 0
 
