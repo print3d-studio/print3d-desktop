@@ -107,6 +107,7 @@
 #include "Widgets/Button.hpp"
 #include "Widgets/Label.hpp"
 #include "PrintedApi.hpp"
+#include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 #include <wx/stattext.h>
 #include "Widgets/ProgressDialog.hpp"
@@ -1689,7 +1690,9 @@ void MainFrame::init_tabpanel() {
                                       id == "settings" ? TAB_ID_PRINTED_SETTINGS : nullptr;
             if (tab != nullptr)
                 select_tab(wxString(tab));
-        } else if (command == "printed_open_prefs")
+        } else if (command == "printed_easy")
+            printed_easy_message(data);
+        else if (command == "printed_open_prefs")
             wxGetApp().CallAfter([] { wxGetApp().open_preferences(); });
         else if (command == "printed_open_about")
             wxGetApp().CallAfter([] { Slic3r::GUI::about(); });

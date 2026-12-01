@@ -7,6 +7,7 @@
 #include "PartPlate.hpp"
 #include "Plater.hpp"
 #include "PrintedHub.hpp"
+#include "PrintedEasy.hpp"
 #include "PrintedSend.hpp"
 #include "Tab.hpp"
 
@@ -507,37 +508,12 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     }
 
     if (method == "POST" && path == "/v1/plate") {
-        std::string want = boost::algorithm::to_lower_copy(data.value("build_plate", std::string()));
-        BedType     type = btCount;
-        const bool  textured = want.find("textur") != std::string::npos;
-        if (want.find("supertack") != std::string::npos || want.find("super tack") != std::string::npos)
-            type = btSuperTack;
-        else if (want.find("cool") != std::string::npos)
-            type = textured ? btPCT : btPC;
-        else if (want.find("engineering") != std::string::npos)
-            type = btEP;
-        else if (want.find("pei") != std::string::npos || want.find("smooth") != std::string::npos || want.find("high temp") != std::string::npos || textured)
-            type = textured ? btPTE : btPEI;
-        if (type == btCount)
-            return fail(400, "Name the build plate: Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.");
-        const bool ok = on_gui_wait([type] {
-            Plater* p = plater();
-            if (p == nullptr)
-                return fail(503, BUSY);
-            // What choosing a plate beside the printer in Prepare does.
-            DynamicPrintConfig& project = wxGetApp().preset_bundle->project_config;
-            project.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(type));
-            p->update_project_dirty_from_presets();
-            p->on_config_change(wxGetApp().preset_bundle->full_config());
-            wxGetApp().app_config->set("curr_bed_type", std::to_string(int(type)));
-            wxGetApp().app_config->set_printer_setting(wxGetApp().preset_bundle->printers.get_selected_preset_name(), "curr_bed_type",
-                                                       std::to_string(int(type)));
-            for (PartPlate* plate : p->get_partplate_list().get_plate_list())
-                if (plate != nullptr && plate->get_bed_type() == btDefault)
-                    plate->update_slice_result_valid_state(false);
-            p->on_bed_type_change(type);
-            p->update();
-            return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}, {"message", "The build plate is set. Slice the plate again before printing."}});
+        const std::string wanted = data.value("build_plate", std::string());
+        const bool ok = on_gui_wait([wanted] {
+            const std::string error = printed_set_build_plate(wanted);
+            if (!error.empty())
+                return fail(400, error);
+            return answer(200, {{"ok", true}, {"project", printed_plate_json(plater())}, {"message", "The build plate is set. Slice the plate again before printing."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
     }
@@ -584,16 +560,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 return answer(400, {{"error", "There is no filament by that name for this printer. Use one of the names in filaments."}, {"filaments", have["filaments"]}});
             if (number < 0 || number >= static_cast<int>(bundle.filament_presets.size()))
                 return fail(400, "This project has " + std::to_string(bundle.filament_presets.size()) + " filament(s); count from 0.");
-            // What picking a filament in Prepare's Filament list does.
-            bundle.set_filament_preset(static_cast<size_t>(number), name);
-            p->update_project_dirty_from_presets();
-            bundle.export_selections(*wxGetApp().app_config);
-            p->sidebar().update_dynamic_filament_list();
-            p->on_filament_change(static_cast<size_t>(number));
-            if (bundle.filament_presets.size() <= 1)
-                tab->select_preset(name);
-            p->on_config_change(bundle.full_config());
-            p->sidebar().update_all_preset_comboboxes();
+            const std::string error = printed_set_filament(number, name);
+            if (!error.empty())
+                return fail(409, error);
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Filament set. Slice the plate again before printing."}});
         }, out, 30);
         return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");

@@ -43,6 +43,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .mode div{height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--mu);cursor:pointer;border:1px solid transparent}
 .mode div.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.7);color:#6EF09A}
 .tip{margin-top:14px;padding-left:12px;border-left:2px solid var(--gr);font-size:13px;color:#D0D4D7;line-height:1.45;text-wrap:balance}
+.sl{margin-top:12px;font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.06em;color:var(--gr)}
 .grow{flex:1 0 auto}
 .hide{display:none!important}
 </style>
@@ -63,15 +64,15 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   </div>
 
   <div class="glass card grow">
-    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Easy</div><div role="button" tabindex="0" data-mode="expert">Expert</div></div>
-    <div class="lab" style="margin-top:16px">What do you need?</div>
-    <div class="pick"><div class="q">How strong</div>
-      <div class="seg c3" data-group="strong"><div role="button" tabindex="0" class="opt" data-v="light">Light</div><div role="button" tabindex="0" class="opt on" data-v="normal">Normal</div><div role="button" tabindex="0" class="opt" data-v="strong">Strong</div></div></div>
-    <div class="pick"><div class="q">How it looks</div>
-      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="fast">Fast</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="fine">Fine</div></div></div>
-    <div class="pick"><div class="q">Supports</div>
-      <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt" data-v="auto">Auto</div><div role="button" tabindex="0" class="opt on" data-v="off">Off</div></div></div>
+    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Auto</div><div role="button" tabindex="0" data-mode="expert">Manual</div></div>
+    <div class="pick" style="margin-top:16px"><div class="q">How tough does it need to be?</div>
+      <div class="seg c3" data-group="tough"><div role="button" tabindex="0" class="opt" data-v="show">For show</div><div role="button" tabindex="0" class="opt on" data-v="everyday">Everyday</div><div role="button" tabindex="0" class="opt" data-v="beating">Heavy duty</div></div></div>
+    <div class="pick"><div class="q">How should it look?</div>
+      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="fast">Quick draft</div><div role="button" tabindex="0" class="opt on" data-v="normal">Normal</div><div role="button" tabindex="0" class="opt" data-v="fine">Showpiece</div></div></div>
+    <div class="pick"><div class="q">Does any part hang in mid-air?</div>
+      <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes, add supports</div></div></div>
     <div class="tip" id="tip"></div>
+    <div class="sl hide" id="sliced"></div>
   </div>
 </div>
 <script>
@@ -81,11 +82,11 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"Bambu Lab X2D", a1mini:"Bambu Lab A1 mini"};
   var TIPS = {
-    strong: { light: "Light uses the least filament, for models that only need to look right.", normal: "Normal suits most prints.", strong: "Strong adds walls and fill, for parts that hold weight." },
-    look: { fast: "Fast prints thicker layers: quicker, with lines you can see.", balanced: "Balanced is the everyday choice.", fine: "Fine prints thin layers: smoother, and it takes longer." },
-    supports: { auto: "Auto adds supports under anything that would print in mid-air.", off: "Off prints the model as it is. Fine for shapes that sit flat." }
+    tough: { show: "For show uses the least filament, for things that only need to look right.", everyday: "Everyday suits most prints.", beating: "Heavy duty adds walls and fill, for parts that hold weight or get knocked about." },
+    look: { fast: "Quick draft prints thick layers: done soonest, with lines you can see.", normal: "Normal is the everyday choice.", fine: "Showpiece prints thin layers: smoothest, and it takes the longest." },
+    supports: { auto: "Supports hold up anything that would print in mid-air. They snap off afterwards.", off: "No supports. Right for shapes that sit flat and have no overhangs." }
   };
-  var choice = { strong: "normal", look: "balanced", supports: "off", plate: "", slot: null }, last = "";
+  var choice = { tough: "everyday", look: "normal", supports: "off", plate: "", slot: null }, last = "", lastSet = 0;
   function safe(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#3a3d40"; }
 
   function draw(){
@@ -108,34 +109,40 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
   function showChoice(){
-    ["strong","look","supports"].forEach(function(g){
+    ["tough","look","supports"].forEach(function(g){
       var all = document.querySelectorAll('[data-group="' + g + '"] .opt');
       for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-v") === choice[g]);
     });
     var pl = document.querySelectorAll("#plates .opt");
     for (var j = 0; j < pl.length; j++) pl[j].classList.toggle("on", pl[j].getAttribute("data-plate") === choice.plate);
   }
-  // What the app has chosen (plate, quality, supports), so the buttons show the truth.
+  // What the app has chosen (plate, the three answers, the spool, the last slice), so the
+  // panel always shows the truth. A click is not overwritten by an answer already on its way.
+  function clock(sec){ sec = Math.max(0, Math.round(sec || 0)); var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); if (m === 60) { h += 1; m = 0; } return h ? h + "h " + m + "m" : Math.max(1, m) + "m"; }
   window.P3DEasy = function(m){
-    if (!m) return;
-    if (m.plate) choice.plate = /textur/i.test(m.plate) ? "Textured PEI" : /smooth|pei/i.test(m.plate) ? "Smooth PEI" : "";
-    ["strong","look","supports"].forEach(function(g){ if (m[g]) choice[g] = m[g]; });
+    if (!m || Date.now() - lastSet < 700) return;
+    choice.plate = /textured pei/i.test(m.plate || "") ? "Textured PEI" : /smooth pei/i.test(m.plate || "") ? "Smooth PEI" : "";
+    ["tough","look","supports"].forEach(function(g){ if (m[g]) choice[g] = m[g]; });
+    if (typeof m.spool === "number" && m.spool >= 0 && m.spool !== choice.slot) { choice.slot = m.spool; last = ""; draw(); }
     showChoice();
+    var sl = $("sliced");
+    sl.classList.toggle("hide", !(m.sliced || m.slicing));
+    sl.textContent = m.slicing ? "Slicing" : m.sliced ? "Sliced: " + clock(m.seconds) + ", " + (Math.round((m.grams || 0) * 10) / 10) + " g" : "";
   };
   document.addEventListener("click", function(e){
     var o = e.target.closest("[data-group] .opt");
-    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; showChoice(); $("tip").textContent = TIPS[g][v]; P3DBridge.post("printed_easy", {set: g, value: v}); return; }
+    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; lastSet = Date.now(); showChoice(); $("tip").textContent = TIPS[g][v]; P3DBridge.post("printed_easy", {set: g, value: v}); return; }
     var p = e.target.closest("[data-plate]");
-    if (p) { choice.plate = p.getAttribute("data-plate"); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
+    if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
-    if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : ""}); return; }
+    if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : ""}); return; }
     var m = e.target.closest("[data-mode]");
     if (m && m.getAttribute("data-mode") === "expert") P3DBridge.post("printed_easy", {set: "mode", value: "expert"});
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-  $("tip").textContent = TIPS.look.balanced;
+  $("tip").textContent = TIPS.look.normal;
   P3DBridge.watch(function(){ last = ""; draw(); P3DBridge.post("printed_easy", {get: true}); });
-  setInterval(draw, 1500);
+  setInterval(function(){ draw(); P3DBridge.post("printed_easy", {get: true}); }, 2000);
   showChoice();
 })();
 </script>

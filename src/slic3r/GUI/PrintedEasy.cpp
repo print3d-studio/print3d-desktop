@@ -1,0 +1,258 @@
+#include "PrintedEasy.hpp"
+
+#include "GUI_App.hpp"
+#include "MainFrame.hpp"
+#include "PartPlate.hpp"
+#include "Plater.hpp"
+#include "PrintedHub.hpp"
+#include "PrintedSend.hpp"
+#include "Tab.hpp"
+
+#include "libslic3r/AppConfig.hpp"
+#include "libslic3r/Preset.hpp"
+#include "libslic3r/PresetBundle.hpp"
+#include "libslic3r/PrintConfig.hpp"
+
+#include <boost/algorithm/string/case_conv.hpp>
+#include <boost/log/trivial.hpp>
+
+#include <cstdlib>
+#include <exception>
+#include <vector>
+
+namespace Slic3r {
+namespace GUI {
+
+using json = nlohmann::json;
+
+namespace {
+
+// The panel's answers are kept with the app's other settings.
+std::string kept(const char* key, const char* fallback)
+{
+    const std::string v = wxGetApp().app_config->get(std::string("printed_easy_") + key);
+    return v.empty() ? std::string(fallback) : v;
+}
+void keep(const char* key, const std::string& value) { wxGetApp().app_config->set(std::string("printed_easy_") + key, value); }
+
+Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
+
+// The quality preset for "how it looks": named by layer height ("0.20mm Standard @BBL X2D").
+std::string quality_for(const std::string& look)
+{
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < bundle.prints.size(); ++i) {
+        const Preset& preset = bundle.prints.preset(i);
+        if (preset.is_visible && preset.is_compatible && !preset.is_default)
+            names.push_back(preset.name);
+    }
+    auto find = [&names](const char* height, const char* kind) {
+        for (const std::string& n : names)
+            if (n.rfind(height, 0) == 0 && n.find(kind) != std::string::npos)
+                return n;
+        return std::string();
+    };
+    std::string name;
+    if (look == "fast")
+        name = find("0.24mm", "Standard");
+    else if (look == "fine") {
+        name = find("0.12mm", "");
+        if (name.empty())
+            name = find("0.16mm", "");
+    }
+    if (name.empty())
+        name = find("0.20mm", "Standard");
+    if (name.empty())
+        name = find("0.20mm", "");
+    return name;
+}
+
+// Puts the three answers into the slicer: the quality preset fresh from its file, then
+// strength and supports laid over it.
+void apply()
+{
+    Plater* p   = plater();
+    Tab*    tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
+    if (p == nullptr || tab == nullptr || p->is_background_process_slicing())
+        return;
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+
+    // Drop the last answers' changes first, so switching quality never asks about them.
+    bundle.prints.discard_current_changes();
+    const std::string quality = quality_for(kept("look", "normal"));
+    if (!quality.empty() && quality != bundle.prints.get_selected_preset_name())
+        tab->select_preset(quality);
+
+    DynamicPrintConfig& cfg   = bundle.prints.get_edited_preset().config;
+    const std::string   tough = kept("tough", "everyday");
+    if (tough == "show") {
+        cfg.set_key_value("wall_loops", new ConfigOptionInt(2));
+        cfg.set_key_value("sparse_infill_density", new ConfigOptionPercent(10));
+    } else if (tough == "beating") {
+        cfg.set_key_value("wall_loops", new ConfigOptionInt(4));
+        cfg.set_key_value("sparse_infill_density", new ConfigOptionPercent(30));
+    }
+    const bool supports = kept("supports", "off") == "auto";
+    cfg.set_key_value("enable_support", new ConfigOptionBool(supports));
+    if (supports)
+        cfg.set_key_value("support_type", new ConfigOptionEnum<SupportType>(stTreeAuto));
+    tab->update_dirty();
+    tab->reload_config();
+    p->on_config_change(bundle.full_config());
+    p->update();
+}
+
+// A filament preset for the material on a spool ("PLA"): a plain one if there is one.
+std::string filament_for(const std::string& material)
+{
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    std::string   first;
+    for (size_t i = 0; i < bundle.filaments.size(); ++i) {
+        const Preset& preset = bundle.filaments.preset(i);
+        if (!preset.is_visible || !preset.is_compatible || preset.is_default)
+            continue;
+        const auto* type = preset.config.option<ConfigOptionStrings>("filament_type");
+        if (type == nullptr || type->values.empty() || type->values[0] != material)
+            continue;
+        if (preset.name.find("Basic") != std::string::npos || preset.name.find("Generic") != std::string::npos)
+            return preset.name;
+        if (first.empty())
+            first = preset.name;
+    }
+    return first;
+}
+
+void tell_panel()
+{
+    json    state = {{"type", "easy"}, {"on", printed_easy_on()}, {"tough", kept("tough", "everyday")}, {"look", kept("look", "normal")},
+                     {"supports", kept("supports", "off")}, {"spool", printed_easy_spool()}};
+    Plater* p = plater();
+    if (p != nullptr) {
+        const json plate = printed_plate_json(p);
+        state["plate"]   = plate.value("build_plate", std::string());
+        state["objects"] = plate.value("objects", 0);
+        state["sliced"]  = plate.value("sliced", false);
+        state["slicing"] = plate.value("slicing", false);
+        state["seconds"] = plate.value("seconds", 0);
+        state["grams"]   = plate.value("grams", 0.0);
+    }
+    PrintedHub::get().tell_pages(state);
+}
+
+} // namespace
+
+bool printed_easy_on() { return wxGetApp().app_config->get("printed_easy") != "0"; }
+
+void printed_set_easy(bool on)
+{
+    wxGetApp().app_config->set("printed_easy", on ? "1" : "0");
+    Plater* p = plater();
+    if (p != nullptr)
+        p->sidebar().set_easy_mode(on);
+    if (on)
+        apply();
+    tell_panel();
+}
+
+int printed_easy_spool()
+{
+    const std::string v = wxGetApp().app_config->get("printed_easy_spool");
+    return v.size() == 1 && v[0] >= '0' && v[0] <= '3' ? v[0] - '0' : -1;
+}
+
+std::string printed_set_build_plate(const std::string& wanted)
+{
+    const std::string want     = boost::algorithm::to_lower_copy(wanted);
+    const bool        textured = want.find("textur") != std::string::npos;
+    BedType           type     = btCount;
+    if (want.find("supertack") != std::string::npos || want.find("super tack") != std::string::npos)
+        type = btSuperTack;
+    else if (want.find("cool") != std::string::npos)
+        type = textured ? btPCT : btPC;
+    else if (want.find("engineering") != std::string::npos)
+        type = btEP;
+    else if (want.find("pei") != std::string::npos || want.find("smooth") != std::string::npos || want.find("high temp") != std::string::npos || textured)
+        type = textured ? btPTE : btPEI;
+    if (type == btCount)
+        return "Name the build plate: Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.";
+    Plater* p = plater();
+    if (p == nullptr)
+        return "printed is busy with something on screen. Try again in a moment.";
+    // What choosing a plate beside the printer in Prepare does.
+    DynamicPrintConfig& project = wxGetApp().preset_bundle->project_config;
+    project.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(type));
+    p->update_project_dirty_from_presets();
+    p->on_config_change(wxGetApp().preset_bundle->full_config());
+    wxGetApp().app_config->set("curr_bed_type", std::to_string(int(type)));
+    wxGetApp().app_config->set_printer_setting(wxGetApp().preset_bundle->printers.get_selected_preset_name(), "curr_bed_type", std::to_string(int(type)));
+    for (PartPlate* plate : p->get_partplate_list().get_plate_list())
+        if (plate != nullptr && plate->get_bed_type() == btDefault)
+            plate->update_slice_result_valid_state(false);
+    p->on_bed_type_change(type);
+    p->update();
+    return {};
+}
+
+std::string printed_set_filament(int number, const std::string& preset_name)
+{
+    Plater* p   = plater();
+    Tab*    tab = wxGetApp().get_tab(Preset::TYPE_FILAMENT);
+    if (p == nullptr || tab == nullptr)
+        return "printed is busy with something on screen. Try again in a moment.";
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    if (number < 0 || number >= static_cast<int>(bundle.filament_presets.size()))
+        return "This project has " + std::to_string(bundle.filament_presets.size()) + " filament(s); count from 0.";
+    if (bundle.filament_presets[static_cast<size_t>(number)] == preset_name)
+        return {};
+    // What picking a filament in Prepare's Filament list does.
+    bundle.set_filament_preset(static_cast<size_t>(number), preset_name);
+    p->update_project_dirty_from_presets();
+    bundle.export_selections(*wxGetApp().app_config);
+    p->sidebar().update_dynamic_filament_list();
+    p->on_filament_change(static_cast<size_t>(number));
+    if (bundle.filament_presets.size() <= 1)
+        tab->select_preset(preset_name);
+    p->on_config_change(bundle.full_config());
+    p->sidebar().update_all_preset_comboboxes();
+    return {};
+}
+
+void printed_easy_message(const json& data)
+{
+    try {
+        const std::string set   = data.value("set", std::string());
+        const std::string value = data.contains("value") && data["value"].is_string() ? data["value"].get<std::string>() : std::string();
+        if (set == "mode") {
+            printed_set_easy(value != "expert");
+            return;
+        }
+        if (set == "plate") {
+            printed_set_build_plate(value);
+        } else if (set == "tough" && (value == "show" || value == "everyday" || value == "beating")) {
+            keep("tough", value);
+            apply();
+        } else if (set == "look" && (value == "fast" || value == "normal" || value == "fine")) {
+            keep("look", value);
+            apply();
+        } else if (set == "supports" && (value == "auto" || value == "off")) {
+            keep("supports", value);
+            apply();
+        } else if (set == "spool" && data.contains("value") && data["value"].is_number_integer()) {
+            const int n = data["value"].get<int>();
+            if (n >= 0 && n <= 3) {
+                keep("spool", std::to_string(n));
+                // Slice for the material on that spool.
+                const std::string preset = filament_for(data.value("type", std::string()));
+                if (!preset.empty())
+                    printed_set_filament(0, preset);
+            }
+        }
+        tell_panel();
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed Easy: " << e.what();
+    }
+}
+
+} // namespace GUI
+} // namespace Slic3r

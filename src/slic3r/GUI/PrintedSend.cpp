@@ -6,6 +6,7 @@
 #include "MainFrame.hpp"
 #include "PartPlate.hpp"
 #include "Plater.hpp"
+#include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 
 #include "libslic3r/GCode/GCodeProcessor.hpp"
@@ -231,6 +232,10 @@ void printed_send_plate(Plater* plater, int plate_idx)
         fs::path picture = file;
         picture.replace_extension("send.png");
         job["thumb"] = save_thumbnail(plate->thumbnail_data, picture);
+
+        // One filament, and a spool picked on the Easy panel: that is the spool to print with.
+        if (printed_easy_on() && printed_easy_spool() >= 0 && job["filaments"].size() == 1)
+            job["picks"] = {{std::to_string(job["filaments"][0].value("index", 0)), printed_easy_spool()}};
 
         rows = static_cast<int>(job["filaments"].size());
         hub.set_job(job, file.string());

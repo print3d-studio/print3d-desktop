@@ -42,6 +42,9 @@ public:
     // One message from a page (window.wx.postMessage), as JSON text.
     void on_message(const std::string& text);
 
+    // Sends one message to every page ({type: ...}; bridge.js hands it on).
+    void tell_pages(const nlohmann::json& message) { broadcast(message); }
+
     // Tells the pages a button in the app's own top bar was pressed, such as "add_filament".
     void action(const std::string& name);
 

@@ -162,6 +162,8 @@ public:
 class Sidebar : public wxPanel
 {
     ConfigOptionMode    m_mode;
+    wxWindow*           m_easy_page{nullptr};   // printed: Prepare's Easy panel
+    Button*             m_easy_switch{nullptr}; // printed: "Easy mode", shown above the settings
     //Button *         btn_sync{nullptr};
     ScalableButton *  ams_btn{nullptr};
     bool                                    m_last_slice_state = false;
@@ -276,6 +278,9 @@ public:
     void                    update_mode();
     bool                    is_collapsed();
     void                    collapse(bool collapse);
+    // printed: shows the Easy panel (a page of printed's own) in place of the settings, or
+    // the settings with a button that brings the Easy panel back.
+    void                    set_easy_mode(bool on);
     void                    update_searcher();
     void                    update_ui_from_settings();
 	bool                    show_object_list(bool show) const;

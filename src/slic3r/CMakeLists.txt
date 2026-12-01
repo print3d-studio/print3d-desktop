@@ -481,6 +481,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/Printer/PrinterFileSystem.h
     GUI/PrintedApi.cpp
     GUI/PrintedApi.hpp
+    GUI/PrintedEasy.cpp
+    GUI/PrintedEasy.hpp
     GUI/PrintedHub.cpp
     GUI/PrintedHub.hpp
     GUI/PrintedSend.cpp

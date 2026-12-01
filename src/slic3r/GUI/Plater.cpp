@@ -296,6 +296,8 @@
 
 #include "PhysicalPrinterDialog.hpp"
 #include "PrintHostDialogs.hpp"
+#include "PrintedEasy.hpp"
+#include "PrintedHub.hpp"
 #include "PrintedSend.hpp"
 #include "PlateSettingsDialog.hpp"
 #include "DailyTips.hpp"
@@ -3658,8 +3660,34 @@ Sidebar::Sidebar(Plater *parent)
     p->sizer_params->Add(p->object_layers->get_sizer(), 0, wxEXPAND | wxTOP, 0);
 
     auto *sizer = new wxBoxSizer(wxVERTICAL);
+    // printed: Easy mode. The beginner's panel takes the sidebar's place; in Expert the
+    // settings are back, under a button that returns to Easy.
+    m_easy_switch = new Button(this, _L("Back to Auto"), "", wxNO_BORDER, 16);
+    m_easy_switch->SetCornerRadius(FromDIP(14));
+    m_easy_switch->SetMinSize(wxSize(-1, FromDIP(32)));
+    m_easy_switch->SetBackgroundColor(StateColor(
+        std::pair{wxColour(44, 48, 51), (int) StateColor::Hovered},
+        std::pair{wxColour(30, 33, 35), (int) StateColor::Normal}));
+    m_easy_switch->SetTextColor(StateColor(std::pair{wxColour(110, 240, 154), (int) StateColor::Normal}));
+    m_easy_switch->SetToolTip(_L("Back to the simple panel: a few plain questions instead of every setting"));
+    m_easy_switch->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { printed_set_easy(true); });
+    sizer->Add(m_easy_switch, 0, wxEXPAND | wxALL, FromDIP(8));
     sizer->Add(p->scrolled, 1, wxEXPAND);
+    m_easy_page = new PrintedWebPage(this, "easy.html");
+    sizer->Add(m_easy_page, 1, wxEXPAND);
     SetSizer(sizer);
+    set_easy_mode(printed_easy_on());
+}
+
+void Sidebar::set_easy_mode(bool on)
+{
+    if (m_easy_page == nullptr || m_easy_switch == nullptr)
+        return;
+    m_easy_page->Show(on);
+    m_easy_switch->Show(!on);
+    p->scrolled->Show(!on);
+    Layout();
+    Refresh();
 }
 
 Sidebar::~Sidebar() {}
