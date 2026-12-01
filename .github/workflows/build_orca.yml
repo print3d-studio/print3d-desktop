@@ -10,6 +10,10 @@ on:
         os:
           required: true
           type: string
+        runner:
+          # printed: hosted runner to use when it differs from `os` (which still names the deps cache).
+          required: false
+          type: string
         arch:
           required: false
           type: string
@@ -25,7 +29,7 @@ on:
 jobs:
   build_orca:
     name: Build OrcaSlicer
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ inputs.runner || inputs.os }}
     env:
       date:
       ver:
@@ -226,7 +230,7 @@ jobs:
       # builds ships as its own DMG; every other run packs the bundle for the
       # universal job below.
       - name: Create DMG ${{ inputs.arch }} without notary
-        if: runner.os == 'macOS' && !inputs.macos-combine-only && github.event_name == 'pull_request'
+        if: runner.os == 'macOS' && !inputs.macos-combine-only && (github.event_name == 'pull_request' || inputs.arch == 'x86_64')
         working-directory: ${{ github.workspace }}
         run: |
           # Load the `retry` and `create_dmg` helpers.
@@ -240,7 +244,7 @@ jobs:
           create_dmg "printed" "$dmg_dir" printed_Mac_${{ inputs.arch }}_${{ env.ver }}.dmg
 
       - name: Upload DMG ${{ inputs.arch }}
-        if: runner.os == 'macOS' && !inputs.macos-combine-only && github.event_name == 'pull_request'
+        if: runner.os == 'macOS' && !inputs.macos-combine-only && (github.event_name == 'pull_request' || inputs.arch == 'x86_64')
         uses: actions/upload-artifact@v7
         with:
           name: printed_Mac_${{ inputs.arch }}_${{ env.ver }}

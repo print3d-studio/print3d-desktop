@@ -3,6 +3,10 @@ name: Check Cache
 on:
   workflow_call:
     inputs:
+      runner:
+        # printed: hosted runner to use when it differs from `os` (which still names the deps cache).
+        required: false
+        type: string
       os:
         required: true
         type: string
@@ -194,6 +198,7 @@ jobs:
       cache-path: ${{ needs.check_cache.outputs.cache-path }}
       valid-cache: ${{ needs.check_cache.outputs.valid-cache == 'true' || needs.wait_for_deps.outputs.hit == 'true' }}
       os: ${{ inputs.os }}
+      runner: ${{ inputs.runner }}
       arch: ${{ inputs.arch }}
       compiler: ${{ inputs.compiler }}
       build-deps-only: ${{ inputs.build-deps-only }}

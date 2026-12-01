@@ -196,6 +196,9 @@ jobs:
     uses: ./.github/workflows/build_check_cache.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
+      # printed: the x86_64 leg builds natively on an Intel runner (arm64 runners are scarce);
+      # `os` stays macos-15 so both legs keep their deps caches.
+      runner: ${{ matrix.arch == 'x86_64' && !vars.SELF_HOSTED && 'macos-15-intel' || '' }}
       arch: ${{ matrix.arch }}
       build-deps-only: ${{ inputs.build-deps-only || false }}
       force-build: ${{ github.event_name == 'schedule' }}
@@ -207,6 +210,7 @@ jobs:
     uses: ./.github/workflows/build_orca.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
+      runner: ${{ !vars.SELF_HOSTED && 'macos-15-intel' || '' }}
       arch: universal
       macos-combine-only: true
     secrets: inherit

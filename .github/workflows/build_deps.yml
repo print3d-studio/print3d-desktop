@@ -1,6 +1,10 @@
 on:
   workflow_call:
     inputs:
+      runner:
+        # printed: hosted runner to use when it differs from `os` (which still names the deps cache).
+        required: false
+        type: string
       cache-key:
         required: true
         type: string
@@ -31,7 +35,7 @@ jobs:
   build_deps:
     name: Build Deps
     if: ${{ !cancelled() && (inputs.build-deps-only || inputs.force-build || inputs.valid-cache != true) }}
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ inputs.runner || inputs.os }}
     env:
       date:
     steps:
@@ -187,6 +191,7 @@ jobs:
       cache-key: ${{ inputs.cache-key }}
       cache-path: ${{ inputs.cache-path }}
       os: ${{ inputs.os }}
+      runner: ${{ inputs.runner }}
       arch: ${{ inputs.arch }}
       compiler: ${{ inputs.compiler }}
     secrets: inherit
