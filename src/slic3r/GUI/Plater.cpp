@@ -296,6 +296,7 @@
 
 #include "PhysicalPrinterDialog.hpp"
 #include "PrintHostDialogs.hpp"
+#include "PrintedSend.hpp"
 #include "PlateSettingsDialog.hpp"
 #include "DailyTips.hpp"
 #include "CreatePresetsDialog.hpp"
@@ -14169,7 +14170,13 @@ void Plater::priv::on_action_print_plate(SimpleEvent&)
     }
 
     PresetBundle& preset_bundle = *wxGetApp().preset_bundle;
-    if (preset_bundle.use_bbl_network() || wxGetApp().app_config->get_bool("use_printer_agents")) {
+    // printed: Bambu Lab printers are reached over printed's own connection, with printed's
+    // own Send To Printer window, not through Bambu's network plugin.
+    if (preset_bundle.use_bbl_network()) {
+        printed_send_plate(q, partplate_list.get_curr_plate_index());
+        return;
+    }
+    if (wxGetApp().app_config->get_bool("use_printer_agents")) {
         open_machine_select_dialog(partplate_list.get_curr_plate_index());
     } else {
         q->send_gcode_legacy(PLATE_CURRENT_IDX, nullptr);
@@ -14320,7 +14327,13 @@ void Plater::priv::on_action_print_all(SimpleEvent&)
     }
 
     PresetBundle& preset_bundle = *wxGetApp().preset_bundle;
-    if (preset_bundle.use_bbl_network() || wxGetApp().app_config->get_bool("use_printer_agents")) {
+    // printed: its own connection sends one plate at a time for now.
+    if (preset_bundle.use_bbl_network()) {
+        MessageDialog(q, _L("printed sends one plate at a time for now. Open the plate you want and choose Print plate."),
+                      _L("Print all"), wxOK | wxICON_INFORMATION).ShowModal();
+        return;
+    }
+    if (wxGetApp().app_config->get_bool("use_printer_agents")) {
         open_machine_select_dialog(PLATE_ALL_IDX);
     } else {
         q->send_gcode_legacy(PLATE_ALL_IDX, nullptr);

@@ -1,0 +1,226 @@
+#include "PrintedSend.hpp"
+
+#include "GUI.hpp"
+#include "GUI_App.hpp"
+#include "I18N.hpp"
+#include "MainFrame.hpp"
+#include "PartPlate.hpp"
+#include "Plater.hpp"
+#include "PrintedHub.hpp"
+
+#include "libslic3r/GCode/GCodeProcessor.hpp"
+#include "libslic3r/GCode/ThumbnailData.hpp"
+#include "libslic3r/PresetBundle.hpp"
+#include "libslic3r/PrintConfig.hpp"
+
+#include <boost/filesystem/operations.hpp>
+#include <boost/filesystem/path.hpp>
+#include <boost/log/trivial.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <wx/colour.h>
+#include <wx/dialog.h>
+#include <wx/image.h>
+#include <wx/sizer.h>
+#include <wx/utils.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <ctime>
+#include <exception>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace Slic3r {
+namespace GUI {
+
+using json = nlohmann::json;
+namespace fs = boost::filesystem;
+
+namespace {
+
+// The file's name on the printer: plain letters, digits, "_", "-" and "." only, which is
+// also all hubcore.js lets through when it starts the print.
+std::string remote_name(const std::string& project)
+{
+    std::string out;
+    for (const char c : project) {
+        const bool plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        if (plain)
+            out += c;
+        else if (!out.empty() && out.back() != '_')
+            out += '_';
+        if (out.size() >= 48)
+            break;
+    }
+    while (!out.empty() && out.back() == '_')
+        out.pop_back();
+    if (out.empty())
+        out = "printed";
+    return out + ".gcode.3mf";
+}
+
+// The plate's picture as a PNG beside the sliced file; an empty string when there is none.
+std::string save_thumbnail(const ThumbnailData& data, const fs::path& file)
+{
+    if (!data.is_valid() || data.pixels.size() < static_cast<size_t>(data.width) * data.height * 4)
+        return {};
+    wxImage image(static_cast<int>(data.width), static_cast<int>(data.height));
+    image.InitAlpha();
+    for (unsigned int r = 0; r < data.height; ++r) {
+        const unsigned int rr = (data.height - 1 - r) * data.width;
+        for (unsigned int c = 0; c < data.width; ++c) {
+            const unsigned char* px = data.pixels.data() + 4 * (rr + c);
+            image.SetRGB(static_cast<int>(c), static_cast<int>(r), px[0], px[1], px[2]);
+            image.SetAlpha(static_cast<int>(c), static_cast<int>(r), px[3]);
+        }
+    }
+    if (!image.SaveFile(from_path(file), wxBITMAP_TYPE_PNG))
+        return {};
+    return file_url_from_path(file).utf8_string() + "?" + std::to_string(std::time(nullptr));
+}
+
+std::string text_at(const DynamicPrintConfig& cfg, const char* key, size_t idx)
+{
+    const auto* opt = cfg.option<ConfigOptionStrings>(key);
+    return opt != nullptr && idx < opt->values.size() ? opt->values[idx] : std::string();
+}
+
+double number_at(const DynamicPrintConfig& cfg, const char* key, size_t idx)
+{
+    const auto* opt = cfg.option<ConfigOptionFloats>(key);
+    return opt != nullptr && idx < opt->values.size() ? opt->values[idx] : 0.0;
+}
+
+// "x2d" / "a1mini" for the printers printed knows; empty for any other.
+std::string model_key(const std::string& printer_model)
+{
+    std::string m;
+    for (const char c : printer_model)
+        if (c != ' ')
+            m += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (m.find("x2d") != std::string::npos)
+        return "x2d";
+    if (m.find("a1mini") != std::string::npos)
+        return "a1mini";
+    return {};
+}
+
+class PrintedSendDialog : public wxDialog
+{
+public:
+    PrintedSendDialog(wxWindow* parent, int rows)
+        : wxDialog(parent, wxID_ANY, _L("Send to printer"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE)
+    {
+        SetBackgroundColour(wxColour(5, 6, 7));
+        auto* sizer = new wxBoxSizer(wxVERTICAL);
+        sizer->Add(new PrintedWebPage(this, "send.html"), 1, wxEXPAND);
+        SetSizer(sizer);
+        // Tall enough for one line per filament, so the filament card has no empty space.
+        SetClientSize(FromDIP(wxSize(560, 446 + 57 * std::clamp(rows, 2, 5))));
+        CentreOnParent();
+    }
+};
+
+} // namespace
+
+void printed_send_plate(Plater* plater, int plate_idx)
+{
+    if (plater == nullptr)
+        return;
+    PrintedHub& hub = PrintedHub::get();
+    if (!hub.has_printer()) {
+        // No printer yet: the Printer tab is where one is added.
+        if (wxGetApp().mainframe != nullptr)
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PRINTED_PRINTER));
+        return;
+    }
+
+    int rows = 1;
+    try {
+        PartPlate* sliced = plater->get_partplate_list().get_plate(plate_idx);
+        if (sliced == nullptr || !sliced->is_slice_result_valid()) {
+            show_error(plater, _L("Slice the plate first."));
+            return;
+        }
+        // Pack the sliced plate the way it is sent to a printer (gcode and its settings, no model).
+        if (plater->send_gcode(plate_idx, nullptr) < 0) {
+            show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
+            return;
+        }
+        PartPlate* plate = plater->get_partplate_list().get_curr_plate();
+        if (plate == nullptr)
+            return;
+        fs::path file(plate->get_tmp_gcode_path());
+        file.replace_extension("3mf");
+        if (!fs::exists(file)) {
+            show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
+            return;
+        }
+
+        const PresetBundle&      bundle = *wxGetApp().preset_bundle;
+        const DynamicPrintConfig cfg    = bundle.full_config();
+        const std::string        name   = into_u8(plater->get_project_name());
+        const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");
+        const std::string        printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
+
+        json job;
+        job["name"]          = name.empty() ? std::string("Untitled") : name;
+        job["remote"]        = remote_name(name);
+        job["plate"]         = plater->get_partplate_list().get_curr_plate_index() + 1;
+        job["plates"]        = plater->get_partplate_list().get_plate_count();
+        job["plate_name"]    = plate->get_plate_name();
+        job["printer_model"] = printer_model;
+        job["model"]         = model_key(printer_model);
+        job["slots"]         = static_cast<int>(bundle.filament_presets.size());
+        job["seconds"]       = 0;
+        job["grams"]         = 0.0;
+        job["filaments"]     = json::array();
+
+        if (const GCodeProcessorResult* result = plate->get_slice_result(); result != nullptr) {
+            const PrintEstimatedStatistics& stats = result->print_statistics;
+            job["seconds"] = static_cast<long long>(std::llround(stats.modes[0].time));
+            double total = 0.0;
+            for (const auto& [idx, volume] : stats.total_volumes_per_extruder) {
+                // mm3 x g/cm3 / 1000 = grams
+                const double grams = volume * number_at(cfg, "filament_density", idx) / 1000.0;
+                total += grams;
+                job["filaments"].push_back({{"index", static_cast<int>(idx)},
+                                            {"type", text_at(cfg, "filament_type", idx)},
+                                            {"color", text_at(cfg, "filament_colour", idx)},
+                                            {"grams", std::round(grams * 10.0) / 10.0}});
+            }
+            job["grams"] = std::round(total * 10.0) / 10.0;
+        }
+
+        fs::path picture = file;
+        picture.replace_extension("send.png");
+        job["thumb"] = save_thumbnail(plate->thumbnail_data, picture);
+
+        rows = static_cast<int>(job["filaments"].size());
+        hub.set_job(job, file.string());
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: could not prepare the file to send: " << e.what();
+        show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
+        return;
+    }
+
+    PrintedSendDialog dialog(wxGetApp().mainframe, rows);
+    // The page asks to be closed through the hub; the flag covers a request that is still
+    // on its way when the window has already gone.
+    auto open = std::make_shared<bool>(true);
+    hub.set_job_closer([open, &dialog] {
+        if (*open && dialog.IsModal())
+            dialog.EndModal(wxID_OK);
+    });
+    dialog.ShowModal();
+    *open = false;
+    hub.set_job_closer(nullptr);
+    hub.clear_job();
+}
+
+} // namespace GUI
+} // namespace Slic3r

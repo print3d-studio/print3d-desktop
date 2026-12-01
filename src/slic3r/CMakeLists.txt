@@ -481,6 +481,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/Printer/PrinterFileSystem.h
     GUI/PrintedHub.cpp
     GUI/PrintedHub.hpp
+    GUI/PrintedSend.cpp
+    GUI/PrintedSend.hpp
     GUI/PrinterWebView.cpp
     GUI/PrinterWebViewHandler.cpp
     GUI/PrinterWebViewHandler.hpp
@@ -793,6 +795,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/Http.cpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
+    Utils/PrintedUpload.cpp
+    Utils/PrintedUpload.hpp
     Utils/Http.hpp
     Utils/InstanceID.cpp
     Utils/InstanceID.hpp

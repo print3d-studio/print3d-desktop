@@ -16,6 +16,7 @@ class wxWindow;
 namespace Slic3r {
 
 class PrintedLink;
+class PrintedUpload;
 
 namespace GUI {
 
@@ -51,6 +52,20 @@ public:
     // printed's own on/off preferences, such as "preview_tab".
     bool pref(const std::string& key) const;
 
+    // True once a printer has been set up (connected or not).
+    bool has_printer() const { return configured(); }
+    // "x2d", "a1mini" or empty: the printer that was set up.
+    std::string printer_model() const;
+
+    // The sliced file waiting in the Send To Printer window: `job` is what the window shows
+    // (name, plate, time, grams, filaments, "remote": the file's name on the printer) and
+    // `file` is the sliced file on this computer. Nothing is sent until the window's page
+    // asks for it ("printed_send_upload"), which only its Send And Print button does.
+    void set_job(const nlohmann::json& job, const std::string& file);
+    void clear_job();
+    // Called when the window's page asks to be closed.
+    void set_job_closer(std::function<void()> closer) { m_job_closer = std::move(closer); }
+
 private:
     PrintedHub();
 
@@ -63,7 +78,14 @@ private:
     nlohmann::json link_json() const;
     nlohmann::json info_json() const;
 
+    void start_upload();
+
     std::unique_ptr<PrintedLink> m_link;
+    std::shared_ptr<PrintedUpload> m_upload;
+    int                          m_upload_run{0};   // which upload the callbacks belong to
+    nlohmann::json               m_job;             // null when no file is waiting
+    std::string                  m_job_file;
+    std::function<void()>        m_job_closer;
     std::vector<wxWebView*>      m_views;
     nlohmann::json               m_data;      // what is kept on disk: the printer and the hub's saved data
     std::string                  m_state{"idle"};

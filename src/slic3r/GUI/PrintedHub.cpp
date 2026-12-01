@@ -3,6 +3,7 @@
 #include "GUI.hpp"
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedLink.hpp"
+#include "slic3r/Utils/PrintedUpload.hpp"
 
 #include "libslic3r/Utils.hpp"
 
@@ -18,6 +19,7 @@
 #include <wx/webview.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <utility>
 
@@ -196,7 +198,8 @@ void PrintedHub::on_message(const std::string& text)
         // A page has loaded: give it the saved data and the state of the connection, and ask
         // the printer for a full report so the page is not left waiting for the next change.
         start_if_configured();
-        broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}, {"prefs", m_data["prefs"]}});
+        broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}, {"prefs", m_data["prefs"]},
+                   {"job", m_job}});
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
     } else if (command == "printed_connect") {
@@ -235,6 +238,17 @@ void PrintedHub::on_message(const std::string& text)
         const std::string payload = text_of(data, "json");
         if (!payload.empty())
             m_link->send(payload);
+    } else if (command == "printed_send_upload") {
+        start_upload();
+    } else if (command == "printed_send_cancel") {
+        if (m_upload)
+            m_upload->cancel();
+    } else if (command == "printed_send_close") {
+        if (m_job_closer) {
+            // The window must not be destroyed from inside its own page's message.
+            auto closer = m_job_closer;
+            on_gui([closer] { closer(); });
+        }
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string()) {
@@ -270,6 +284,62 @@ bool PrintedHub::pref(const std::string& key) const
 {
     const auto it = m_data["prefs"].find(key);
     return it != m_data["prefs"].end() && it->is_boolean() && it->get<bool>();
+}
+
+std::string PrintedHub::printer_model() const { return text_of(m_data, "model"); }
+
+void PrintedHub::set_job(const json& job, const std::string& file)
+{
+    clear_job();
+    m_job      = job;
+    m_job_file = file;
+}
+
+void PrintedHub::clear_job()
+{
+    if (m_upload)
+        m_upload->cancel();
+    m_upload.reset();
+    ++m_upload_run;
+    m_job = json();
+    m_job_file.clear();
+}
+
+// Copies the waiting file to the printer and tells the pages how it goes:
+//   {type: "send", state: "uploading", sent, total} | "uploaded" | "failed" (error) | "cancelled"
+// Starting the print is the page's next step (POST /api/print, answered by hubcore.js).
+void PrintedHub::start_upload()
+{
+    if (!m_job.is_object() || m_job_file.empty() || m_upload)
+        return;
+    const std::string remote = text_of(m_job, "remote");
+    if (!configured() || remote.empty()) {
+        broadcast({{"type", "send"}, {"state", "failed"}, {"error", "No printer is set up."}});
+        return;
+    }
+    const int run = ++m_upload_run;
+    broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", 0}, {"total", 0}});
+    m_upload = PrintedUpload::start(
+        text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "pin"), m_job_file, remote,
+        [this, run](std::uint64_t sent, std::uint64_t total) {
+            on_gui([this, run, sent, total] {
+                if (run == m_upload_run)
+                    broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", sent}, {"total", total}});
+            });
+        },
+        [this, run](bool ok, const std::string& error) {
+            on_gui([this, run, ok, error] {
+                if (run != m_upload_run)
+                    return;
+                m_upload.reset();
+                if (ok)
+                    broadcast({{"type", "send"}, {"state", "uploaded"}});
+                else if (error.empty())
+                    broadcast({{"type", "send"}, {"state", "cancelled"}});
+                else
+                    broadcast({{"type", "send"}, {"state", "failed"}, {"error", error}});
+            });
+        });
 }
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }

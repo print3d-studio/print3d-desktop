@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send to printer</title>
+<script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format('woff2');font-weight:100 900;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--rd:#FF6B5E;--am:#F5B759;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.07),transparent 70%),radial-gradient(460px 360px at 50% 46%,rgba(91,227,138,0.08),transparent 70%),radial-gradient(420px 320px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 24px 50px rgba(0,0,0,0.5)}
+.lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.wrap{position:absolute;inset:0;padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.view{display:none;flex-direction:column;gap:12px;flex:1;min-height:0}.view.on{display:flex}
+.card{padding:16px 18px}
+/* the job */
+.job{display:flex;align-items:center;gap:16px}
+.pic{width:96px;height:96px;border-radius:18px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none;overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:contain}
+.pic svg{width:40px;height:40px;color:var(--dim)}
+.jn{font-family:Outfit,Inter,sans-serif;font-size:19px;font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}
+.nums{display:flex;gap:26px;margin-top:12px}
+.nums .v{font-family:Michroma,sans-serif;font-size:16px;margin-top:7px;white-space:nowrap}
+/* the printer */
+.prn{display:flex;align-items:center;gap:14px}
+.prn .dr{width:52px;height:52px;border-radius:14px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
+.prn .dr svg{width:44px;height:44px}
+.prn .n{font-size:15px;font-weight:600}.prn .s{font-size:12.5px;color:var(--mu);margin-top:3px}
+.chip{margin-left:auto;flex:none;min-height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.08);display:inline-flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap}
+.chip.ok svg{color:var(--gr)}.chip.bad svg{color:var(--rd)}.chip.wait{color:var(--mu)}
+/* filament */
+.fil{flex:1;min-height:0;display:flex;flex-direction:column}
+.rows{margin-top:6px;overflow-y:auto;min-height:0}
+.rows::-webkit-scrollbar{width:0}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(255,255,255,0.07)}
+.row:first-child{border-top:none}
+.sw{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,0.25)}
+.row .t{font-size:14px;font-weight:500}.row .d{font-size:12px;color:var(--mu);margin-top:2px}
+.row .d.warn{color:var(--am)}
+.slots{margin-left:auto;display:flex;gap:6px;flex:none}
+.slot{height:34px;min-width:58px;padding:0 10px 0 8px;border-radius:12px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;background:rgba(255,255,255,0.05);border:1px solid var(--hl);cursor:pointer;color:#D0D4D7}
+.slot:hover{border-color:rgba(255,255,255,0.3)}
+.slot i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);flex:none}
+.slot.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.7);color:#6EF09A}
+.note{font-size:13.5px;color:var(--mu);line-height:1.5;text-wrap:balance}
+/* the bottom */
+.msg{min-height:18px;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
+.msg.bad{color:#FFB4AC}.msg.warn{color:var(--am)}
+.acts{display:flex;gap:10px}
+.btn{height:48px;padding:0 20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14.5px;font-weight:500;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);color:var(--tx);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,0.3)}
+.btn.green{flex:1;background:linear-gradient(180deg,#74F2A2,#4FDB82);color:#03140A;font-weight:600;font-size:15.5px;border-color:rgba(91,227,138,.9);box-shadow:0 10px 30px rgba(91,227,138,0.22),inset 0 1px 0 rgba(255,255,255,0.5)}
+.btn.off{opacity:.4;pointer-events:none;box-shadow:none}
+/* sending and sent */
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:0 26px}
+.mid h1{font-family:Michroma,sans-serif;font-weight:400;font-size:19px;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
+.mid .note{max-width:380px}
+.big{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:rgba(91,227,138,0.12);border:1px solid rgba(91,227,138,0.6);color:var(--gr)}
+.big.bad{background:rgba(255,107,94,0.10);border-color:rgba(255,107,94,0.6);color:var(--rd)}
+.pct{font-family:Michroma,sans-serif;font-size:34px;line-height:1}
+.bar{width:100%;max-width:380px;height:6px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--gr);transition:width .2s}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- what will be printed, where, with what -->
+  <div class="view on" id="v-review">
+    <div class="glass card job">
+      <div class="pic" id="pic"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></div>
+      <div style="min-width:0">
+        <div class="jn" id="jn"></div>
+        <div class="nums">
+          <div><div class="lab">Time</div><div class="v" id="n-time"></div></div>
+          <div><div class="lab">Filament</div><div class="v" id="n-grams"></div></div>
+          <div id="n-plate-box"><div class="lab">Plate</div><div class="v" id="n-plate"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="glass card prn">
+      <div class="dr" id="dr"></div>
+      <div style="min-width:0"><div class="n" id="pn"></div><div class="s" id="ps"></div></div>
+      <div class="chip wait" id="chip"></div>
+    </div>
+    <div class="glass card fil">
+      <div class="lab" id="fl">Filament</div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="acts">
+      <div role="button" tabindex="0" class="btn" data-act="close">Cancel</div>
+      <div role="button" tabindex="0" class="btn green off" id="go" data-act="send" aria-label="Send And Print">Send And Print<svg class="ic" viewBox="0 0 24 24" width="17" height="17" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"/></svg></div>
+    </div>
+  </div>
+
+  <!-- copying the file to the printer -->
+  <div class="view" id="v-sending">
+    <div class="mid">
+      <div class="lab" id="s-lab">Sending to your printer</div>
+      <div class="pct" id="s-pct">0%</div>
+      <div class="bar"><i id="s-bar"></i></div>
+      <div class="note" id="s-note">Keep printed open until this finishes.</div>
+    </div>
+    <div class="acts" style="justify-content:center"><div role="button" tabindex="0" class="btn" data-act="cancel-send" id="s-cancel">Cancel</div></div>
+  </div>
+
+  <!-- the printer has it -->
+  <div class="view" id="v-sent">
+    <div class="mid">
+      <div class="big"><svg class="ic" viewBox="0 0 24 24" width="34" height="34" style="stroke-width:2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1>Sent To Your Printer</h1>
+      <div class="note">It is starting now. Heating and levelling take a few minutes before the first layer.</div>
+    </div>
+    <div class="acts">
+      <div role="button" tabindex="0" class="btn" data-act="close">Done</div>
+      <div role="button" tabindex="0" class="btn green" data-act="watch">Watch It Print<svg class="ic" viewBox="0 0 24 24" width="17" height="17" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"/></svg></div>
+    </div>
+  </div>
+
+  <!-- it did not go -->
+  <div class="view" id="v-failed">
+    <div class="mid">
+      <div class="big bad"><svg class="ic" viewBox="0 0 24 24" width="32" height="32" style="stroke-width:2"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></div>
+      <h1 id="f-title">That Did Not Send</h1>
+      <div class="note" id="f-note"></div>
+    </div>
+    <div class="acts">
+      <div role="button" tabindex="0" class="btn" data-act="close">Close</div>
+      <div role="button" tabindex="0" class="btn green" data-act="back">Try Again</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  var MODEL = {x2d:"X2D", a1mini:"A1 mini"};
+  var CHECK = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>';
+  var CROSS = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
+  var job = null, view = "review", picks = {}, touched = {}, lastRows = "", started = false;
+
+  function show(v){ view = v; ["review","sending","sent","failed"].forEach(function(n){ $("v-" + n).classList.toggle("on", n === v); }); }
+  function clock(sec){
+    sec = Math.max(0, Math.round(sec || 0));
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (m === 60) { h += 1; m = 0; }
+    return h ? h + "h " + m + "m" : Math.max(1, m) + "m";
+  }
+  function grams(g){ g = Number(g) || 0; return (g >= 100 ? Math.round(g) : Math.round(g * 10) / 10) + " g"; }
+  function rgb(c){ var m = /^#?([0-9a-f]{6})/i.exec(String(c || "")); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function css(c){ var v = rgb(c); return v ? "rgb(" + v.join(",") + ")" : "#888"; }
+  function far(a, b){ a = rgb(a); b = rgb(b); if (!a || !b) return 1e9; return Math.pow(a[0]-b[0],2) + Math.pow(a[1]-b[1],2) + Math.pow(a[2]-b[2],2); }
+  // "PLA Basic" and "PLA" are the same material as far as matching a spool goes.
+  function kind(t){ return String(t || "").toUpperCase().split(/[\s-]/)[0]; }
+
+  // The first filament box's slots (A1 to A4): the ones the printer can be told to use here.
+  function boxSlots(s){
+    return (s.ams || []).filter(function(a){ return /^A[1-4]$/.test(a.slot); }).map(function(a){
+      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color };
+    });
+  }
+  // Best spool for a filament: same material first, then the closest colour.
+  function best(f, slots){
+    var pick = null, score = 1e12;
+    slots.forEach(function(s){
+      var sc = (kind(s.type) === kind(f.type) ? 0 : 1e10) + far(s.color, f.color);
+      if (sc < score) { score = sc; pick = s; }
+    });
+    return pick;
+  }
+
+  function drawJob(){
+    $("jn").textContent = job.name || "Untitled";
+    $("n-time").textContent = clock(job.seconds);
+    $("n-grams").textContent = grams(job.grams);
+    $("n-plate").textContent = job.plate + " of " + job.plates;
+    $("n-plate-box").classList.toggle("hide", !(job.plates > 1));
+    if (job.thumb) {
+      var img = new Image();
+      img.onload = function(){ $("pic").innerHTML = ""; $("pic").appendChild(img); };
+      img.alt = ""; img.src = job.thumb;
+    }
+  }
+
+  function draw(){
+    if (!job || view !== "review") return;
+    var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
+    var busy = ["RUNNING","PAUSE","PREPARE","SLICING"].indexOf(s.state) >= 0;
+    var known = s.connected && s.state && s.state !== "UNKNOWN";
+    var name = s.printer_name || "My printer";
+    $("dr").innerHTML = (window.P3D_PRINTERS || {})[info.model] || "";
+    $("pn").textContent = name;
+    $("ps").textContent = MODEL[info.model] || "";
+    var chip = $("chip");
+    if (!s.connected) { chip.className = link.state === "connecting" ? "chip wait" : "chip bad"; chip.innerHTML = link.state === "connecting" ? "Connecting" : CROSS + "Offline"; }
+    else if (!known) { chip.className = "chip wait"; chip.textContent = "Checking"; }
+    else if (busy) { chip.className = "chip bad"; chip.innerHTML = CROSS + (s.state === "PAUSE" ? "Paused" : "Printing"); }
+    else { chip.className = "chip ok"; chip.innerHTML = CHECK + "Ready"; }
+
+    var fils = job.filaments || [], slots = boxSlots(s), block = "", warn = "";
+    var key = JSON.stringify([fils, slots, picks, s.ext, s.connected]);
+    if (key !== lastRows) {
+      lastRows = key;
+      fils.forEach(function(f){
+        var cur = picks[f.index];
+        var still = slots.some(function(x){ return x.n === cur; });
+        if ((!touched[f.index] || !still) && slots.length) { var b = best(f, slots); picks[f.index] = b ? b.n : undefined; }
+        if (!slots.length) delete picks[f.index];
+      });
+      var html = "";
+      fils.forEach(function(f){
+        var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0];
+        var sub = grams(f.grams), cls = "d";
+        if (sel && kind(sel.type) !== kind(f.type)) { sub = "Sliced for " + (f.type || "another material") + ". " + sel.slot + " holds " + sel.type + "."; cls = "d warn"; }
+        html += '<div class="row"><span class="sw" style="background:' + css(f.color) + '"></span><div style="min-width:0"><div class="t">' + esc(f.type || "Filament") + '</div><div class="' + cls + '">' + esc(sub) + '</div></div>';
+        if (slots.length) {
+          html += '<div class="slots">';
+          slots.forEach(function(x){
+            html += '<div role="button" tabindex="0" class="slot' + (x.n === picks[f.index] ? " on" : "") + '" data-f="' + f.index + '" data-s="' + x.n + '" aria-label="Use slot ' + x.slot + " " + esc(x.type) + '"><i style="background:' + css(x.color) + '"></i>' + x.slot + '</div>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      });
+      if (!slots.length && s.connected) {
+        html += '<div class="row"><div class="note">' + (s.ext ? "Prints with the " + esc(s.ext.type) + " spool on the printer." : "Prints with the spool loaded on the printer.") + '</div></div>';
+      }
+      $("rows").innerHTML = html;
+      $("fl").textContent = slots.length ? "Filament: pick the spool for each" : "Filament";
+    }
+
+    // what stands in the way, most basic first
+    if (job.model !== info.model) block = "This was sliced for " + (job.printer_model || "another printer") + ". Your printer is " + (MODEL[info.model] || "a different model") + ". Pick it in Prepare and slice again.";
+    else if (!s.connected) block = link.state === "connecting" ? "Connecting to your printer." : "Your printer is offline. Check it is on and on the same network.";
+    else if (!known) block = "Checking your printer.";
+    else if (busy) block = "Your printer is busy. Send this when it has finished.";
+    else if (!fils.length) block = "This plate has nothing to print.";
+    else if (!slots.length && fils.length > 1) block = "This print uses " + fils.length + " filaments, and no filament box was found on your printer.";
+    else if (slots.length && fils.some(function(f){ return picks[f.index] === undefined; })) block = "Pick a spool for each filament.";
+    if (!block && slots.length && fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return sel && kind(sel.type) !== kind(f.type); }))
+      warn = "A spool does not match the material this was sliced for.";
+    var m = $("msg");
+    m.textContent = block || warn; m.className = "msg" + (block && !/^(Connecting|Checking)/.test(block) ? " bad" : warn ? " warn" : "");
+    $("go").classList.toggle("off", !!block);
+  }
+
+  function fail(text, title){ $("f-title").textContent = title || "That Did Not Send"; $("f-note").textContent = text || "Something went wrong."; show("failed"); }
+
+  function send(){
+    if (!job || view !== "review" || $("go").classList.contains("off")) return;
+    started = false;
+    $("s-lab").textContent = "Sending to your printer"; $("s-pct").textContent = "0%"; $("s-bar").style.width = "0"; $("s-cancel").classList.remove("hide");
+    show("sending");
+    P3DBridge.post("printed_send_upload");
+  }
+
+  // The file is on the printer: ask it to start, through the same request the phone app uses.
+  function startPrint(){
+    if (started) return; started = true;
+    $("s-lab").textContent = "Starting the print"; $("s-pct").textContent = "100%"; $("s-bar").style.width = "100%"; $("s-cancel").classList.add("hide");
+    var s = P3DHub.state(), slots = boxSlots(s), map = [], i, useAms = slots.length > 0;
+    for (i = 0; i < Math.max(job.slots || 0, 1); i++) map.push(-1);
+    (job.filaments || []).forEach(function(f){ if (useAms && picks[f.index] !== undefined) { while (map.length <= f.index) map.push(-1); map[f.index] = picks[f.index]; } });
+    fetch("/api/print", { method: "POST", body: JSON.stringify({ remote: job.remote, plate: job.plate, name: job.name, mapping: map, use_ams: useAms }) })
+      .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(r){
+        if (r.ok) show("sent");
+        else fail((r.d && r.d.error ? String(r.d.error).replace(/^the printer/, "The printer") + ". " : "") + "The file is on the printer, but the print was not started.", "The Print Did Not Start");
+      })
+      .catch(function(){ fail("The file is on the printer, but the print was not started.", "The Print Did Not Start"); });
+  }
+
+  window.P3DSend = function(m){
+    if (!m || view !== "sending") return;
+    if (m.state === "uploading") {
+      var p = m.total ? Math.min(99, Math.floor(100 * m.sent / m.total)) : 0;
+      $("s-pct").textContent = p + "%"; $("s-bar").style.width = p + "%";
+    } else if (m.state === "uploaded") startPrint();
+    else if (m.state === "cancelled") { lastRows = ""; show("review"); draw(); }
+    else if (m.state === "failed") fail(m.error);
+  };
+
+  function act(a){
+    if (a === "send") send();
+    else if (a === "close") P3DBridge.post("printed_send_close");
+    else if (a === "cancel-send") P3DBridge.post("printed_send_cancel");
+    else if (a === "back") { lastRows = ""; show("review"); draw(); }
+    else if (a === "watch") { P3DBridge.post("printed_open_tab", { id: "printer" }); P3DBridge.post("printed_send_close"); }
+  }
+  document.addEventListener("click", function(e){
+    var sl = e.target.closest("[data-s]");
+    if (sl && view === "review") { var f = parseInt(sl.getAttribute("data-f"), 10); picks[f] = parseInt(sl.getAttribute("data-s"), 10); touched[f] = true; draw(); return; }
+    var a = e.target.closest("[data-act]"); if (a) act(a.getAttribute("data-act"));
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") { if (view === "sending") { if (!started) act("cancel-send"); } else act("close"); }
+  });
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  P3DBridge.watch(function(){
+    if (!job) { job = P3DBridge.job(); if (job) drawJob(); }
+    draw();
+  });
+  setInterval(draw, 1000);
+})();
+</script>
+</body>
+</html>
