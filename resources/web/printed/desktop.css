@@ -18,7 +18,10 @@ body>div:first-of-type>div{height:100%!important;min-height:0!important;max-widt
 .g12>.c3>section[aria-label="Print controls"]{order:1}
 .g12>.c3>section[aria-label="Move"]{order:2}
 /* the drawing gives up height to "Printing now" below it */
-section[aria-label="Printer view"]>div[style*="position: relative"]{max-width:min(470px,37vh)!important;margin:auto!important}
+/* Idle, the printer fills the card. Printing, it gives up the height "Printing now" needs. */
+/* (The drawing is about 1.22 times as tall as it is wide; the temperature chips hang a little past its sides.) */
+section[aria-label="Printer view"]>div[style*="position: relative"]{width:100%;max-width:min(calc(100% - 56px),calc(82vh - 156px))!important;margin:auto!important}
+body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"]{max-width:min(calc(100% - 56px),calc(82vh - 310px))!important}
 /* the toolhead in Temperature reads at a glance */
 html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!important;max-height:none!important;aspect-ratio:232/364}
 /* Print is as tall as its buttons; Move takes what is left, with its pad in the middle */

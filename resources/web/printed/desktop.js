@@ -34,6 +34,7 @@
     if (!now) return;
     var active = s && s.connected && s.job && (s.phase === "printing" || s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE");
     now.style.display = active ? "flex" : "none";
+    document.body.classList.toggle("p3-busy", !!active);   // the printer drawing makes room (desktop.css)
     if (!active) return;
     set("p3-now-lab", s.state === "PAUSE" ? "Paused" : "Printing now");
     set("p3-now-plate", s.plates > 1 ? "Plate " + s.plate + " of " + s.plates : "");
