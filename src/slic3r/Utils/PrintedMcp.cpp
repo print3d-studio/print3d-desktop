@@ -125,7 +125,8 @@ json tools()
     return json::array({
         tool("printed_status",
              "What printed and the user's 3D printer are doing right now: the open project, whether the plate is sliced "
-             "(print time, grams, and planned_spools: which loaded spool each filament would print from), the printer's state, "
+             "(print time, grams, and planned_spools: which loaded spool each filament would print from), the settings (printer, "
+             "filament, quality, supports), the printer's state, "
              "temperatures, progress of a running print, and the spools loaded. "
              "Call this first, and again to follow a slice or a print."),
         tool("printed_filament", "The user's filament library in printed: every spool, its material, colour, grams left, "
@@ -152,7 +153,19 @@ json tools()
                {{"type", "object"},
                 {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}."},
                 {"additionalProperties", {{"type", "string"}}}}}}),
+        tool("printed_set_quality",
+             "Picks the print quality (layer height and speed profile) by name. The names that fit this printer are in "
+             "printed_status under settings.qualities. Slice again afterwards.",
+             {{"quality", {{"type", "string"}, {"description", "One of the names in settings.qualities."}}}}, json::array({"quality"})),
+        tool("printed_set_supports",
+             "Turns supports on or off for the plate. Use them for overhangs that would print in mid-air. Slice again afterwards.",
+             {{"on", {{"type", "boolean"}}}, {"kind", {{"type", "string"}, {"enum", json::array({"tree", "normal"})}, {"description", "Optional. tree is the usual choice."}}}},
+             json::array({"on"})),
+        tool("printed_arrange", "Arranges everything on the plate so it fits and nothing overlaps. Slice again afterwards."),
+        tool("printed_clear_plate", "Takes every model off the plate. Ask the user first if the models are not ones you put there."),
         tool("printed_pause", "Pauses the print that is running."),
+        tool("printed_stop", "Stops the print that is running, for good: it cannot be resumed and the part is lost. ALWAYS ask the user first, "
+                             "unless they have just told you to stop it."),
         tool("printed_resume", "Resumes a paused print."),
         tool("printed_camera", "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check "
                                "the bed is clear before a print, or how a running print looks."),
@@ -190,6 +203,16 @@ json run_tool(const std::string& name, const json& args)
         r = call("POST", "/v1/slice");
     else if (name == "printed_print")
         r = call("POST", "/v1/print", args.contains("spools") && args["spools"].is_object() ? json{{"spools", args["spools"]}} : json::object());
+    else if (name == "printed_set_quality")
+        r = call("POST", "/v1/quality", {{"quality", args.value("quality", std::string())}});
+    else if (name == "printed_set_supports")
+        r = call("POST", "/v1/supports", args.contains("kind") ? json{{"on", args.value("on", false)}, {"kind", args.value("kind", std::string())}} : json{{"on", args.value("on", false)}});
+    else if (name == "printed_arrange")
+        r = call("POST", "/v1/arrange");
+    else if (name == "printed_clear_plate")
+        r = call("POST", "/v1/clear");
+    else if (name == "printed_stop")
+        r = call("POST", "/v1/printer/control", {{"action", "stop"}});
     else if (name == "printed_pause")
         r = call("POST", "/v1/printer/control", {{"action", "pause"}});
     else if (name == "printed_resume")

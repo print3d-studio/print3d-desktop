@@ -8,12 +8,14 @@
 #include "Plater.hpp"
 #include "PrintedHub.hpp"
 #include "PrintedSend.hpp"
+#include "Tab.hpp"
 
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
 
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Utils.hpp"
@@ -156,6 +158,29 @@ json read_json(const fs::path& file)
 
 Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
 
+// The slicer's choices as they stand: printer, filaments, quality (and the other qualities that
+// fit this printer), supports. GUI thread.
+json settings_json()
+{
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    json          out    = json::object();
+    out["printer"]   = bundle.printers.get_selected_preset_name();
+    out["filaments"] = bundle.filament_presets;
+    out["quality"]   = bundle.prints.get_selected_preset_name();
+    out["qualities"] = json::array();
+    for (size_t i = 0; i < bundle.prints.size(); ++i) {
+        const Preset& preset = bundle.prints.preset(i);
+        if (preset.is_visible && preset.is_compatible && !preset.is_default)
+            out["qualities"].push_back(preset.name);
+    }
+    const DynamicPrintConfig& cfg = bundle.prints.get_edited_preset().config;
+    const auto* on   = cfg.option<ConfigOptionBool>("enable_support");
+    const auto* type = cfg.option<ConfigOptionEnum<SupportType>>("support_type");
+    out["supports"]     = on != nullptr && on->value;
+    out["support_kind"] = type != nullptr && is_tree(type->value) ? "tree" : "normal";
+    return out;
+}
+
 } // namespace
 
 PrintedApi& PrintedApi::get()
@@ -222,6 +247,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         const bool ok = on_gui_wait([] {
             json j = {{"app", "printed"}, {"printer_set_up", PrintedHub::get().has_printer()}, {"send_window_open", PrintedHub::get().has_job()}};
             j["project"] = printed_plate_json(plater());
+            j["settings"] = settings_json();
             if (!PrintedHub::get().last_send().is_null())
                 j["last_send"] = PrintedHub::get().last_send();
             return answer(200, j);
@@ -372,10 +398,73 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         return ok ? out : fail(503, BUSY);
     }
 
+    if (method == "POST" && path == "/v1/quality") {
+        const std::string name = data.value("quality", std::string());
+        const bool ok = on_gui_wait([name] {
+            Plater* p = plater();
+            Tab*    tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
+            if (p == nullptr || tab == nullptr)
+                return fail(503, BUSY);
+            const json have = settings_json();
+            bool       known = false;
+            for (const json& q : have["qualities"])
+                known = known || q.get<std::string>() == name;
+            if (!known)
+                return answer(400, {{"error", "There is no quality by that name for this printer. Use one of the names in qualities."}, {"qualities", have["qualities"]}});
+            if (!tab->select_preset(name))
+                return fail(409, "printed did not switch the quality.");
+            return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Quality set. Slice the plate again before printing."}});
+        }, out, 30);
+        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
+    }
+
+    if (method == "POST" && path == "/v1/supports") {
+        if (!data.contains("on") || !data["on"].is_boolean())
+            return fail(400, "Say on: true or on: false.");
+        const bool        on   = data["on"].get<bool>();
+        const std::string kind = boost::algorithm::to_lower_copy(data.value("kind", std::string()));
+        const bool ok = on_gui_wait([on, kind] {
+            Plater* p = plater();
+            Tab*    tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
+            if (p == nullptr || tab == nullptr)
+                return fail(503, BUSY);
+            DynamicPrintConfig& cfg = wxGetApp().preset_bundle->prints.get_edited_preset().config;
+            cfg.set_key_value("enable_support", new ConfigOptionBool(on));
+            if (on && !kind.empty())
+                cfg.set_key_value("support_type", new ConfigOptionEnum<SupportType>(kind.find("tree") != std::string::npos ? stTreeAuto : stNormalAuto));
+            tab->update_dirty();
+            tab->reload_config();
+            p->on_config_change(wxGetApp().preset_bundle->full_config());
+            p->update();
+            return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Supports changed. Slice the plate again before printing."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && (path == "/v1/arrange" || path == "/v1/clear")) {
+        const bool clear = path == "/v1/clear";
+        const bool ok = on_gui_wait([clear] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            if (p->is_background_process_slicing())
+                return fail(409, "printed is slicing. Try again when it has finished.");
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            if (clear)
+                p->delete_all_objects_from_model();
+            else if (p->model().objects.empty())
+                return fail(409, "There is nothing on the plate to arrange.");
+            else
+                p->arrange();
+            return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
     if (method == "POST" && path == "/v1/printer/control") {
         const std::string action = data.value("action", std::string());
-        if (action != "pause" && action != "resume")
-            return fail(400, "Only pause and resume can be asked for here.");
+        if (action != "pause" && action != "resume" && action != "stop")
+            return fail(400, "Ask for pause, resume or stop.");
         return ask_page("POST", "/api/control", json{{"action", action}}.dump());
     }
 
