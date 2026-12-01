@@ -1,0 +1,17 @@
+name: Probe macOS runners
+# printed: one-minute check of which hosted macOS runner pools are picking up jobs.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe_runners.yml'
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14, macos-26, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && uname -m && xcodebuild -version | head -2 && cmake --version | head -1
