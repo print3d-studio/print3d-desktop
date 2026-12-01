@@ -331,8 +331,11 @@ wxString GuideFrame::SetStartPage(GuidePage startpage, bool load)
     //wxLogMessage("GUIDE: webpage_2  %s", TargetUrl.mb_str());
 
     if (startpage == BBL_WELCOME){
-        SetTitle(_L("Setup Wizard"));
-        TargetUrl = guide_url + "?target=1";
+        // printed: first run opens printed's own setup flow (web/guide/printed) instead of
+        // Orca's walkthrough. The other entry points (add printers / filaments later) are
+        // still Orca's pages.
+        SetTitle(SLIC3R_APP_FULL_NAME);
+        TargetUrl = guide_url + "?target=printed";
     } else if (startpage == BBL_REGION) {
         SetTitle(_L("Setup Wizard"));
         TargetUrl = guide_url + "?target=11";

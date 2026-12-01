@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>printed</title>
+<style>
+@font-face{font-family:Inter;src:url(../../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(../../print3d/fonts/michroma.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--gr:#5BE38A;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14)}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,0.075),transparent 70%),radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.stage{position:absolute;inset:0;display:none;align-items:center;justify-content:center}
+.stage.on{display:flex}
+.bars{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.bars i{width:44px;height:3px;border-radius:9px;background:rgba(255,255,255,0.12)}.bars i.on{background:#5BE38A}
+.back{position:absolute;left:24px;top:12px;height:36px;padding:0 14px 0 10px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--tx);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14);cursor:pointer}
+.box{width:560px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.stag{font-family:Michroma;font-size:9.5px;letter-spacing:.16em;color:#5BE38A}
+.hero{font-family:Michroma;font-size:23px;letter-spacing:.06em;line-height:1.35;text-wrap:balance}
+.ld{font-size:14.5px;color:var(--mu);line-height:1.5;text-wrap:balance;max-width:470px}
+.go{height:52px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(91,227,138,.9),0 10px 30px rgba(91,227,138,.28);cursor:pointer}
+.go.off{opacity:.4;pointer-events:none}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.tile{border-radius:18px;padding:16px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer}
+.tile img{width:110px;height:110px}.tile b{font-size:14.5px}
+.tile.on{border-color:rgba(91,227,138,0.75);background:rgba(91,227,138,0.07)}
+.done{display:flex;gap:10px;justify-content:center}.done img{width:200px;height:200px}
+.done.two img{width:160px;height:160px}
+</style>
+</head>
+<body>
+
+<div class="stage on" id="s1">
+  <div class="bars"><i class="on"></i><i></i><i></i></div>
+  <div class="box">
+    <img src="logo-wordmark.svg" style="height:34px;margin-bottom:8px" alt="printed">
+    <div class="ld">Slice, print and watch every printer you own, from one app.</div>
+    <div class="go" style="margin-top:14px" data-go="s2">Get Started<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<div class="stage" id="s2">
+  <div class="back" data-go="s1"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i></i></div>
+  <div class="box">
+    <div class="stag">STEP 1 OF 2</div>
+    <div class="hero">PICK YOUR PRINTER</div>
+    <div class="ld">Choose the printer you have. Pick both if you have both.</div>
+    <div class="tiles">
+      <div class="tile" data-model="Bambu Lab X2D"><img src="x2d.svg" alt=""><b>Bambu Lab X2D</b></div>
+      <div class="tile" data-model="Bambu Lab A1 mini"><img src="a1mini.svg" alt=""><b>Bambu Lab A1 mini</b></div>
+    </div>
+    <div class="go" id="cont">Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<div class="stage" id="s3">
+  <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+  <div class="box">
+    <div class="stag">STEP 2 OF 2</div>
+    <div class="hero">YOU'RE ALL SET</div>
+    <div class="done" id="done"></div>
+    <div class="ld" id="donetext"></div>
+    <div class="go" id="finish">Open printed<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<script>
+// printed's first-run setup. It talks to GuideFrame (WebGuideDialog.cpp) with the same
+// messages Orca's own wizard pages use, so nothing native had to change:
+//   save_userguide_models  the chosen printer models (their default filaments are picked natively)
+//   user_guide_finish      write the profile and close
+// Connecting to the printer and connecting an AI join this flow when printed's own printer
+// connection exists; they are left out until then rather than shown as steps that do nothing.
+(function(){
+  var SHORT = {"Bambu Lab X2D":"X2D", "Bambu Lab A1 mini":"A1 mini"};
+  var IMG   = {"Bambu Lab X2D":"x2d.svg", "Bambu Lab A1 mini":"a1mini.svg"};
+
+  function send(cmd, extra){
+    var m = {sequence_id: Math.round(Date.now()/1000), command: cmd};
+    for (var k in (extra||{})) m[k] = extra[k];
+    if (window.wx && typeof window.wx.postMessage === "function") window.wx.postMessage(JSON.stringify(m));
+    else console.log("wx>", JSON.stringify(m));
+  }
+  // Native replies arrive here; this flow needs none of them.
+  window.HandleStudio = function(){};
+
+  function show(id){
+    var s = document.querySelectorAll(".stage");
+    for (var i = 0; i < s.length; i++) s[i].classList.toggle("on", s[i].id === id);
+  }
+  function chosen(){
+    var out = [], t = document.querySelectorAll(".tile.on");
+    for (var i = 0; i < t.length; i++) out.push(t[i].getAttribute("data-model"));
+    return out;
+  }
+  function refresh(){ document.getElementById("cont").classList.toggle("off", chosen().length === 0); }
+
+  document.addEventListener("click", function(e){
+    var tile = e.target.closest(".tile");
+    if (tile) { tile.classList.toggle("on"); refresh(); return; }
+    var go = e.target.closest("[data-go]");
+    if (go) { show(go.getAttribute("data-go")); return; }
+    if (e.target.closest("#cont")) {
+      var models = chosen(); if (!models.length) return;
+      var names = [], imgs = "";
+      for (var i = 0; i < models.length; i++) { names.push(SHORT[models[i]]); imgs += '<img src="' + IMG[models[i]] + '" alt="">'; }
+      var done = document.getElementById("done");
+      done.innerHTML = imgs; done.classList.toggle("two", models.length > 1);
+      document.getElementById("donetext").textContent =
+        "printed is set up for your " + names.join(" and ") + ". Open a model to get started.";
+      show("s3"); return;
+    }
+    if (e.target.closest("#finish")) {
+      var sel = chosen(), data = {};
+      for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
+      send("save_userguide_models", {data: data});
+      send("user_guide_finish", {data: {action: "finish"}});
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
