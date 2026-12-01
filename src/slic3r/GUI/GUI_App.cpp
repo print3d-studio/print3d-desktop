@@ -5111,7 +5111,8 @@ void GUI_App::ShowUserGuide() {
     try {
         bool res = false;
         GuideFrame GuideDlg(this);
-                //if (GuideDlg.IsFirstUse())
+        // printed: Help > Setup Wizard opens the same flow as first run.
+        GuideDlg.SetStartPage(GuideFrame::GuidePage::BBL_WELCOME);
         res = GuideDlg.run();
 if (res) {
             load_current_presets();
