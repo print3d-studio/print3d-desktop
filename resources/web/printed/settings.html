@@ -55,10 +55,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 <div class="body">
   <div class="glass nav">
     <div class="lab">Settings</div>
-    <div class="ni on" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
-    <div class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
-    <div class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
-    <div class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
+    <div role="button" tabindex="0" class="ni on" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
+    <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
+    <div role="button" tabindex="0" class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
+    <div role="button" tabindex="0" class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
   </div>
   <div class="main">
     <div class="pg on" id="pg-ai">
@@ -76,8 +76,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     <div class="pg" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How printed looks and behaves on this computer.</div></div>
       <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Menu</div>
-        <div class="row"><div><div class="t">Show Preview as its own tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
-        <div class="row"><div><div class="t">Slicer settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div class="btn" data-act="prefs">Open</div></div></div>
+        <div class="row"><div><div class="t">Show Preview as its own tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div role="switch" aria-label="Show Preview as its own tab" class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
+        <div class="row"><div><div class="t">Slicer settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
       </div>
     </div>
   </div>
@@ -102,7 +102,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       '<div class="nums"><div><div class="lab">Hours run</div><div class="v">' + (Math.round((st.hours || 0) * 10) / 10) + '</div></div>' +
       '<div><div class="lab">Prints</div><div class="v">' + (st.prints || 0) + '</div></div>' +
       '<div><div class="lab">Since</div><div class="v">' + (since ? MONTHS[since.getMonth()] + " " + since.getDate() : "") + '</div></div></div></div>' +
-      '<div class="acts"><div class="btn" data-act="rename">Rename</div><div class="btn red" data-act="forget">Forget</div></div>';
+      '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
   }
   function rename(){
     mode = "rename";

@@ -111,7 +111,7 @@
 
   function buildConnect() {
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
-    var tiles = MODELS.map(function (m) { return '<div class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
+    var tiles = MODELS.map(function (m) { return '<div role="button" class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
       '<div class="ld">Two switches on the printer\'s screen, then type the address and code it shows.</div>' +
