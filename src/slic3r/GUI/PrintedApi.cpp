@@ -12,6 +12,7 @@
 
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
+#include "slic3r/Utils/PrintedWindowShot.hpp"
 
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
@@ -211,6 +212,10 @@ json tool_list()
     add("printed_camera", "GET", "/v1/camera",
         "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check the bed is clear before a "
         "print, or how a running print looks.", json::object(), json::array(), json(), "jpeg_base64");
+    add("printed_look", "GET", "/v1/window",
+        "A picture of printed's own window as the user sees it now: the plate with the models on it, the sliced preview, or whatever "
+        "page is open. Use it to check how a model sits on the plate before slicing, or to see what printed is showing the user.",
+        json::object(), json::array(), json(), "jpeg_base64");
     add("printed_filament", "GET", "/v1/filament",
         "The user's filament library in printed: every spool, its material, colour, grams left, and which spools are loaded in the printer.");
     add("printed_choices", "GET", "/v1/choices",
@@ -411,6 +416,13 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (!f.jpeg)
             return fail(503, f.note.empty() ? std::string("The camera has no picture yet.") : f.note);
         return answer(200, {{"jpeg_base64", wxBase64Encode(f.jpeg->data(), f.jpeg->size()).utf8_string()}});
+    }
+
+    if (method == "GET" && path == "/v1/window") {
+        const std::string jpeg = printed_window_jpeg();
+        if (jpeg.empty())
+            return fail(503, "printed's window is not on screen right now (it may be minimised or on another desktop).");
+        return answer(200, {{"jpeg_base64", wxBase64Encode(jpeg.data(), jpeg.size()).utf8_string()}});
     }
 
     if (method == "GET" && path == "/v1/filament")

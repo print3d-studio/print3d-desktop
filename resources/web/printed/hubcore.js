@@ -159,8 +159,9 @@
   function buildAlerts(p) {
     var codes = alertCodes(p), t = now(), changed = false;
     codes.forEach(function (c) { if (!alertStore.seen[c]) { alertStore.seen[c] = Math.round(t); changed = true; } });
-    if (meta.connected) {
+    if (meta.connected && meta.last_msg && Array.isArray(p.hms)) {
       // Forget what the printer no longer reports, so a cleared alert shows again if it comes back.
+      // (Only once the printer has actually sent its list: before that, "nothing reported" is not news.)
       ["cleared", "seen"].forEach(function (k) {
         Object.keys(alertStore[k]).forEach(function (c) { if (codes.indexOf(c) < 0) { delete alertStore[k][c]; changed = true; } });
       });

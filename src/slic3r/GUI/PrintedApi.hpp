@@ -27,6 +27,7 @@ namespace GUI {
 //   POST /v1/supports {on, kind}  supports on or off; kind: tree | normal
 //   POST /v1/arrange, /v1/clear  arrange the plate; take everything off it
 //   POST /v1/printer/control   {action: pause | resume | stop}
+//   GET  /v1/window            a picture of printed's own front window (JPEG, base64)
 //   GET  /v1/camera            the newest picture from the printer's camera (JPEG, base64)
 //   POST /v1/printer/light     {on}
 //   POST /v1/printer/alerts    {action: clear | ignore | clear_all, id}  (hides them in printed)

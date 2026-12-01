@@ -804,6 +804,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedMcp.cpp
     Utils/PrintedMcp.hpp
     Utils/PrintedUpload.cpp
+    Utils/PrintedWindowShot.cpp
+    Utils/PrintedWindowShot.hpp
     Utils/PrintedUpload.hpp
     Utils/Http.hpp
     Utils/InstanceID.cpp
