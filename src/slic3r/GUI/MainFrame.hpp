@@ -53,6 +53,7 @@
 #define TAB_ID_CALIBRATION   "calibration"
 #define TAB_ID_FILAMENT      "filament" // printed
 #define TAB_ID_PRINTED_PRINTER "printed_printer" // printed: its own Printer page
+#define TAB_ID_PRINTED_SETTINGS "printed_settings" // printed: Settings, opened by the gear
 
 #define ENABEL_PRINT_ALL 0
 

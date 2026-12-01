@@ -4,6 +4,7 @@
 #include "I18N.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/MainFrame.hpp"
+#include "slic3r/GUI/PrintedHub.hpp"
 #include "libslic3r_version.h"
 
 #include <boost/filesystem/path.hpp>
@@ -301,6 +302,7 @@ WebViewPanel::~WebViewPanel()
 {
     BOOST_LOG_TRIVIAL(trace) << __FUNCTION__ << " Start";
     SetEvtHandlerEnabled(false);
+    PrintedHub::get().detach(m_browser);
     
     delete m_tools_menu;
 
@@ -318,6 +320,7 @@ void WebViewPanel::create_browser()
     // Created empty and loaded after the strings are added, so the first load already has them.
     m_browser = WebView::CreateWebView(this, wxEmptyString);
     m_browser->AddUserScript(wxString::FromUTF8(WebViewHostDialog::localized_strings_script(home_page_strings())));
+    PrintedHub::get().attach(m_browser); // printed: Home shows the printer too
     WebView::LoadUrl(m_browser, m_home_url);
     m_browser->Hide();
 }
@@ -591,6 +594,7 @@ void WebViewPanel::reset_browser()
     // Rebuild both views the same way, keeping the cloud pane's open/closed state.
     const bool cloud_on = m_cloud_browser && m_cloud_browser->IsShown();
 
+    PrintedHub::get().detach(m_browser);
     m_browser->Destroy(); // also removes it from the sizer
     create_browser();
     m_content_sizer->Insert(size_t(0), m_browser, wxSizerFlags().Expand().Proportion(1));

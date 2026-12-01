@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>printed Settings</title>
+<script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--rd:#FF6B5E;--am:#F5B759;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6)}
+.lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.body{position:absolute;inset:0;padding:6px 22px 20px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px}
+.nav{padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.nav .lab{padding:0 10px 10px}
+.ni{height:40px;border-radius:13px;display:flex;align-items:center;gap:11px;padding:0 12px;font-size:13.5px;color:#D0D4D7;cursor:pointer;border:1px solid transparent}
+.ni:hover{background:rgba(255,255,255,0.04)}
+.ni.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5);color:#6EF09A}
+.main{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+.main::-webkit-scrollbar{width:0}
+.pg{display:none;flex-direction:column;gap:12px;min-height:100%}.pg.on{display:flex}
+h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing:.06em;margin-top:6px}
+.lead{font-size:13.5px;color:var(--mu);margin-top:6px}
+.card{padding:16px 18px}
+.row{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid rgba(255,255,255,0.07)}
+.row:first-of-type{border-top:none}
+.row .t{font-size:14px}.row .d{font-size:12px;color:var(--mu);margin-top:3px}
+.row .r{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px}
+.btn{height:34px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);color:var(--tx);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,0.3)}
+.btn.red{color:var(--rd)}
+.btn.green{background:linear-gradient(180deg,#74F2A2,#4FDB82);color:#03140A;font-weight:600;border-color:rgba(91,227,138,.9)}
+.tog{width:44px;height:26px;border-radius:999px;position:relative;background:rgba(255,255,255,0.14);cursor:pointer;flex:none}
+.tog i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#F4F5F5;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:left .12s}
+.tog.on{background:#5BE38A}.tog.on i{left:21px}
+.badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.08);color:var(--mu)}
+.pcard{display:flex;align-items:center;gap:16px;padding:16px 18px}
+.pcard .pic{width:84px;height:84px;border-radius:18px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
+.pcard .pic svg{width:72px;height:72px}
+.pcard .n{font-size:15.5px;font-weight:600}.pcard .s{font-size:12.5px;color:var(--mu);margin-top:3px}
+.nums{display:flex;gap:30px;margin-top:12px}
+.nums .v{font-family:Michroma,sans-serif;font-size:17px;margin-top:7px}
+.pcard .acts{margin-left:auto;display:flex;flex-direction:column;gap:8px;flex:none;align-items:stretch}
+.pcard input{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;font-weight:600;padding:0 10px;outline:none;width:260px;-webkit-user-select:text;user-select:text}
+.note{font-size:13.5px;color:var(--mu);line-height:1.5}
+.fill{flex:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="body">
+  <div class="glass nav">
+    <div class="lab">Settings</div>
+    <div class="ni on" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
+    <div class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
+    <div class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
+    <div class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
+  </div>
+  <div class="main">
+    <div class="pg on" id="pg-ai">
+      <div><h1>YOUR AI</h1><div class="lead">Connect the AI you already use, and tell it what to make and print.</div></div>
+      <div class="glass card fill"><div class="lab" style="margin-bottom:10px">Connect an AI</div><div class="note">AI connection is not built yet.</div></div>
+    </div>
+    <div class="pg" id="pg-printers">
+      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printer printed knows about, and how much it has run.</div></div>
+        <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
+      <div class="glass pcard hide" id="pcard"></div>
+      <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
+      <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Away from home</div>
+        <div class="row"><div><div class="t">Control printers when you're not home</div><div class="d">Works on your home network today.</div></div><div class="r"><span class="badge">Coming soon</span></div></div></div>
+    </div>
+    <div class="pg" id="pg-general">
+      <div><h1>GENERAL</h1><div class="lead">How printed looks and behaves on this computer.</div></div>
+      <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Menu</div>
+        <div class="row"><div><div class="t">Show Preview as its own tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
+        <div class="row"><div><div class="t">Slicer settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div class="btn" data-act="prefs">Open</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  var MODEL = {x2d:"X2D", a1mini:"A1 mini"}, MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var mode = "", last = "";
+  function drawPrinter(){
+    var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state(), st = s.stats || {};
+    $("pcard").classList.toggle("hide", !link.configured); $("pnone").classList.toggle("hide", !!link.configured); $("addprinter").classList.toggle("hide", !!link.configured);
+    if (!link.configured || mode) return;
+    var status = !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : s.state === "RUNNING" ? "Printing" : s.state === "PAUSE" ? "Paused" : s.state === "FINISH" ? "Finished" : "Ready";
+    var since = st.since ? new Date(st.since * 1000) : null;
+    var key = JSON.stringify([info.model, info.host, s.printer_name, status, st.hours, st.prints, st.since]);
+    if (key === last) return; last = key;
+    $("pcard").innerHTML = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
+      '<div style="min-width:0"><div class="n" id="pn">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
+      '<div class="nums"><div><div class="lab">Hours run</div><div class="v">' + (Math.round((st.hours || 0) * 10) / 10) + '</div></div>' +
+      '<div><div class="lab">Prints</div><div class="v">' + (st.prints || 0) + '</div></div>' +
+      '<div><div class="lab">Since</div><div class="v">' + (since ? MONTHS[since.getMonth()] + " " + since.getDate() : "") + '</div></div></div></div>' +
+      '<div class="acts"><div class="btn" data-act="rename">Rename</div><div class="btn red" data-act="forget">Forget</div></div>';
+  }
+  function rename(){
+    mode = "rename";
+    var cur = $("pn").textContent;
+    $("pn").innerHTML = '<input id="pninput" maxlength="24">'; $("pninput").value = cur; $("pninput").focus(); $("pninput").select();
+    document.querySelector("#pcard .acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
+  }
+  function forget(){
+    mode = "forget";
+    document.querySelector("#pcard .acts").innerHTML = '<div class="btn red" data-act="forget-yes">Forget Printer</div><div class="btn" data-act="cancel">Keep</div>';
+  }
+  function done(){ mode = ""; last = ""; drawPrinter(); }
+  function showPrefs(){ var p = (P3DBridge.prefs && P3DBridge.prefs()) || {}; $("t-preview").classList.toggle("on", !!p.preview_tab); }
+
+  document.addEventListener("click", function(e){
+    var n = e.target.closest("[data-pg]");
+    if (n) { var all = document.querySelectorAll(".ni"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === n);
+      var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + n.getAttribute("data-pg")); return; }
+    var t = e.target.closest("[data-pref]");
+    if (t) { var on = !t.classList.contains("on"); t.classList.toggle("on", on); P3DBridge.post("printed_pref", {key: t.getAttribute("data-pref"), value: on}); return; }
+    var a = e.target.closest("[data-act]"); if (!a) return;
+    var act = a.getAttribute("data-act");
+    if (act === "rename") rename();
+    else if (act === "forget") forget();
+    else if (act === "cancel") done();
+    else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
+    else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
+    else if (act === "addprinter") P3DBridge.post("printed_open_tab", {id:"printer"});
+    else if (act === "prefs") P3DBridge.post("printed_open_prefs");
+    else if (act === "about") P3DBridge.post("printed_open_about");
+  });
+  document.addEventListener("keydown", function(e){ if (mode === "rename" && e.key === "Enter") { var b = document.querySelector('[data-act="rename-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(); });
+  setInterval(drawPrinter, 1500);
+})();
+</script>
+</body>
+</html>

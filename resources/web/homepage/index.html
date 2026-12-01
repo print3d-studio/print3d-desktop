@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>homepage</title>
+<script src="../printed/bridge.js"></script><script src="../printed/hubcore.js"></script><script src="../printed/printers.js"></script>
 <style>
 @font-face{font-family:Inter;src:url(../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:Michroma;src:url(../print3d/fonts/michroma.woff2) format('woff2');font-display:block}
@@ -43,6 +44,16 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .cr .n{font-size:13.5px}.cr .s{font-size:11.5px;color:var(--mu);margin-top:2px}
 .cr .go{margin-left:auto;white-space:nowrap;flex-shrink:0;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);font-size:12px;display:flex;align-items:center;gap:4px;color:var(--tx)}
 .cr:hover .go{border-color:rgba(255,255,255,0.3)}
+.pr{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.pr .pic{width:54px;height:54px;border-radius:14px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex-shrink:0}
+.pr .pic svg{width:48px;height:48px}
+.pr .n{font-size:14px;font-weight:600}.pr .s{font-size:12px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.pr .pct{margin-left:auto;font-family:Michroma,sans-serif;font-size:16px;color:var(--gr)}
+.mini{height:4px;border-radius:9px;background:rgba(255,255,255,0.08);margin-top:7px;width:170px}.mini i{display:block;height:100%;background:var(--gr);border-radius:9px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--gr);display:inline-block;margin-right:6px;box-shadow:0 0 8px var(--gr)}
+.dot.off{background:var(--dim);box-shadow:none}
+.pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.pill.main{background:linear-gradient(180deg,#74F2A2 0%,#4FDB82 100%);color:#03140A;box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),inset 0 -1px 0 rgba(0,0,0,0.12),0 0 0 1px rgba(91,227,138,0.9),0 8px 26px rgba(91,227,138,0.28)}
 .hide{display:none!important}
 </style>
 </head>
@@ -64,7 +75,12 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     </div>
   </div>
   <div class="col">
-    <div class="glass pc"><div class="lab">Printers</div><div class="note">Printer connection is not built yet.</div></div>
+    <div class="glass pc" id="printers"><div class="lab" style="margin-bottom:6px">Printers</div><div id="plist"></div></div>
+    <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
+      <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#5BE38A;background:#5BE38A1A;border:1px solid #5BE38A66"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
+      <b>Add your first printer</b><span>It takes about a minute.</span>
+      <div class="pill main" style="margin-top:6px" data-tab="printer"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div>
+    </div>
     <div class="glass pc"><div class="lab">Your AI</div><div class="note">AI connection is not built yet.</div></div>
     <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
       <div class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow rate</div><div class="s">Makes walls the right thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -137,7 +153,32 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   window.SetLoginPanelVisibility = function(){};
   window.GotoMenu = function(){};
 
+  // ---- Printers: the printer printed is connected to, live ----
+  function mins(m){ m = Math.max(0, Math.round(m)); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+  function esc(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  var lastPrinter = "";
+  function showPrinter(){
+    if (!window.P3DBridge || !window.P3DHub) return;
+    var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
+    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name]);
+    if (key === lastPrinter) return; lastPrinter = key;
+    document.getElementById("printers").classList.toggle("hide", !link.configured);
+    document.getElementById("noprinter").classList.toggle("hide", !!link.configured);
+    if (!link.configured) return;
+    var busy = s.connected && s.job && (s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"), pct = Math.round(s.percent || 0), line, right = "";
+    if (!s.connected) line = '<span class="dot off"></span>' + (link.state === "connecting" ? "Connecting" : "Offline");
+    else if (busy) { line = (s.state === "PAUSE" ? "Paused" : "Printing") + " \u00b7 " + esc(s.job) + (typeof s.remaining_min === "number" ? " \u00b7 " + mins(s.remaining_min) + " left" : "");
+      right = '<div class="pct">' + pct + '<span style="font-family:Inter,sans-serif;font-size:14px">%</span></div>'; }
+    else line = '<span class="dot"></span>' + (s.state === "FINISH" ? "Finished" : "Ready");
+    document.getElementById("plist").innerHTML = '<div class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
+      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
+  }
+  setInterval(showPrinter, 1500);
+  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); });
+
   document.addEventListener("click", function(e){
+    var t = e.target.closest("[data-tab]");
+    if (t) { send("printed_open_tab", {id: t.getAttribute("data-tab")}); return; }
     var c = e.target.closest("[data-cmd]");
     if (c) { send(c.getAttribute("data-cmd")); return; }
     var k = e.target.closest("[data-cal]");

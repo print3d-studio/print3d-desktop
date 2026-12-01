@@ -192,6 +192,7 @@
 #include "GUI_Utils.hpp"
 #include "3DScene.hpp"
 #include "MainFrame.hpp"
+#include "PrintedHub.hpp"
 #include "Plater.hpp"
 #include "GLCanvas3D.hpp"
 #include "EncodedFilament.hpp"
@@ -5540,6 +5541,14 @@ std::string GUI_App::handle_web_request(std::string cmd)
         boost::optional<std::string> command = root.get_optional<std::string>("command");
         if (command.has_value()) {
             std::string command_str = command.value();
+            // printed: the Home page also talks to printed's printer side (PrintedHub), like the
+            // pages under web/printed. Those messages are passed on whole; the few that open
+            // something in the app are handled in the chain below.
+            if (boost::algorithm::starts_with(command_str, "printed_") && command_str != "printed_open_model" &&
+                command_str != "printed_calibration" && command_str != "printed_open_tab") {
+                CallAfter([cmd] { PrintedHub::get().on_message(cmd); });
+                return "";
+            }
             static const std::unordered_set<std::string> stealth_blocked_info_commands = {
                 "get_login_info",
                 "get_orca_login_info",
@@ -5656,6 +5665,19 @@ std::string GUI_App::handle_web_request(std::string cmd)
                     mainframe->select_tab(wxString(TAB_ID_PREPARE));
                     plater()->add_file();
                 });
+            }
+            // printed: a page asks for one of the app's tabs.
+            else if (command_str.compare("printed_open_tab") == 0) {
+                if (root.get_child_optional("data") != boost::none) {
+                    const std::string id = root.get_child("data").get<std::string>("id", std::string());
+                    const char* tab = id == "printer" ? TAB_ID_PRINTED_PRINTER : id == "filament" ? TAB_ID_FILAMENT :
+                                      id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME : nullptr;
+                    if (tab != nullptr)
+                        CallAfter([this, tab] {
+                            if (mainframe != nullptr)
+                                mainframe->select_tab(wxString(tab));
+                        });
+                }
             }
             // printed Home: the Calibration card opens Orca's calibration tools.
             else if (command_str.compare("printed_calibration") == 0) {

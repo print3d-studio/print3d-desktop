@@ -1529,6 +1529,7 @@ void MainFrame::init_tabpanel() {
         wxWindow* panel = m_tabpanel->GetCurrentPage();
         //wxString page_text = m_tabpanel->GetPageText(sel);
         m_last_selected_tab = m_tabpanel->GetSelectedPageName();
+        m_tabpanel->GetBtnsListCtrl()->SetGearActive(m_last_selected_tab == TAB_ID_PRINTED_SETTINGS);
         // printed: the green pill in the top bar is the current page's own action.
         if (m_new_project_btn != nullptr) {
             const bool     home = m_last_selected_tab == TAB_ID_HOME, filament = m_last_selected_tab == TAB_ID_FILAMENT;
@@ -1669,10 +1670,29 @@ void MainFrame::init_tabpanel() {
     // for the desktop).
     m_tabpanel->AddPage(TAB_ID_FILAMENT, new PrintedWebPage(m_tabpanel, "filament.html"), _L("Filament"), "p3d_tab_filament");
 
-    // printed: the gear opens Settings. Orca's Preferences stand in until the Settings page
-    // (build step 8) exists.
+    // printed: Settings is a page of its own with no tab; the gear opens it.
+    m_tabpanel->AddPage(TAB_ID_PRINTED_SETTINGS, new PrintedWebPage(m_tabpanel, "settings.html"), _L("Settings"), "");
     if (Button* gear = m_tabpanel->GetBtnsListCtrl()->GetGearButton())
-        gear->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { wxGetApp().CallAfter([] { wxGetApp().open_preferences(); }); });
+        gear->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { select_tab(wxString(TAB_ID_PRINTED_SETTINGS)); });
+
+    // printed: what its pages ask of the app.
+    m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));
+    PrintedHub::get().set_app_handler([this](const std::string& command, const nlohmann::json& data) {
+        if (command == "printed_open_tab") {
+            const std::string id  = data.value("id", std::string());
+            const char*       tab = id == "printer" ? TAB_ID_PRINTED_PRINTER : id == "filament" ? TAB_ID_FILAMENT :
+                                    id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME : nullptr;
+            if (tab != nullptr)
+                select_tab(wxString(tab));
+        } else if (command == "printed_open_prefs")
+            wxGetApp().CallAfter([] { wxGetApp().open_preferences(); });
+        else if (command == "printed_open_about")
+            wxGetApp().CallAfter([] { Slic3r::GUI::about(); });
+        else if (command == "printed_pref" && data.value("key", std::string()) == "preview_tab") {
+            m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));
+            fit_tab_labels();
+        }
+    });
 
     // Plugin pages are appended after the built-in tabs; their ids are namespaced
     // (plugin.<plugin_key>.<name>) so they can't collide with the built-in TAB_ID_* constants.

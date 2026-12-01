@@ -55,6 +55,8 @@ public:
     void UpdateLayout();
     // printed: the Settings gear at the right end of the bar.
     Button* GetGearButton() const { return m_gear; }
+    // printed: the gear is lit while the Settings page is showing.
+    void SetGearActive(bool active);
     wxString GetPageText(size_t n) const;
     // ORCA: the full page label, unaffected by SetCompact() blanking the button text.
     wxString GetPageLabel(size_t n) const;
@@ -332,13 +334,24 @@ public:
     // printed: the bar shows Home, Prepare, Printer and Filament. Preview, Project, Calibration,
     // Multi-device and Orca's own device pages stay in the book (code all over selects them by id) but have no tab.
     // Preview lights up Prepare while it is showing.
+    // printed: Settings > General can give Preview its own tab back.
+    void SetShowPreviewTab(bool show)
+    {
+        if (m_show_preview_tab != show) {
+            m_show_preview_tab = show;
+            UpdateHiddenTabs();
+        }
+    }
+
     void UpdateHiddenTabs()
     {
         const int prepare = FindPageByName("prepare");
         for (size_t i = 0; i < m_pageNames.size(); ++i) {
             const wxString& id = m_pageNames[i];
             if (id == "preview")
-                GetBtnsListCtrl()->SetPageHidden(i, true, prepare);
+                GetBtnsListCtrl()->SetPageHidden(i, !m_show_preview_tab, prepare);
+            else if (id == "printed_settings")
+                GetBtnsListCtrl()->SetPageHidden(i, true); // opened by the gear
             else if (id == "project" || id == "calibration" || id == "multi_device" || id == "monitor" || id == "monitor_web")
                 GetBtnsListCtrl()->SetPageHidden(i, true);
         }
@@ -540,6 +553,7 @@ private:
     void Init();
 
     std::vector<wxString> m_pageNames; // index-parallel to wxBookCtrlBase::m_pages
+    bool                  m_show_preview_tab{false}; // printed
 
     wxShowEffect m_showEffect,
                  m_hideEffect;

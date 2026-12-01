@@ -4,8 +4,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 class wxWebView;
@@ -41,6 +43,14 @@ public:
     // Tells the pages a button in the app's own top bar was pressed, such as "add_filament".
     void action(const std::string& name);
 
+    // Messages that ask the app itself for something (open a tab, open Preferences, a changed
+    // preference) are handed to this function; the main window sets it.
+    using AppHandler = std::function<void(const std::string& command, const nlohmann::json& data)>;
+    void set_app_handler(AppHandler handler) { m_app_handler = std::move(handler); }
+
+    // printed's own on/off preferences, such as "preview_tab".
+    bool pref(const std::string& key) const;
+
 private:
     PrintedHub();
 
@@ -49,6 +59,7 @@ private:
     bool configured() const;
     void connect();
     void broadcast(const nlohmann::json& message);
+    void call_app(const std::string& command, const nlohmann::json& data);
     nlohmann::json link_json() const;
     nlohmann::json info_json() const;
 
@@ -58,6 +69,7 @@ private:
     std::string                  m_state{"idle"};
     std::string                  m_error;
     bool                         m_started{false};
+    AppHandler                   m_app_handler;
 };
 
 // A tab page showing one of printed's web pages.

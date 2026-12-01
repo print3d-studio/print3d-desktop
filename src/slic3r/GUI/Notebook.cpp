@@ -117,6 +117,18 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     });
 }
 
+void ButtonsListCtrl::SetGearActive(bool active)
+{
+    if (m_gear == nullptr)
+        return;
+    m_gear->SetBackgroundColor(active ?
+        StateColor(std::pair{wxColour(15, 33, 23), (int) StateColor::Normal}) : // rgba(91,227,138,0.12)
+        StateColor(std::pair{P3D_GEAR_LINE, (int) StateColor::Hovered}, std::pair{P3D_GEAR_BG, (int) StateColor::Normal}));
+    m_gear->SetBorderColor(StateColor(std::pair{active ? wxColour(44, 105, 66) : P3D_GEAR_LINE, (int) StateColor::Normal}));
+    m_gear->SetIcon(wxString(active ? "p3d_gear_on" : "p3d_gear"));
+    m_gear->Refresh();
+}
+
 // Keeps the bubble centred in the window: both outer groups are padded to the same width.
 void ButtonsListCtrl::UpdateLayout()
 {

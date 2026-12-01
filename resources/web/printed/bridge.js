@@ -13,6 +13,7 @@
   var store = {}, info = { model: "", ams: true, host: "", configured: false };
   var link = { state: "idle", error: "", configured: false };
   var ready = false, waiting = [], listeners = [];
+  var prefs = {};
 
   function post(command, data) {
     var m = JSON.stringify({ sequence_id: Math.round(Date.now() / 1000), command: command, data: data || {} });
@@ -38,6 +39,7 @@
     store = (m && m.store) || {};
     if (m && m.info) info = m.info;
     if (m && m.link) link = m.link;
+    if (m && m.prefs) prefs = m.prefs;
     if (hub()) hub().reload();
     tellHub(false);
     ready = true;
@@ -49,7 +51,8 @@
   window.P3DBridge = {
     recv: function (m) {
       if (!m) return;
-      if (m.type === "init") { if (!ready) start(m); else { if (m.info) info = m.info; if (m.link) link = m.link; tellHub(false); changed(); } }
+      if (m.type === "init") { if (!ready) start(m); else { if (m.info) info = m.info; if (m.link) link = m.link; if (m.prefs) prefs = m.prefs; tellHub(false); changed(); } }
+      else if (m.type === "prefs") { prefs = m.prefs || {}; changed(); }
       else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
       else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
       else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
@@ -57,6 +60,7 @@
     post: post,
     link: function () { return link; },
     info: function () { return info; },
+    prefs: function () { return prefs; },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
   };

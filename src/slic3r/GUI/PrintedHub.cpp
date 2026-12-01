@@ -117,6 +117,8 @@ void PrintedHub::load()
     }
     if (!m_data.contains("store") || !m_data["store"].is_object())
         m_data["store"] = json::object();
+    if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
+        m_data["prefs"] = json::object();
 }
 
 void PrintedHub::save() const
@@ -194,7 +196,7 @@ void PrintedHub::on_message(const std::string& text)
         // A page has loaded: give it the saved data and the state of the connection, and ask
         // the printer for a full report so the page is not left waiting for the next change.
         start_if_configured();
-        broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}});
+        broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}, {"prefs", m_data["prefs"]}});
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
     } else if (command == "printed_connect") {
@@ -239,7 +241,35 @@ void PrintedHub::on_message(const std::string& text)
             m_data["store"][key] = data["value"];
             save();
         }
+    } else if (command == "printed_pref") {
+        const std::string key = text_of(data, "key");
+        if (!key.empty() && data.contains("value") && data["value"].is_boolean()) {
+            m_data["prefs"][key] = data["value"];
+            save();
+            broadcast({{"type", "prefs"}, {"prefs", m_data["prefs"]}});
+            call_app(command, data);
+        }
+    } else {
+        call_app(command, data);
     }
+}
+
+void PrintedHub::call_app(const std::string& command, const json& data)
+{
+    if (!m_app_handler)
+        return;
+    try {
+        m_app_handler(command, data);
+    } catch (const std::exception& e) {
+        // A page sent something of the wrong shape; nothing to do with it.
+        BOOST_LOG_TRIVIAL(warning) << "printed: could not handle " << command << ": " << e.what();
+    }
+}
+
+bool PrintedHub::pref(const std::string& key) const
+{
+    const auto it = m_data["prefs"].find(key);
+    return it != m_data["prefs"].end() && it->is_boolean() && it->get<bool>();
 }
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }
