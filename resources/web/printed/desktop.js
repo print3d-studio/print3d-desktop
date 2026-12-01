@@ -105,9 +105,16 @@
     '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(255,107,94,0.08);padding:10px 14px;font-size:13px;color:#FFB4AC;line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(91,227,138,.9),0 10px 30px rgba(91,227,138,.28);cursor:pointer;border:none;font-family:Inter,sans-serif}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
-    '#p3-connect .msg{font-size:13px;color:#A3A9AD;min-height:18px}';
+    '#p3-connect .msg{font-size:13px;color:#A3A9AD;min-height:18px}' +
+    '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}';
   var MODELS = [["x2d", "Bambu Lab X2D"], ["a1mini", "Bambu Lab A1 mini"]];
-  var ov = null, model = "", busy = false, everConnected = false;
+  var ov = null, model = "", busy = false, everConnected = false, pickOnly = false;
+  // Tell the app which printer it is, then load the page again so it draws that printer. The
+  // pause lets the message reach the app before the page goes away.
+  function finish() {
+    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" }) })
+      .then(function () { setTimeout(function () { location.reload(); }, 500); });
+  }
 
   function buildConnect() {
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
@@ -135,13 +142,15 @@
   }
   function refresh() {
     var host = document.getElementById("p3-host").value.trim(), code = document.getElementById("p3-code").value.trim();
-    var ok = model && host && code.length >= 6 && !busy;
+    var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
     document.getElementById("p3-go").classList.toggle("off", !ok);
+    if (pickOnly) { document.getElementById("p3-msg").textContent = ""; return; }
     // Say what is still missing, so a greyed-out button is never a puzzle.
     if (!busy) document.getElementById("p3-msg").textContent = ok ? "" : (!model ? "Pick your printer above." : !host ? "Type the printer's address." : "Type the access code.");
   }
   function error(text) { var e = document.getElementById("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {
+    if (pickOnly) { if (model) finish(); return; }
     if (busy || !model) return;
     error("");
     fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: document.getElementById("p3-host").value, code: document.getElementById("p3-code").value }) })
@@ -150,7 +159,7 @@
   function onLink(link, info) {
     if (!ov) return;
     if (link.state === "connected") {
-      if (busy) { fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" }) }).then(function () { location.reload(); }); busy = false; }
+      if (busy) { busy = false; finish(); }
       everConnected = true;
       document.getElementById("p3-code").value = "";
     }
@@ -159,7 +168,14 @@
     // with an access code problem, so the code can be typed again.
     var show = !link.configured || busy || (!everConnected && link.state === "failed" && /access code/i.test(link.error || ""));
     if (show && !link.configured === false && !busy && link.state === "failed") { error(link.error); if (info && info.host) document.getElementById("p3-host").value = info.host; if (info && info.model) { model = info.model; var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model); } }
-    ov.style.display = show ? "flex" : "none";
+    // Connected, but the app does not know which printer it is (an earlier setup was cut short).
+    pickOnly = !show && link.configured && link.state === "connected" && !(info && info.model);
+    ov.classList.toggle("pickonly", pickOnly);
+    ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : "CONNECT YOUR PRINTER";
+    ov.querySelector(".pick").style.display = pickOnly ? "none" : "";
+    document.getElementById("p3-go").textContent = pickOnly ? "Continue" : "Connect";
+    if (pickOnly) refresh();
+    ov.style.display = (show || pickOnly) ? "flex" : "none";
   }
 
   function start() {
