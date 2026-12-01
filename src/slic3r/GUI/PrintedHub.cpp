@@ -244,6 +244,8 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_send_cancel") {
         if (m_upload)
             m_upload->cancel();
+    } else if (command == "printed_send_note") {
+        m_last_send = {{"state", text_of(data, "state")}, {"text", text_of(data, "text")}};
     } else if (command == "printed_send_close") {
         if (m_job_closer) {
             // The window must not be destroyed from inside its own page's message.
@@ -308,6 +310,10 @@ void PrintedHub::set_job(const json& job, const std::string& file)
     clear_job();
     m_job      = job;
     m_job_file = file;
+    if (m_next_job_auto)
+        m_job["auto"] = true;
+    m_next_job_auto = false;
+    m_last_send     = {{"state", "waiting"}, {"text", "The Send To Printer window is open."}};
 }
 
 void PrintedHub::clear_job()

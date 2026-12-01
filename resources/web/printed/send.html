@@ -146,7 +146,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   var MODEL = {x2d:"X2D", a1mini:"A1 mini"};
   var CHECK = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>';
   var CROSS = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
-  var job = null, view = "review", picks = {}, touched = {}, lastRows = "", started = false;
+  var job = null, view = "review", picks = {}, touched = {}, lastRows = "", started = false, autoTicks = 0, autoDone = false;
 
   function show(v){ view = v; ["review","sending","sent","failed"].forEach(function(n){ $("v-" + n).classList.toggle("on", n === v); }); }
   function clock(sec){
@@ -252,12 +252,19 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       warn = "A spool does not match the material this was sliced for.";
     // Nothing in the way: the one thing printed cannot check for itself is the plate on the bed.
     var bed = !block && !warn && job.build_plate ? "Sliced for the " + job.build_plate + ". Check that is the plate on your printer." : "";
+    // Asked for by the user's AI, after the user told it to print: send once the printer's
+    // state is known and nothing at all is in the way. Anything in the way leaves it to the user.
+    if (job.auto && !autoDone) {
+      if (!block && !warn) { autoTicks += 1; bed = "Your AI asked for this print. Sending in a moment."; if (autoTicks >= 3) { autoDone = true; send(); return; } }
+      else if (!/^(Connecting|Checking)/.test(block)) { autoDone = true; note("blocked", block || warn); }
+    }
     var m = $("msg");
     m.textContent = block || warn || bed; m.className = "msg" + (block && !/^(Connecting|Checking)/.test(block) ? " bad" : warn ? " warn" : "");
     $("go").classList.toggle("off", !!block);
   }
 
-  function fail(text, title){ $("f-title").textContent = title || "That Did Not Send"; $("f-note").textContent = text || "Something went wrong."; show("failed"); }
+  function note(state, text){ P3DBridge.post("printed_send_note", { state: state, text: text || "" }); }
+  function fail(text, title){ note("failed", text); $("f-title").textContent = title || "That Did Not Send"; $("f-note").textContent = text || "Something went wrong."; show("failed"); }
 
   function send(){
     if (!job || view !== "review" || $("go").classList.contains("off")) return;
@@ -277,7 +284,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     fetch("/api/print", { method: "POST", body: JSON.stringify({ remote: job.remote, plate: job.plate, name: job.name, mapping: map, use_ams: useAms }) })
       .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
       .then(function(r){
-        if (r.ok) show("sent");
+        if (r.ok) { show("sent"); note("sent", "The file is on the printer and the print has been started."); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
         else fail((r.d && r.d.error ? String(r.d.error).replace(/^the printer/, "The printer") + ". " : "") + "The file is on the printer, but the print was not started.", "The Print Did Not Start");
       })
       .catch(function(){ fail("The file is on the printer, but the print was not started.", "The Print Did Not Start"); });
@@ -289,7 +296,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       var p = m.total ? Math.min(99, Math.floor(100 * m.sent / m.total)) : 0;
       $("s-pct").textContent = p + "%"; $("s-bar").style.width = p + "%";
     } else if (m.state === "uploaded") startPrint();
-    else if (m.state === "cancelled") { lastRows = ""; show("review"); draw(); }
+    else if (m.state === "cancelled") { note("cancelled", "The send was cancelled."); lastRows = ""; show("review"); draw(); }
     else if (m.state === "failed") fail(m.error);
   };
 

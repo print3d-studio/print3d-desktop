@@ -135,10 +135,17 @@ json tools()
              {{"path", {{"type", "string"}, {"description", "Full path of the model file on this computer."}}}}, json::array({"path"})),
         tool("printed_slice", "Slices the current plate with the printer, filament and quality chosen in printed. Slicing "
                               "takes from seconds to minutes: call printed_status until it says the plate is sliced."),
+        tool("printed_set_build_plate",
+             "Chooses the build plate the print is sliced for. It must match the plate that is really on the printer: "
+             "printed cannot see the bed, so ask the user if you are not sure. Slice again afterwards.",
+             {{"build_plate", {{"type", "string"}, {"description", "Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack."}}}},
+             json::array({"build_plate"})),
         tool("printed_print",
-             "Asks printed to print the sliced plate. This opens printed's Send To Printer window, where the user checks "
-             "the job and the spools and presses Send And Print themselves. Nothing is sent to the printer until they "
-             "do; tell the user the window is waiting for them."),
+             "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build "
+             "plate, the print time and the filament from printed_status, ask them to check that plate is on the printer "
+             "and the bed is clear, and call this only after they say to print. printed then sends and starts it with no "
+             "button to press, unless something is in the way (printer busy or offline, no matching spool, wrong printer "
+             "model). Call printed_status a few seconds later and read last_send to tell the user how it went."),
         tool("printed_pause", "Pauses the print that is running."),
         tool("printed_resume", "Resumes a paused print."),
         tool("printed_light", "Turns the printer's light on or off.",
@@ -155,6 +162,8 @@ json run_tool(const std::string& name, const json& args)
         r = call("GET", "/v1/filament");
     else if (name == "printed_open_model")
         r = call("POST", "/v1/open", {{"path", args.value("path", std::string())}});
+    else if (name == "printed_set_build_plate")
+        r = call("POST", "/v1/plate", {{"build_plate", args.value("build_plate", std::string())}});
     else if (name == "printed_slice")
         r = call("POST", "/v1/slice");
     else if (name == "printed_print")
@@ -203,7 +212,7 @@ int printed_mcp_main()
                           {"serverInfo", {{"name", "printed"}, {"version", "1"}}},
                           {"instructions",
                            "printed is the user's 3D printing app: slicer, printer control and filament library. Starting a "
-                           "print always needs the user to press Send And Print in printed's own window."}};
+                           "print: ask the user in chat first, every time. Their go-ahead is the confirmation."}};
             } else if (method == "ping") {
                 result = json::object();
             } else if (method == "tools/list") {

@@ -68,6 +68,11 @@ public:
     void set_job_closer(std::function<void()> closer) { m_job_closer = std::move(closer); }
     // True while the Send To Printer window is open.
     bool has_job() const { return m_job.is_object(); }
+    // The next Send To Printer window sends by itself if nothing stands in the way: the user
+    // has told their AI to print, which is the confirmation.
+    void send_next_job_unasked() { m_next_job_auto = true; }
+    // How the last send went, as the window reported it: {state, text}, or null.
+    const nlohmann::json& last_send() const { return m_last_send; }
 
     // Puts one of the pages' own requests (GET /api/state, POST /api/control ...) to a page
     // and hands back its answer; the pages hold the printer's state and the filament library.
@@ -95,6 +100,8 @@ private:
     nlohmann::json               m_job;             // null when no file is waiting
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;
+    bool                         m_next_job_auto{false};
+    nlohmann::json               m_last_send;
     std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer
     int                          m_ask_id{0};
     std::vector<wxWebView*>      m_views;

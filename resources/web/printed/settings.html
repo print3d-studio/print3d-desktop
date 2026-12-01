@@ -71,7 +71,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
         <div class="row"><div><div class="t">See your printer, plate and filament</div><div class="d">What is printing, how long is left, and which spools are loaded.</div></div><div class="r"><span class="badge">On</span></div></div>
         <div class="row"><div><div class="t">Open models and slice them</div><div class="d">It works in printed while you watch.</div></div><div class="r"><span class="badge">On</span></div></div>
         <div class="row"><div><div class="t">Pause, resume and the light</div><div class="d">It cannot stop a print or move the printer.</div></div><div class="r"><span class="badge">On</span></div></div>
-        <div class="row"><div><div class="t">Ask me before every print</div><div class="d">Always on. You press Send And Print yourself.</div></div><div class="r"><div class="tog on" style="opacity:.55;pointer-events:none" aria-label="Ask me before every print, always on"><i></i></div></div></div>
+        <div class="row"><div><div class="t">Ask me before every print</div><div class="d">Always on. Your AI asks in chat, and prints when you say so.</div></div><div class="r"><div class="tog on" style="opacity:.55;pointer-events:none" aria-label="Ask me before every print, always on"><i></i></div></div></div>
       </div>
     </div>
     <div class="pg" id="pg-printers">
@@ -139,14 +139,17 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (m.changed) aiNote = m.ai && m.ai.claude_connected ? "Connected. Quit Claude and open it again to finish." : "";
     showAi();
   };
-  function showPrefs(){ var p = (P3DBridge.prefs && P3DBridge.prefs()) || {}; $("t-preview").classList.toggle("on", !!p.preview_tab); }
+  function showPrefs(local){
+    var p = (P3DBridge.prefs && P3DBridge.prefs()) || {};
+    if (!local) $("t-preview").classList.toggle("on", !!p.preview_tab);
+  }
 
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
     if (n) { var all = document.querySelectorAll(".ni"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === n);
       var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + n.getAttribute("data-pg")); return; }
     var t = e.target.closest("[data-pref]");
-    if (t) { var on = !t.classList.contains("on"); t.classList.toggle("on", on); P3DBridge.post("printed_pref", {key: t.getAttribute("data-pref"), value: on}); return; }
+    if (t) { var on = !t.classList.contains("on"); t.classList.toggle("on", on); P3DBridge.post("printed_pref", {key: t.getAttribute("data-pref"), value: t.getAttribute("data-inv") ? !on : on}); showPrefs(true); return; }
     var a = e.target.closest("[data-act]"); if (!a) return;
     var act = a.getAttribute("data-act");
     if (act === "rename") rename();
@@ -163,7 +166,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   document.addEventListener("keydown", function(e){ if (mode === "rename" && e.key === "Enter") { var b = document.querySelector('[data-act="rename-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   var askedAi = false;
-  P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
+  P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(drawPrinter, 1500);
 })();
 </script>

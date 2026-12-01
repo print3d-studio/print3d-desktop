@@ -16,12 +16,15 @@ namespace GUI {
 //   GET  /v1/status            the project, the plate, the printer
 //   GET  /v1/filament          the filament library and what is loaded
 //   POST /v1/open  {path}      put a model file on the plate
+//   POST /v1/plate {build_plate}  choose the build plate the print is sliced for
 //   POST /v1/slice             slice the current plate
-//   POST /v1/print             open the Send To Printer window; the user presses Send And Print
+//   POST /v1/print             send the sliced plate and start it, through the Send To Printer
+//                              window and its checks. The AI asks the user in chat first; their
+//                              "print it" is the confirmation, so no button is pressed.
 //   POST /v1/printer/control   {action: pause | resume}
 //   POST /v1/printer/light     {on}
 //
-// Starting a print is never done from here: /v1/print only opens the window.
+// A print always goes through the Send To Printer window and its checks.
 class PrintedApi
 {
 public:

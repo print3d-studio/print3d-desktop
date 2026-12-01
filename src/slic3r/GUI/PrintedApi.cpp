@@ -10,7 +10,10 @@
 #include "PrintedSend.hpp"
 
 #include "libslic3r/Format/bbs_3mf.hpp"
+#include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/PresetBundle.hpp"
+#include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Utils.hpp"
 
 #include <boost/algorithm/string/case_conv.hpp>
@@ -164,6 +167,8 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         const bool ok = on_gui_wait([] {
             json j = {{"app", "printed"}, {"printer_set_up", PrintedHub::get().has_printer()}, {"send_window_open", PrintedHub::get().has_job()}};
             j["project"] = printed_plate_json(plater());
+            if (!PrintedHub::get().last_send().is_null())
+                j["last_send"] = PrintedHub::get().last_send();
             return answer(200, j);
         }, out, 10);
         if (!ok)
@@ -233,13 +238,51 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const json plate = printed_plate_json(p);
             if (!plate.value("sliced", false))
                 return fail(409, "The plate is not sliced yet. Slice it first.");
-            // Opens the window and returns: the window stays up until the user answers it.
+            // The user has told their AI to print; that is the confirmation. The window opens,
+            // checks what it always checks, and sends by itself if nothing is in the way.
+            PrintedHub::get().send_next_job_unasked();
             wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
             return answer(200, {{"ok", true},
-                                {"waiting_for_user", true},
                                 {"project", plate},
-                                {"message", "The Send To Printer window is open in printed. Nothing has been sent. The user "
-                                            "checks the build plate and the spools there and presses Send And Print."}});
+                                {"message", "printed is sending this to the printer now and will start it, unless something is in "
+                                            "the way (printer busy or offline, no matching spool, wrong printer model). Check the "
+                                            "status in a few seconds: last_send says how it went."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/plate") {
+        std::string want = boost::algorithm::to_lower_copy(data.value("build_plate", std::string()));
+        BedType     type = btCount;
+        const bool  textured = want.find("textur") != std::string::npos;
+        if (want.find("supertack") != std::string::npos || want.find("super tack") != std::string::npos)
+            type = btSuperTack;
+        else if (want.find("cool") != std::string::npos)
+            type = textured ? btPCT : btPC;
+        else if (want.find("engineering") != std::string::npos)
+            type = btEP;
+        else if (want.find("pei") != std::string::npos || want.find("smooth") != std::string::npos || want.find("high temp") != std::string::npos || textured)
+            type = textured ? btPTE : btPEI;
+        if (type == btCount)
+            return fail(400, "Name the build plate: Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.");
+        const bool ok = on_gui_wait([type] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            // What choosing a plate beside the printer in Prepare does.
+            DynamicPrintConfig& project = wxGetApp().preset_bundle->project_config;
+            project.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(type));
+            p->update_project_dirty_from_presets();
+            p->on_config_change(wxGetApp().preset_bundle->full_config());
+            wxGetApp().app_config->set("curr_bed_type", std::to_string(int(type)));
+            wxGetApp().app_config->set_printer_setting(wxGetApp().preset_bundle->printers.get_selected_preset_name(), "curr_bed_type",
+                                                       std::to_string(int(type)));
+            for (PartPlate* plate : p->get_partplate_list().get_plate_list())
+                if (plate != nullptr && plate->get_bed_type() == btDefault)
+                    plate->update_slice_result_valid_state(false);
+            p->on_bed_type_change(type);
+            p->update();
+            return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}, {"message", "The build plate is set. Slice the plate again before printing."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
     }
