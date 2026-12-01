@@ -155,7 +155,7 @@ namespace GUI {
 
 class Bed3D;
 
-ColorRGBA PartPlate::SELECT_COLOR		= { 0.255f, 0.153f, 0.090f, 1.0f }; // PRINT3D copper plate //{ 0.4196f, 0.4235f, 0.4235f, 1.0f };
+ColorRGBA PartPlate::SELECT_COLOR		= { 0.255f, 0.153f, 0.090f, 1.0f }; // printed copper plate //{ 0.4196f, 0.4235f, 0.4235f, 1.0f };
 ColorRGBA PartPlate::UNSELECT_COLOR		= { 0.82f, 0.82f, 0.82f, 1.0f };
 ColorRGBA PartPlate::UNSELECT_DARK_COLOR		= { 0.150f, 0.105f, 0.075f, 1.0f };
 ColorRGBA PartPlate::DEFAULT_COLOR		= { 0.5f, 0.5f, 0.5f, 1.0f };
@@ -1789,7 +1789,7 @@ void PartPlate::calc_vertex_for_icons_background(int icon_count, GLModel &buffer
 
 void PartPlate::render_background(bool force_default_color)
 {
-	// PRINT3D: the current plate is filled too (copper surface)
+	// printed: the current plate is filled too (copper surface)
 
 	// draw background
 	glsafe(::glDepthMask(GL_FALSE));

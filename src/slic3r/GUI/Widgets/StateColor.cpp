@@ -10,7 +10,7 @@ static bool gDarkMode = false;
 
 static bool operator<(wxColour const &l, wxColour const &r) { return l.GetRGBA() < r.GetRGBA(); }
 
-// PRINT3D: dark values below are the PRINT3D palette (near-black surfaces, green accent, copper secondary).
+// printed: dark values below are the printed palette (near-black surfaces, green accent, copper secondary).
 static std::map<wxColour, wxColour> gDarkColors{
     {"#22A35C", "#22A35C"}, // rgb(34, 163, 92)    ORCA color
     {"#1F8EEA", "#2778D2"}, // rgb(31, 142, 234)   ???

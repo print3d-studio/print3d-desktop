@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <libslic3r/Utils.hpp>
+#include <boost/algorithm/string/case_conv.hpp>
 #include <libslic3r/libslic3r.h>         // GCODEVIEWER_APP_KEY, SLIC3R_APP_KEY (via libslic3r_version.h)
 #include <slic3r/plugin/PluginAuditManager.hpp>
 #include <slic3r/plugin/PluginFsUtils.hpp>
@@ -817,8 +818,8 @@ TEST_CASE("Plugin audit denies host-managed filenames anywhere", "[audit]")
 
     SECTION("matching is case-insensitive on every platform")
     {
-        CHECK(mgr.is_denied_filename(fs::path("orcaslicer.conf")));
-        CHECK(mgr.is_denied_filename(fs::path("ORCASLICER.CONF")));
+        CHECK(mgr.is_denied_filename(fs::path(boost::to_lower_copy(std::string(SLIC3R_APP_KEY ".conf")))));
+        CHECK(mgr.is_denied_filename(fs::path(boost::to_upper_copy(std::string(SLIC3R_APP_KEY ".conf")))));
         CHECK(mgr.is_denied_filename(fs::path("ORCA_REFRESH_TOKEN.SEC")));
     }
 
