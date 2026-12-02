@@ -2387,13 +2387,13 @@ wxBoxSizer* MainFrame::create_side_tools()
     }
 
     auto slice_sizer = new wxBoxSizer(wxHORIZONTAL);
-    slice_sizer->Add(m_slice_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(5));
-    slice_sizer->Add(m_slice_btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
+    slice_sizer->Add(m_slice_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
+    slice_sizer->Add(m_slice_btn, 0, wxALIGN_CENTER_VERTICAL, 0);
     slice_panel->SetSizer(slice_sizer);
 
     auto print_sizer = new wxBoxSizer(wxHORIZONTAL);
-    print_sizer->Add(m_print_option_btn, 0, wxLEFT | wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(5));
-    print_sizer->Add(m_print_btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
+    print_sizer->Add(m_print_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
+    print_sizer->Add(m_print_btn, 0, wxALIGN_CENTER_VERTICAL, 0);
     print_panel->SetSizer(print_sizer);
 
     update_side_button_style();
@@ -2791,29 +2791,36 @@ void MainFrame::update_side_button_style()
     // printed: two plain pills on the bar, as designed. Slice is the quiet one, Print the green
     // one (the same green as New Project).
     const wxColour bar(5, 6, 7);
-    // The small option buttons (Slice all, Print all, Export...) are round, quiet, and sit just left of each pill.
-    for (SideButton* opt : {m_slice_option_btn, m_print_option_btn}) {
-        opt->SetLayoutStyle(1);
-        opt->SetCornerRadius(FromDIP(14));
-        opt->SetBottomColour(bar);
-        opt->SetMinSize(wxSize(FromDIP(28), FromDIP(28)));
-        opt->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
-                                           std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
-        opt->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
-                                       std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
-        opt->Show();
-    }
+    // Each action is one bubble in two halves: the small option half on the left (Slice all,
+    // Print all, Export...), a hairline, then the word. Same height and colours, so it reads as one button.
     m_slice_btn->GetParent()->SetBackgroundColour(bar);
     m_print_btn->GetParent()->SetBackgroundColour(bar);
     for (SideButton* btn : {m_slice_btn, m_print_btn}) {
-        btn->SetLayoutStyle(1);
+        btn->SetLayoutStyle(0); // rounded on the right only: the option half rounds the left
         btn->SetCornerRadius(FromDIP(20));
         btn->SetBottomColour(bar);
         btn->SetTextLayout(SideButton::EHorizontalOrientation::HO_Center);
-        btn->SetExtraSize(wxSize(FromDIP(44), FromDIP(10)));
+        btn->SetExtraSize(wxSize(FromDIP(34), FromDIP(10)));
         btn->SetFont(Label::Head_14);
         btn->SetMinSize(wxSize(-1, FromDIP(40)));
     }
+    for (SideButton* opt : {m_slice_option_btn, m_print_option_btn}) {
+        opt->SetLayoutStyle(0); // rounded on the left only
+        opt->SetCornerRadius(FromDIP(20));
+        opt->SetBottomColour(bar);
+        opt->SetExtraSize(wxSize(FromDIP(18), FromDIP(10)));
+        opt->SetIconOffset(FromDIP(3));
+        opt->SetMinSize(wxSize(FromDIP(34), FromDIP(40)));
+        opt->Show();
+    }
+    m_slice_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
+                                                      std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
+    m_slice_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
+                                                  std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
+    m_print_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(22, 30, 25), (int) StateColor::Disabled}, std::pair{wxColour(78, 205, 124), (int) StateColor::Pressed},
+                                                      std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered}, std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
+    m_print_option_btn->SetBorderColor(StateColor(std::pair{wxColour(34, 46, 39), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
+                                                  std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
     m_slice_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
                                                std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
