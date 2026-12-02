@@ -1,4 +1,5 @@
 #include "MainFrame.hpp"
+#include "PrintedPolicy.hpp"
 #include "slic3r/plugin/host/PluginPages.hpp"
 
 #include <wx/event.h>
@@ -866,7 +867,7 @@ bool MainFrame::handle_global_shortcut(const KeyChord& chord)
     case Shortcut::GoToPrepare: m_tabpanel->SelectPageByName(TAB_ID_PREPARE); break;
     case Shortcut::GoToPreview: m_tabpanel->SelectPageByName(TAB_ID_PREVIEW); break;
     case Shortcut::GoToDevice:
-        if (!m_tabpanel->SelectPageByName(TAB_ID_MONITOR))
+        if (!m_tabpanel->SelectPageByName(TAB_ID_PRINTED_PRINTER) && !m_tabpanel->SelectPageByName(TAB_ID_MONITOR))
             m_tabpanel->SelectPageByName(TAB_ID_MONITOR_WEB);
         break;
     case Shortcut::GoToMultiDevice: m_tabpanel->SelectPageByName(TAB_ID_MULTI_DEVICE); break;
@@ -3052,15 +3053,15 @@ wxMenu* MainFrame::generate_help_menu()
     helpMenu->AppendSeparator();
 
     // Troubleshoot center
-    append_menu_item(helpMenu, wxID_ANY, _L("Troubleshoot Center"), "",
+    if (printed_upstream_extras) append_menu_item(helpMenu, wxID_ANY, _L("Troubleshoot Center"), "",
         [](wxCommandEvent&) { wxGetApp().troubleshoot(); });
 
-    append_menu_item(helpMenu, wxID_ANY, _L("Open Network Test"), _L("Open Network Test"), [](wxCommandEvent&) {
+    if (printed_upstream_extras) append_menu_item(helpMenu, wxID_ANY, _L("Open Network Test"), _L("Open Network Test"), [](wxCommandEvent&) {
             NetworkTestDialog dlg(wxGetApp().mainframe);
             dlg.ShowModal();
         });
 
-    if (wxGetApp().is_editor())
+    if (printed_upstream_extras && wxGetApp().is_editor())
         append_menu_item(helpMenu, wxID_ANY, _L("Benchmark 3D Scene"), _L("Measure how fast the 3D scene renders in Prepare and Preview"),
             [](wxCommandEvent&) { run_scene_benchmark(); });
 
@@ -3077,7 +3078,7 @@ wxMenu* MainFrame::generate_help_menu()
     //        //TODO
     //    });
     // Check New Version
-    append_menu_item(helpMenu, wxID_ANY, _L("Check for Updates"), _L("Check for Updates"),
+    if (printed_upstream_extras) append_menu_item(helpMenu, wxID_ANY, _L("Check for Updates"), _L("Check for Updates"),
         [](wxCommandEvent&) {
             wxGetApp().check_new_version_sf(true, 1);
         }, "", nullptr, []() {
@@ -3778,8 +3779,8 @@ void MainFrame::init_menubar_as_editor()
         },
         "", nullptr, []() { return true; }, this);
 
-    append_menu_item(
-        top_menu, wxID_ANY, _L("Sync Presets"), _L("Pull and apply the latest presets from OrcaCloud"),
+    if (printed_upstream_extras) append_menu_item(
+        top_menu, wxID_ANY, _L("Sync Presets"), _L("Pull and apply the latest presets from the cloud"),
         [this](wxCommandEvent&) {
             if (!wxGetApp().is_user_login()) {
                 MessageDialog info_dlg(this, _L("You must be logged in to sync presets from cloud."),
@@ -3797,7 +3798,7 @@ void MainFrame::init_menubar_as_editor()
         }, this);
 
     top_menu->AppendSeparator();
-    append_menu_item(
+    if (printed_upstream_extras) append_menu_item(
         top_menu, wxID_ANY, _L("Plugins") + "\t", "",
         [](wxCommandEvent &) {
             wxGetApp().open_plugins_dialog();
@@ -3863,7 +3864,7 @@ void MainFrame::init_menubar_as_editor()
         [this]() {return m_plater->is_view3D_shown();; }, this);
 
     // help
-    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"), [](wxCommandEvent &)
+    if (printed_upstream_extras) append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"), [](wxCommandEvent &)
                      { wxLaunchDefaultBrowser("https://www.orcaslicer.com/wiki/calibration_guide", wxBROWSER_NEW_WINDOW); }, "", nullptr, [this]()
                      {return m_plater->is_view3D_shown();; }, this);
 
@@ -3882,8 +3883,8 @@ void MainFrame::init_menubar_as_editor()
         },
         "", nullptr, []() { return true; }, this);
 
-    append_menu_item(
-        fileMenu, wxID_ANY, _L("Sync Presets"), _L("Pull and apply the latest presets from OrcaCloud"),
+    if (printed_upstream_extras) append_menu_item(
+        fileMenu, wxID_ANY, _L("Sync Presets"), _L("Pull and apply the latest presets from the cloud"),
         [this](wxCommandEvent&) {
             if (!wxGetApp().is_user_login()) {
                 MessageDialog info_dlg(this, _L("You must be logged in to sync presets from cloud."),
@@ -3901,7 +3902,7 @@ void MainFrame::init_menubar_as_editor()
         }, this);
 
     fileMenu->AppendSeparator();
-    append_menu_item(
+    if (printed_upstream_extras) append_menu_item(
         fileMenu, wxID_ANY, _L("Plugins"), "", [](wxCommandEvent&) { wxGetApp().open_plugins_dialog(); }, "", nullptr,
         []() { return true; }, this);
 
@@ -3968,7 +3969,7 @@ void MainFrame::init_menubar_as_editor()
         [this](wxCommandEvent&) { run_calibration(CalibKind::VFA); }, "", nullptr,
         [this]() {return m_plater->is_view3D_shown();; }, this);
     // help
-    append_menu_item(calib_menu, wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"),
+    if (printed_upstream_extras) append_menu_item(calib_menu, wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"),
         [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://www.orcaslicer.com/wiki/calibration_guide", wxBROWSER_NEW_WINDOW); }, "", nullptr,
         [this]() {return m_plater->is_view3D_shown();; }, this);
 
@@ -4461,6 +4462,9 @@ void MainFrame::prebuild_pages_when_idle()
 //BBS
 void MainFrame::jump_to_monitor(std::string dev_id)
 {
+    // printed: its own Printer page is the device page; the upstream one has no tab.
+    if (m_tabpanel->SelectPageByName(TAB_ID_PRINTED_PRINTER))
+        return;
     m_tabpanel->SelectPageByName(TAB_ID_MONITOR);
     if (!dev_id.empty()) {
         MonitorPanel::ensure()->select_machine(dev_id);
@@ -4935,7 +4939,7 @@ void MainFrame::update_side_preset_ui()
 void MainFrame::on_select_default_preset(SimpleEvent& evt)
 {
     MessageDialog dialog(this,
-                    _L("Do you want to synchronize your personal data from Orca Cloud?\n"
+                    _L("Do you want to synchronize your personal data from the cloud?\n"
                         "It contains the following information:\n"
                         "1. The Process presets\n"
                         "2. The Filament presets\n"

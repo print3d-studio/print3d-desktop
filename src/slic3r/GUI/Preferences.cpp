@@ -1,3 +1,4 @@
+#include "PrintedPolicy.hpp"
 #include "Preferences.hpp"
 #include "slic3r/plugin/host/PluginPages.hpp"
 #include "CloudProvider.hpp"
@@ -368,8 +369,7 @@ wxBoxSizer *PreferencesDialog::create_item_label(wxString label, wxString toolti
     sizer->AddSpacer(FromDIP(DESIGN_LEFT_MARGIN));
 
     wxString url;
-    if(!wiki_url.IsEmpty())
-        url = "https://www.orcaslicer.com/wiki/" + wiki_url;
+    // printed: no outside wiki; the label is plain.
 
     auto label_ctrl = new WikiLabel(m_parent, label, url, wxDefaultPosition, DESIGN_TITLE_SIZE);
 
@@ -1792,7 +1792,7 @@ void PreferencesDialog::create_items()
         // TRN DRI_PRIME is an environment variable name and must stay as it is.
         _L("On a computer with two GPUs, run printed on the discrete GPU instead of the one that drives the display. "
            "Some Wayland systems cannot show frames rendered on the other GPU, or fail to open the window at all. "
-           "Turn this off if the 3D view stays empty; if OrcaSlicer no longer starts, start it once with DRI_PRIME=0 "
+           "Turn this off if the 3D view stays empty; if printed no longer starts, start it once with DRI_PRIME=0 "
            "in the environment to get back here."),
         "prefer_discrete_gpu", _L("(Requires restart)"));
     g_sizer->Add(item_discrete_gpu);
@@ -2423,7 +2423,7 @@ void PreferencesDialog::create_items()
     );
     g_sizer->Add(item_render_timings);
 
-    if (wxGetApp().is_editor()) {
+    if (printed_upstream_extras && wxGetApp().is_editor()) {
         auto item_benchmark = create_item_button(_L("3D scene benchmark"), _L("Run") + " " + dots, "",
             _L("Replaces the current project with the OrcaSliced Combo, then measures the frame rate and render timings while the camera turns around it in Prepare and Preview, and while the layer slider moves through the sliced layers."),
             [this]() {
@@ -2439,6 +2439,9 @@ void PreferencesDialog::create_items()
     //////////////////////////
     //// ONLINE TAB
     /////////////////////////////////////
+    // printed: no Online page. Everything on it belongs to the upstream cloud, its preset sync and
+    // the vendor network plug-in, none of which printed offers.
+    if (printed_upstream_extras) {
     m_tab_index[PreferencesTab::Online] = m_pref_tabs->AppendItem(_L("Online"));
     f_sizers.push_back(new wxFlexGridSizer(1, 1, v_gap, 0));
     g_sizer = f_sizers.back();
@@ -2450,7 +2453,7 @@ void PreferencesDialog::create_items()
     auto item_region           = create_item_region_combobox(_L("Login region"), "");
     g_sizer->Add(item_region);
  
-    auto item_stealth_mode     = create_item_checkbox(_L("Stealth mode"), _L("This disables all cloud features, including Orca Cloud profile syncing. Users who prefer to work entirely offline can enable this option.\n\nNote: When Stealth Mode is enabled, your user profiles will not be backed up to Orca Cloud."), "stealth_mode");
+    auto item_stealth_mode     = create_item_checkbox(_L("Stealth mode"), _L("This disables all cloud features, including the cloud profile syncing. Users who prefer to work entirely offline can enable this option.\n\nNote: When Stealth Mode is enabled, your user profiles will not be backed up to the cloud."), "stealth_mode");
     g_sizer->Add(item_stealth_mode);
 
     auto item_hide_login_side_panel = create_item_checkbox(_L("Hide login side panel"), _L("Hide the login side panel on the home page."), "hide_login_side_panel");
@@ -2465,7 +2468,7 @@ void PreferencesDialog::create_items()
     //// ONLINE > Cloud Providers
     g_sizer->Add(create_item_title(_L("Cloud Providers")), 1, wxEXPAND);
 
-    auto item_bambu_cloud     = create_item_bambu_cloud(_L("Enable Bambu Cloud"), _L("Allow logging into Bambu Cloud alongside Orca Cloud. When enabled, a Bambu login section appears on the homepage."));
+    auto item_bambu_cloud     = create_item_bambu_cloud(_L("Enable Bambu Cloud"), _L("Allow logging into Bambu Cloud alongside the cloud. When enabled, a Bambu login section appears on the homepage."));
     g_sizer->Add(item_bambu_cloud);
 
     //// ONLINE > Update & sync
@@ -2508,6 +2511,7 @@ void PreferencesDialog::create_items()
 
     g_sizer->AddSpacer(FromDIP(10));
     sizer_page->Add(g_sizer, 0, wxEXPAND);
+    }
 
     //////////////////////////
     //// DEVELOPER TAB

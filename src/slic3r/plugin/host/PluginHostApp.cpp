@@ -177,7 +177,7 @@ void host_bindings::register_app(py::module_& host)
     host.def("preset_bundle", &current_preset_bundle, py::return_value_policy::reference);
     host.def("app_info", &app_info,
              "The running app: version, build, mode, language, app_config_version (the version that wrote the app config "
-             "before this run, empty when there was none), stealth_mode, is_signed_in (Orca Cloud), is_bambu_signed_in (Bambu Cloud), network_plugin_version (empty "
+             "before this run, empty when there was none), stealth_mode, is_signed_in (the cloud), is_bambu_signed_in (Bambu Cloud), network_plugin_version (empty "
              "when the Bambu network plugin is not loaded) and network_plugin_error (empty unless it failed to load).");
     host.def("gl_info", &gl_info,
              "OpenGL vendor, renderer, version, glsl_version and core_profile of the 3D view; None before it has been created.");

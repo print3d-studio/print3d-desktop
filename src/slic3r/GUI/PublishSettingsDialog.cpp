@@ -772,6 +772,7 @@ PublishSettingsDialog::PublishSettingsDialog(wxWindow* parent,
     wiki_btn->SetToolTip(_L("Wiki Guide") + "\n" + wiki_url);
     wiki_btn->SetStyle(ButtonStyle::Confirm, ButtonType::Circle);
     wiki_btn->SetCanFocus(false);
+    wiki_btn->Hide(); // printed: no outside wiki
     wiki_btn->Bind(wxEVT_LEFT_DOWN, ([wiki_url](auto& e) {wxLaunchDefaultBrowser(wiki_url);}));
 
     auto video_btn  = new Button(this, "", "toolbar_video_guide", 0, 15);

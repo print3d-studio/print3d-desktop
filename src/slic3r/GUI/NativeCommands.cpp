@@ -1,3 +1,4 @@
+#include "PrintedPolicy.hpp"
 #include "NativeCommands.hpp"
 
 #include "calib_dlg.hpp"
@@ -521,7 +522,7 @@ std::vector<NativeCommand> build_command_catalog()
         wxGetApp().open_presetbundledialog();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add_with_icon("sync_presets", L("Sync Presets"), L("Presets"), "printer_sync_ok", [](const std::string&) {
+    if (printed_upstream_extras) add_with_icon("sync_presets", L("Sync Presets"), L("Presets"), "printer_sync_ok", [](const std::string&) {
         if (!wxGetApp().is_user_login())
             return AppActionRunResult{AppActionRunResult::Level::Info, _L("Sign in to sync presets.")};
         wxGetApp().restart_sync_user_preset();
@@ -594,16 +595,16 @@ std::vector<NativeCommand> build_command_catalog()
         wxGetApp().check_legacy_user_filament_presets(true);
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("help_troubleshoot", L("Troubleshoot Center"), L("Help"), [](const std::string&) {
+    if (printed_upstream_extras) add("help_troubleshoot", L("Troubleshoot Center"), L("Help"), [](const std::string&) {
         wxGetApp().troubleshoot();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("help_network_test", L("Open Network Test"), L("Help"), [](const std::string&) {
+    if (printed_upstream_extras) add("help_network_test", L("Open Network Test"), L("Help"), [](const std::string&) {
         NetworkTestDialog dlg(wxGetApp().mainframe);
         dlg.ShowModal();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("help_benchmark_3d_scene", L("Benchmark 3D Scene"), L("Help"), [](const std::string&) {
+    if (printed_upstream_extras) add("help_benchmark_3d_scene", L("Benchmark 3D Scene"), L("Help"), [](const std::string&) {
         run_scene_benchmark();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
@@ -615,7 +616,7 @@ std::vector<NativeCommand> build_command_catalog()
         }
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add_with_icon("help_check_updates", L("Check for Updates"), L("Help"), "refresh", [](const std::string&) {
+    if (printed_upstream_extras) add_with_icon("help_check_updates", L("Check for Updates"), L("Help"), "refresh", [](const std::string&) {
         wxGetApp().check_new_version_sf(true, 1);
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
@@ -623,29 +624,29 @@ std::vector<NativeCommand> build_command_catalog()
         Slic3r::GUI::about();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add_with_icon("open_wiki", L("Open Wiki"), L("Help"), "link_wiki_img", [](const std::string&) {
+    if (printed_upstream_extras) add_with_icon("open_wiki", L("Open Wiki"), L("Help"), "link_wiki_img", [](const std::string&) {
         wxLaunchDefaultBrowser("https://www.orcaslicer.com/wiki/", wxBROWSER_NEW_WINDOW);
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("open_youtube", L("Open YouTube Channel"), L("Help"), [](const std::string&) {
+    if (printed_upstream_extras) add("open_youtube", L("Open YouTube Channel"), L("Help"), [](const std::string&) {
         wxLaunchDefaultBrowser("https://www.youtube.com/@OfficialOrcaSlicer/videos", wxBROWSER_NEW_WINDOW);
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
 
     // ---- Plugins ----
-    add("open_plugins", L("Open Plugins"), L("Plugins"), [](const std::string&) {
+    if (printed_upstream_extras) add("open_plugins", L("Open Plugins"), L("Plugins"), [](const std::string&) {
         wxGetApp().open_plugins_dialog();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("refresh_plugins", L("Refresh Plugins"), L("Plugins"), [](const std::string&) {
+    if (printed_upstream_extras) add("refresh_plugins", L("Refresh Plugins"), L("Plugins"), [](const std::string&) {
         wxGetApp().refresh_plugins();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("install_plugin", L("Install Plugin"), L("Plugins"), [](const std::string&) {
+    if (printed_upstream_extras) add("install_plugin", L("Install Plugin"), L("Plugins"), [](const std::string&) {
         open_plugin_hub();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
-    add("install_local_plugin", L("Install Local Plugin"), L("Plugins"), [](const std::string&) {
+    if (printed_upstream_extras) add("install_local_plugin", L("Install Local Plugin"), L("Plugins"), [](const std::string&) {
         wxGetApp().install_local_plugin();
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });

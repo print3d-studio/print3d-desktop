@@ -1,3 +1,4 @@
+#include "PrintedPolicy.hpp"
 #include "OG_CustomCtrl.hpp"
 #include "OptionsGroup.hpp"
 #include "OptionStateRegistry.hpp"
@@ -387,7 +388,7 @@ void OG_CustomCtrl::OnMotion(wxMouseEvent& event)
         if (!line.is_visible) continue;
         line.is_focused = is_point_in_rect(pos, line.rect_label);
         if (line.is_focused) {
-            if (!suppress_hyperlinks && !line.og_line.label_path.empty())
+            if (printed_upstream_extras && !suppress_hyperlinks && !line.og_line.label_path.empty())
                 tooltip = OptionsGroup::get_url(line.og_line.label_path) + "\n\n";
             tooltip += line.og_line.label_tooltip;
             if (m_option_state_registry) {

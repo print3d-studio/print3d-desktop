@@ -1128,6 +1128,7 @@ void UnsavedChangesDialog::build(Preset::Type type, PresetCollection *dependent_
         wiki_btn->SetToolTip(_L("Wiki Guide") + "\n" + wiki_url);
         wiki_btn->SetStyle(ButtonStyle::Confirm, ButtonType::Circle);
         wiki_btn->SetCanFocus(false);
+        wiki_btn->Hide(); // printed: no outside wiki
         wiki_btn->Bind(wxEVT_LEFT_DOWN, ([wiki_url](auto& e) {wxLaunchDefaultBrowser(wiki_url);}));
 
         m_sizer_button->Add(wiki_btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(22));

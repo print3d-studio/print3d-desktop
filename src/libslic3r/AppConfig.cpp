@@ -112,7 +112,9 @@ bool AppConfig::get_stealth_mode()
     if (!get_bool("firstguide","finish")) {
         return true;
     }
-    return get_bool("stealth_mode");
+    // printed: always. printed has no cloud of its own and does not sign in to anyone else's;
+    // it talks to printers directly on the local network.
+    return true;
 }
 
 bool AppConfig::get_hide_login_side_panel()

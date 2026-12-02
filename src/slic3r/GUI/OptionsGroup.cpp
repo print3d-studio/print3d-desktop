@@ -1416,7 +1416,8 @@ wxString OptionsGroup::get_url(const std::string& path_end)
     return wxString::Format(L"https://www.orcaslicer.com/wiki/%s", from_u8(path_end));
 }
 
-bool OptionsGroup::launch_browser(const std::string& path_end) { return wxLaunchDefaultBrowser(OptionsGroup::get_url(path_end)); }
+// printed: setting names do not open the upstream wiki.
+bool OptionsGroup::launch_browser(const std::string& path_end) { return false; }
 
 //-------------------------------------------------------------------------------------------
 // ogStaticText

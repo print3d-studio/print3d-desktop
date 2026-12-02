@@ -229,6 +229,7 @@ void AMSMaterialsSetting::create()
     m_wiki_ctrl->SetToolTip(_L("Wiki Guide") + "\n" + wiki_url);
     m_wiki_ctrl->SetStyle(ButtonStyle::Confirm, ButtonType::Circle);
     m_wiki_ctrl->SetCanFocus(false);
+    m_wiki_ctrl->Hide(); // printed: no outside wiki
     m_wiki_ctrl->Bind(wxEVT_LEFT_DOWN, ([wiki_url](auto& e) {wxLaunchDefaultBrowser(wiki_url);}));
 
     m_button_confirm = new Button(this, _L("Confirm"));

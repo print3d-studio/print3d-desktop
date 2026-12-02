@@ -820,7 +820,7 @@ nlohmann::json PluginsDialog::localized_strings() const
         {"status_runtime_error_desc", _u8L("This plugin is loaded but a capability reported an error.")},
         {"status_inactive_desc", _u8L("This plugin is inactive. Activate it to install or load it.")},
         {"select_plugin", _u8L("Select a plugin to view its status and details.")},
-        {"orphaned_note", _u8L("Orphaned: This plugin is no longer subscribed or available in OrcaCloud. The local copy remains installed and can still be used.")},
+        {"orphaned_note", _u8L("Orphaned: This plugin is no longer subscribed or available in the cloud. The local copy remains installed and can still be used.")},
         {"newer_version_note", _u8L("A newer plugin version is available.")},
         {"unauthorized_note", _u8L("Cloud updates are unavailable because this plugin is unauthorized for updates.")},
     };
@@ -1030,8 +1030,8 @@ bool PluginsDialog::prompt_enable_full_access(const std::string& plugin_key)
                "Full access turns off permission auditing for this plugin: its file system, network, "
                "process, thread and event permissions are no longer checked. The plugin can read and "
                "write most files your user account can access, including startup scripts, SSH keys "
-               "and a writable OrcaSlicer installation. Modifying startup or application files can "
-               "let code run outside these checks. Direct Python access to OrcaSlicer's "
+               "and a writable printed installation. Modifying startup or application files can "
+               "let code run outside these checks. Direct Python access to printed's "
                "configuration, secret, certificate and install-state paths stays blocked, but "
                "subprocesses are not restricted. Full access is not a sandbox.\n\n"
                "Only enable this for a plugin you trust."),

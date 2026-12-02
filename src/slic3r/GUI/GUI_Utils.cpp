@@ -313,11 +313,11 @@ bool confirm_save_with_unresolved_plugins(wxWindow* parent, const ConfigBase& co
         subject == SaveSubject::Preset
             ? format_wxstr(_L("The following settings refer to plugins printed can't identify on this computer:\n\n%1%\n\n"
                               "If you save anyway, the preset won't keep the plugin references for these settings. On another computer, "
-                              "Orca Slicer won't know which plugins to offer, and the settings may not work there."),
+                              "printed won't know which plugins to offer, and the settings may not work there."),
                            rows)
             : format_wxstr(_L("The following settings refer to plugins printed can't identify on this computer:\n\n%1%\n\n"
                               "If you save anyway, the project won't keep the plugin references for these settings. On another computer, "
-                              "Orca Slicer won't know which plugins to offer, and the settings may not work there."),
+                              "printed won't know which plugins to offer, and the settings may not work there."),
                            rows);
 
     MessageDialog dlg(parent, message, _L("Plugin Not Identified"), wxOK | wxCANCEL | wxICON_WARNING);
@@ -340,7 +340,7 @@ bool confirm_save_presets_with_unresolved_plugins(wxWindow* parent, const std::v
     const wxString message = format_wxstr(
         _L("The presets being saved refer to plugins printed can't identify on this computer:\n\n%1%\n\n"
            "If you save anyway, the presets won't keep the plugin references for these settings. On another computer, "
-           "Orca Slicer won't know which plugins to offer, and the settings may not work there."),
+           "printed won't know which plugins to offer, and the settings may not work there."),
         rows);
 
     MessageDialog dlg(parent, message, _L("Plugin Not Identified"), wxOK | wxCANCEL | wxICON_WARNING);

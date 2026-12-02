@@ -209,6 +209,7 @@ FilamentGroupPopup::FilamentGroupPopup(wxWindow *parent) : PopupWindow(parent, w
         wiki_btn->SetToolTip(_L("Wiki Guide") + "\n" + "https://e.bambulab.com/t?c=mOkvsXkJ9pldGYp9");
         wiki_btn->SetStyle(ButtonStyle::Confirm, ::ButtonType::Circle);
         wiki_btn->SetCanFocus(false);
+        wiki_btn->Hide(); // printed: no outside wiki
         wiki_btn->Bind(wxEVT_LEFT_DOWN, ([](auto& e) {open_filament_group_wiki();}));
 
         auto video_btn  = new Button(this, "", "toolbar_video_guide", 0, 15);
