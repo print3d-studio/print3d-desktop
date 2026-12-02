@@ -85,7 +85,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   <div class="seg c2 hide" id="viewq"><div role="button" tabindex="0" class="opt on" data-view="model">Model</div><div role="button" tabindex="0" class="opt" data-view="sliced">Sliced</div></div>
   <div id="setup" class="stack" style="flex:1 0 auto">
   <div class="glass card">
-    <div class="lab">Printer</div>
+    <div class="hd"><div class="lab">Printer</div><div role="button" tabindex="0" class="sync" id="sync" aria-label="Sync printer and filament with the printer">Sync</div></div>
     <div class="tiles2">
       <div role="button" tabindex="0" class="tile2 grow2" id="ptile" aria-label="Printer" aria-haspopup="listbox">
         <div class="dr" id="dr"></div>
@@ -103,7 +103,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   </div>
 
   <div class="glass card">
-    <div class="hd"><div class="lab" id="fl">Filament</div><div role="button" tabindex="0" class="sync" id="sync" aria-label="Sync with the printer">Sync</div></div>
+    <div class="lab" id="fl">Filament</div>
     <div class="slots" id="slots"></div>
     <div class="note hide" id="fnote"></div>
   </div>
@@ -174,7 +174,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       return '<div role="button" tabindex="0" class="slot' + (x.n === choice.slot ? " on" : "") + '" data-slot="' + x.n + '" aria-label="Print with slot ' + x.slot + " " + esc(x.type) + '"><span class="sw" style="background:' + safe(x.color) + '"></span><span class="a">' + x.slot + '</span><span class="t">' + esc(x.type) + '</span></div>';
     }).join("");
     $("slots").classList.toggle("hide", !slots.length);
-    $("fl").textContent = slots.length ? "Filament: pick your spool" : "Filament";
     $("fnote").classList.toggle("hide", !!slots.length);
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
@@ -262,6 +261,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       P3DBridge.post("printed_resync", {});
       setTimeout(function(){
         last = ""; draw();
+        // Printer: if the slicer is set to another machine than the one connected, switch to it.
+        var want = ($("pm").getAttribute("data-model") || "");
+        if (want && lists.printer.indexOf(want) < 0) {
+          var fit = lists.printers.filter(function(n){ return n.indexOf(want) >= 0 && /0\.4 nozzle/.test(n); })[0] || lists.printers.filter(function(n){ return n.indexOf(want) >= 0; })[0];
+          if (fit) P3DBridge.post("printed_easy", {set: "printer", value: fit});
+        }
         var sx = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
         if (sx) P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: sx.type, color: sx.color});
         sy.textContent = sx ? "Synced" : "No spools"; sy.classList.toggle("done", !!sx);
