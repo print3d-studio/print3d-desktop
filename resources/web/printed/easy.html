@@ -57,12 +57,27 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .use{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px}
 .use .sw{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);flex:none}
 .use .g{margin-left:auto;color:var(--mu);white-space:nowrap}
-.fld{display:block;margin-top:12px;font-size:13px;color:#D0D4D7}
-.fld select{display:block;width:100%;margin-top:7px;height:40px;border-radius:13px;border:1px solid var(--hl);background:rgba(255,255,255,0.05);color:#E8EAEC;font-family:inherit;font-size:13.5px;font-weight:500;padding:0 12px;outline:none;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9AFB4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:34px;cursor:pointer}
-.fld select:focus{border-color:rgba(132,225,148,0.55)}
 .sync{height:26px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;font-size:12px;font-weight:500;background:rgba(255,255,255,0.07);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer}
 .sync:hover{border-color:rgba(255,255,255,0.3)}.sync.done{color:var(--gr);border-color:rgba(132,225,148,0.45)}
 
+.tiles2{display:flex;gap:8px;margin-top:12px;align-items:stretch}
+.tile2{position:relative;border-radius:15px;background:rgba(255,255,255,0.05);border:1px solid var(--hl);cursor:pointer;color:#D0D4D7}
+.tile2:hover,.tile2.open{border-color:rgba(255,255,255,0.3)}
+.tile2 .chev{position:absolute;right:10px;top:12px;color:var(--mu)}
+.grow2{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:10px 26px 10px 10px}
+.grow2 .dr{width:58px;height:58px;border-radius:12px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
+.grow2 .dr svg{width:50px;height:50px}
+.grow2 .tx{min-width:0}.grow2 .n{font-size:14.5px;font-weight:600;color:#F2F3F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow2 .s{font-size:12px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plt{width:104px;flex:none;padding:10px 8px 9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center}
+.plt img{width:40px;height:40px;border-radius:9px;border:1px solid var(--hl)}
+.plt .pn2{font-size:12px;font-weight:500;line-height:1.25;text-wrap:balance}
+.menu{margin-top:8px;border-radius:15px;background:rgba(0,0,0,0.34);border:1px solid var(--hl);padding:5px;display:flex;flex-direction:column;gap:2px}
+.mi{display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 10px;border-radius:11px;font-size:13.5px;color:#D0D4D7;cursor:pointer}
+.mi:hover{background:rgba(255,255,255,0.07)}
+.mi.on{background:rgba(132,225,148,0.10);color:var(--gr)}
+.mi img{width:28px;height:28px;border-radius:7px;border:1px solid var(--hl);flex:none}
+.mi .ck{margin-left:auto;opacity:0}.mi.on .ck{opacity:1}
 </style>
 </head>
 <body>
@@ -71,9 +86,20 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   <div id="setup" class="stack" style="flex:1 0 auto">
   <div class="glass card">
     <div class="lab">Printer</div>
-    <div class="prn"><div class="dr" id="dr"></div><div style="min-width:0"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div></div>
-    <label class="fld">Printer<select id="psel" aria-label="Printer"></select></label>
-    <label class="fld">Build plate on the printer<select id="plsel" aria-label="Build plate"></select></label>
+    <div class="tiles2">
+      <div role="button" tabindex="0" class="tile2 grow2" id="ptile" aria-label="Printer" aria-haspopup="listbox">
+        <div class="dr" id="dr"></div>
+        <div class="tx"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div>
+        <svg class="chev" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div role="button" tabindex="0" class="tile2 plt" id="pltile" aria-label="Build plate" aria-haspopup="listbox">
+        <img id="plimg" alt="">
+        <div class="pn2" id="plname"></div>
+        <svg class="chev" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+    <div class="menu hide" id="pmenu" role="listbox" aria-label="Printers"></div>
+    <div class="menu hide" id="plmenu" role="listbox" aria-label="Build plates"></div>
   </div>
 
   <div class="glass card">
@@ -137,7 +163,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
     $("dr").innerHTML = (window.P3D_PRINTERS || {})[info.model] || "";
     $("pn").textContent = s.printer_name || "My printer";
-    $("pm").textContent = MODEL[info.model] || "";
+    $("pm").setAttribute("data-model", MODEL[info.model] || ""); if (!$("pm").textContent) $("pm").textContent = MODEL[info.model] || "";
     var busy = ["RUNNING","PAUSE","PREPARE"].indexOf(s.state) >= 0;
     $("st").className = "st" + (s.connected ? "" : " off");
     $("stt").textContent = !link.configured ? "Not set up yet" : !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : busy ? (s.state === "PAUSE" ? "Paused" : "Printing") : "Ready";
@@ -152,15 +178,26 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("fnote").classList.toggle("hide", !!slots.length);
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
-  // A list is rebuilt only when its choices change, and never while it is open or just changed.
-  function fill(sel, names, current, label){
-    if (document.activeElement === sel || Date.now() - lastSet < 2500) return;
-    var key = JSON.stringify(names);
-    if (sel.getAttribute("data-key") !== key) {
-      sel.innerHTML = names.map(function(n){ return '<option value="' + esc(n) + '">' + esc(label(n)) + '</option>'; }).join("");
-      sel.setAttribute("data-key", key);
-    }
-    if (current && sel.value !== current) sel.value = current;
+  var lists = {printers: [], printer: "", plates: [], plate: ""}, PLATE_IMG = {"Textured PEI Plate": "bed_pei", "Smooth PEI Plate": "bed_high_templ", "Cool Plate": "bed_cool",
+    "Textured Cool Plate": "bed_pei_cool", "Engineering Plate": "bed_engineering", "Cool Plate SuperTack": "bed_cool_supertack"};
+  var CK = '<svg class="ck" width="13" height="10" viewBox="0 0 13 10"><path d="M1.5 5.2l3.4 3.3 6.6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function plateImg(n){ return "plates/" + (PLATE_IMG[n] || "bed_pei") + ".png"; }
+  function shortPrinter(n){ return n.replace(/^Bambu Lab /, ""); }
+  // The printer tile says which machine and nozzle; the plate tile shows the plate. Each opens its list.
+  function drawLists(){
+    if (Date.now() - lastSet < 2500) return;
+    var nz = /([0-9.]+) nozzle/.exec(lists.printer);
+    var base = ($("pm").getAttribute("data-model") || "").replace(/^Bambu Lab /, "");
+    $("pm").textContent = base + (nz ? (base ? " \u00b7 " : "") + nz[1] + " mm nozzle" : "");
+    $("plname").textContent = lists.plate.replace(/ Plate$/, "") || "Build plate";
+    $("plimg").src = plateImg(lists.plate);
+    $("pmenu").innerHTML = lists.printers.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.printer ? " on" : "") + '" data-printer="' + esc(n) + '">' + esc(shortPrinter(n)) + CK + '</div>'; }).join("");
+    $("plmenu").innerHTML = lists.plates.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.plate ? " on" : "") + '" data-plate2="' + esc(n) + '"><img alt="" src="' + plateImg(n) + '">' + esc(n) + CK + '</div>'; }).join("");
+  }
+  function openMenu(which){
+    var pm = $("pmenu"), pl = $("plmenu"), showP = which === "p" && pm.classList.contains("hide"), showL = which === "l" && pl.classList.contains("hide");
+    pm.classList.toggle("hide", !showP); pl.classList.toggle("hide", !showL);
+    $("ptile").classList.toggle("open", showP); $("pltile").classList.toggle("open", showL);
   }
   function showChoice(){
     GROUPS.forEach(function(g){
@@ -187,8 +224,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     showChoice();
     // Any other plate was chosen in Advanced or by the AI: say which, so no button lies.
     if (!tipSet && m.look && TIPS.look[m.look]) { $("tip").textContent = TIPS.look[m.look]; tipSet = true; }
-    fill($("psel"), m.printers || [], m.printer || "", function(n){ return n.replace(/^Bambu Lab /, ""); });
-    fill($("plsel"), m.plates || [], m.plate || "", function(n){ return n; });
+    lists = {printers: m.printers || [], printer: m.printer || "", plates: m.plates || [], plate: m.plate || ""};
+    drawLists();
     $("viewq").classList.toggle("hide", !(m.objects > 0));
     var done = m.view === "sliced" && !!m.sliced;
     $("setup").classList.toggle("hide", done);
@@ -212,11 +249,13 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     sl.classList.toggle("hide", !(m.sliced || m.slicing));
     sl.textContent = m.slicing ? "Slicing" : m.sliced ? "Sliced: " + clock(m.seconds) + ", " + (Math.round((m.grams || 0) * 10) / 10) + " g" : "";
   };
-  document.addEventListener("change", function(e){
-    if (e.target.id === "psel") { lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "printer", value: e.target.value}); e.target.blur(); }
-    if (e.target.id === "plsel") { lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "plate", value: e.target.value}); e.target.blur(); }
-  });
   document.addEventListener("click", function(e){
+    var mp = e.target.closest("[data-printer]");
+    if (mp) { lists.printer = mp.getAttribute("data-printer"); lastSet = 0; drawLists(); openMenu(""); lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "printer", value: lists.printer}); return; }
+    var ml = e.target.closest("[data-plate2]");
+    if (ml) { lists.plate = ml.getAttribute("data-plate2"); lastSet = 0; drawLists(); openMenu(""); lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "plate", value: lists.plate}); return; }
+    if (e.target.closest("#ptile")) { openMenu("p"); return; }
+    if (e.target.closest("#pltile")) { openMenu("l"); return; }
     var sy = e.target.closest("#sync");
     if (sy) {
       // Ask the printer to report again, then match material and colour to the picked spool.
