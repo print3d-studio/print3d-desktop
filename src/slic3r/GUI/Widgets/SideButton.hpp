@@ -81,6 +81,7 @@ private:
 
     bool pressedDown = false;
     int  layout_style = 0;
+    bool text_color_set = false; // printed: state colours given on purpose are not replaced by the theme pass
 
     EHorizontalOrientation text_orientation;
     int text_margin;

@@ -108,6 +108,8 @@ void SideButton::SetLabel(const wxString& label)
 
 bool SideButton::SetForegroundColour(wxColour const &color)
 {
+    if (text_color_set)
+        return true;
     text_color = StateColor(color);
     state_handler.update_binds();
     return true;
@@ -142,6 +144,7 @@ void SideButton::SetBorderColor(StateColor const &color)
 void SideButton::SetForegroundColor(StateColor const &color)
 {
     text_color = color;
+    text_color_set = true;
     state_handler.update_binds();
     Refresh();
 }
