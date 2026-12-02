@@ -307,7 +307,7 @@
         var sl = String(u.slot || "").slice(0, 4), g = Number(u.grams);
         var id = library.slots[sl];
         var item = items.filter(function (x) { return x.id === id; })[0];
-        if (item && isFinite(g) && g > 0) uses.push({ id: id, slot: sl, grams: g, base: Number(item.grams) || 0, used: Number(item.used) || 0 });
+        if (item && isFinite(g) && g > 0) uses.push({ id: id, slot: sl, grams: g, base: (item.grams === null || item.grams === undefined) ? (Number(item.full) || 1000) : Number(item.grams), used: Number(item.used) || 0 });
       });
       library.pending = uses.length ? { t: now(), uses: uses } : null;
     } else if (act === "skip") {

@@ -220,9 +220,11 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     }
     if (sp && libCache && libCache.slots && libCache.items) {
       var it = libCache.items.filter(function(x){ return x.id === libCache.slots[sp.slot]; })[0];
-      if (it && typeof it.grams === "number") {
-        if (it.grams >= m.grams) row(true, "Enough on the spool: " + Math.round(it.grams) + " g left");
-        else row(false, "Not enough on the spool: " + Math.round(it.grams) + " g left, this needs " + (Math.round(m.grams * 10) / 10) + " g");
+      if (it) {
+        // A spool with no amount recorded counts as full, as its card in the library shows it.
+        var left = typeof it.grams === "number" ? it.grams : (it.full || 1000);
+        if (left >= m.grams) row(true, "Enough on the spool: " + Math.round(left) + " g left");
+        else row(false, "Not enough on the spool: " + Math.round(left) + " g left, this needs " + (Math.round(m.grams * 10) / 10) + " g");
       }
     }
     $("checks").innerHTML = rows.join("");
