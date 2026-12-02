@@ -2804,6 +2804,10 @@ void MainFrame::update_side_button_style()
         btn->SetFont(Label::Head_14);
         btn->SetMinSize(wxSize(-1, FromDIP(40)));
     }
+    m_slice_option_btn->SetPartner(m_slice_btn);
+    m_print_option_btn->SetPartner(m_print_btn);
+    m_slice_btn->SetPartner(m_slice_option_btn); // so the option half repaints when the word is enabled or disabled
+    m_print_btn->SetPartner(m_print_option_btn);
     for (SideButton* opt : {m_slice_option_btn, m_print_option_btn}) {
         opt->SetLayoutStyle(0); // rounded on the left only
         opt->SetCornerRadius(FromDIP(20));

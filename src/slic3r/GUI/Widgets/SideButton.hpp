@@ -57,6 +57,7 @@ public:
     void SetBackgroundColor(StateColor const &color);
 
     bool Enable(bool enable = true) override;
+    void SetPartner(SideButton* other) { partner = other; }
 
     void Rescale();
 
@@ -81,6 +82,9 @@ private:
 
     bool pressedDown = false;
     int  layout_style = 0;
+    // printed: the other half of a two-part button. A half draws as disabled whenever its partner
+    // is, so the pair always reads as one button (it stays clickable).
+    SideButton* partner = nullptr;
     bool text_color_set = false; // printed: state colours given on purpose are not replaced by the theme pass
 
     EHorizontalOrientation text_orientation;

@@ -164,6 +164,8 @@ bool SideButton::Enable(bool enable)
         e.SetEventObject(this);
         GetEventHandler()->ProcessEvent(e);
     }
+    if (partner != nullptr)
+        partner->Refresh();
     return result;
 }
 
@@ -215,6 +217,8 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     dc.DrawRectangle(0, 0, size.x, size.y);
 
     int states = state_handler.states();
+    if (partner != nullptr && !partner->IsEnabled())
+        states = StateColor::Disabled;
     dc.SetBrush(wxBrush(background_color.colorForStates(states)));
 
     dc.SetPen(wxPen(border_color.colorForStates(states)));
