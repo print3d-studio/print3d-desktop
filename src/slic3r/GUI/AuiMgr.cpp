@@ -71,6 +71,7 @@ wxAuiPaneInfo AuiMgr::sidebar_pane_info()
         .Name("sidebar")
         .Left()
         .CloseButton(false)
+        .CaptionVisible(false) // printed: no drag strip above the panel
         .TopDockable(false)
         .BottomDockable(false)
         .BestSize(wxSize(39 * wxGetApp().em_unit(), 90 * wxGetApp().em_unit()));

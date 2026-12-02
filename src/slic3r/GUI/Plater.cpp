@@ -8102,6 +8102,8 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
 
         // Keep tracking the current sidebar size, by storing it using `best_size`, which will be stored
         // in the config and re-applied when the app is opened again.
+        // printed: a saved layout brings the drag strip back; keep it off.
+        m_aui_mgr.GetPane(this->sidebar).CaptionVisible(false);
         m_aui_mgr.track_docked_size(this->sidebar);
 
         // Hide sidebar initially, will re-show it after initialization when we got proper window size
@@ -8750,6 +8752,7 @@ void Plater::priv::update_sidebar(bool force_update) {
 void Plater::priv::reset_window_layout()
 {
     m_aui_mgr.LoadPerspective(m_default_window_layout, false);
+    m_aui_mgr.GetPane(this->sidebar).CaptionVisible(false);
     // Loading a layout docks and hides every pane it does not list, and the default layout lists no
     // dock panes: a floating dock pane is docked again, like the rest of the window.
     for (const auto& [window, dock_pane] : m_dock_panes)
