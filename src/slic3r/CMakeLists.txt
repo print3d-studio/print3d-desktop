@@ -803,6 +803,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedKeychain.cpp
     Utils/PrintedKeychain.hpp
     Utils/PrintedCamera.hpp
+    Utils/PrintedFinder.cpp
+    Utils/PrintedFinder.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
     Utils/PrintedMcp.cpp

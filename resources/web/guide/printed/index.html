@@ -71,11 +71,10 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
   <div class="box">
     <div class="stag">STEP 2 OF 4</div>
     <div class="hero">CONNECT YOUR PRINTER</div>
-    <div class="ld">printed talks to your printer over your home Wi-Fi. You will need three things from the printer's own screen.</div>
+    <div class="ld">printed talks to your printer over your home Wi-Fi and finds it by itself. You will need two things from the printer's own screen.</div>
     <div class="need">
       <div><b>1</b><span>Turn on <strong>LAN Only Mode</strong> and <strong>Developer Mode</strong> in the printer's network settings.</span></div>
-      <div><b>2</b><span>Note the printer's <strong>IP address</strong> from the same screen.</span></div>
-      <div><b>3</b><span>Note its <strong>access code</strong>. You type it into printed yourself.</span></div>
+      <div><b>2</b><span>Note its <strong>access code</strong> from the same screen. You type it into printed yourself.</span></div>
     </div>
     <div class="fine">This turns off the printer maker's own app for that printer.</div>
     <div class="pair"><div class="alt" data-pick="connect" data-val="0">Later</div><div class="go" data-pick="connect" data-val="1">Connect After Setup<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -117,7 +116,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
 //   user_guide_finish      write the profile and close
 // Connect Your Printer and Bring Your AI are choices made here and carried out right after the
 // wizard closes (user_guide_finish carries printed_connect / printed_ai): the Printer page's own
-// connect screen takes the address and access code, and printed adds itself to Claude.
+// connect screen finds the printer and takes the access code, and printed adds itself to Claude.
 (function(){
   var SHORT = {"Bambu Lab X2D":"X2D", "Bambu Lab A1 mini":"A1 mini"};
   var IMG   = {"Bambu Lab X2D":"x2d.svg", "Bambu Lab A1 mini":"a1mini.svg"};

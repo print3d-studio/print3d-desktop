@@ -158,76 +158,158 @@
     '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(91,227,138,.9),0 10px 30px rgba(91,227,138,.28);cursor:pointer;border:none;font-family:Inter,sans-serif}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
     '#p3-connect .msg{font-size:13px;color:#A3A9AD;min-height:18px}' +
-    '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}';
+    '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}' +
+    '#p3-connect .row.one{grid-template-columns:1fr}' +
+    '#p3-connect .found{display:flex;flex-direction:column;gap:8px;width:100%}' +
+    '#p3-connect .fnd{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:8px 14px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);cursor:pointer}' +
+    '#p3-connect .fnd svg{width:44px;height:44px;flex-shrink:0}' +
+    '#p3-connect .fnd .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}' +
+    '#p3-connect .fnd b{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#p3-connect .fnd .tx span{font-size:12px;color:#A3A9AD}' +
+    '#p3-connect .fnd.on{border-color:rgba(91,227,138,0.75);background:rgba(91,227,138,0.07)}' +
+    '#p3-connect .fnd.no{opacity:.5;cursor:default}' +
+    '#p3-connect .fnd .nt{font-size:11.5px;color:#A3A9AD;white-space:nowrap}' +
+    '#p3-connect .fnd .nt.am{color:#F5B759}' +
+    '#p3-connect .look{font-size:13px;color:#A3A9AD;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,0.28);text-wrap:balance}' +
+    '#p3-connect .alt{font-size:13px;color:#5BE38A;cursor:pointer;margin-top:-4px}' +
+    '#p3-connect .alt:empty{display:none}';
   var MODELS = [["x2d", "Bambu Lab X2D"], ["a1mini", "Bambu Lab A1 mini"]];
+  // The maker's model codes, as a printer gives them when it announces itself on the network.
+  // [printed's model or "" when this version does not work with it yet, name to show].
+  var CODES = { "N6": ["x2d", "X2D"], "N1": ["a1mini", "A1 mini"], "N2S": ["", "A1"], "C11": ["", "P1P"], "C12": ["", "P1S"], "C13": ["", "X1E"],
+    "3DPrinter-X1-Carbon": ["", "X1 Carbon"], "3DPrinter-X1": ["", "X1"], "O1D": ["", "H2D"], "O1S": ["", "H2S"], "N7": ["", "P2S"] };
   var ov = null, model = "", busy = false, everConnected = false, pickOnly = false;
+  // Printers heard on the network, the one picked (its serial), and whether the address is being typed.
+  var found = [], picked = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
+  function g(id) { return document.getElementById(id); }
   // Tell the app which printer it is, then load the page again so it draws that printer. The
   // pause lets the message reach the app before the page goes away.
   function finish() {
     fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" }) })
       .then(function () { setTimeout(function () { location.reload(); }, 500); });
   }
+  function chosen() { for (var i = 0; i < found.length; i++) if (found[i].serial === picked) return found[i]; return null; }
+  function known(p) { return CODES[p.model] || null; }
 
   function buildConnect() {
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
     var tiles = MODELS.map(function (m) { return '<div role="button" class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
-      '<div class="ld">Two switches on the printer\'s screen, then type the address and code it shows.</div>' +
-      '<div class="pick">Which printer is it?</div><div class="tiles">' + tiles + '</div>' +
+      '<div class="ld" id="p3-ld"></div>' +
       '<div class="hs"><b>1</b>Settings, then Network, then turn on LAN Only Mode</div>' +
       '<div class="hs"><b>2</b>Turn on Developer Mode</div>' +
-      '<div class="row"><label>Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
+      '<div class="pick" id="p3-fl">On your Wi-Fi</div><div class="found" id="p3-found"></div>' +
+      '<div class="pick" id="p3-tl">Which printer is it?</div><div class="tiles" id="p3-tiles">' + tiles + '</div>' +
+      '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
       '<label>Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
+      '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
       '<div class="warn">LAN Only Mode turns off Bambu\'s own app and cloud for this printer. printed works on your home network instead.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var t = e.target.closest(".tile");
-      if (t) { model = t.getAttribute("data-model"); var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === t); refresh(); }
+      if (t) { model = t.getAttribute("data-model"); refresh(); return; }
+      var f = e.target.closest(".fnd");
+      if (f && !f.classList.contains("no")) { picked = f.getAttribute("data-serial"); manual = false; manualByUser = false; var k = known(chosen() || {}); if (k) model = k[0]; refresh(); return; }
+      if (e.target.closest("#p3-alt")) { manual = !manual; manualByUser = manual; if (manual) picked = ""; refresh(); if (manual) g("p3-host").focus(); }
     });
-    ["p3-host", "p3-code"].forEach(function (id) { document.getElementById(id).addEventListener("input", refresh); });
-    document.getElementById("p3-go").addEventListener("click", connect);
+    ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
+    g("p3-go").addEventListener("click", connect);
     refresh();
     ov.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
   }
-  function refresh() {
-    var host = document.getElementById("p3-host").value.trim(), code = document.getElementById("p3-code").value.trim();
-    var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
-    document.getElementById("p3-go").classList.toggle("off", !ok);
-    if (pickOnly) { document.getElementById("p3-msg").textContent = ""; return; }
-    // Say what is still missing, so a greyed-out button is never a puzzle.
-    if (!busy) document.getElementById("p3-msg").textContent = ok ? "" : (!model ? "Pick your printer above." : !host ? "Type the printer's address." : "Type the access code.");
+  // The list of printers heard on the network.
+  function drawFound() {
+    var usable = found.filter(function (p) { var k = known(p); return !k || k[0]; });
+    // One printer that works with printed and nothing chosen yet: that is the one.
+    if (!picked && !manual && usable.length === 1) { picked = usable[0].serial; var k1 = known(usable[0]); if (k1) model = k1[0]; }
+    var waited = lookedSince && Date.now() - lookedSince > 8000;
+    var html = found.map(function (p) {
+      var k = known(p), unsupported = k && !k[0], m = k ? k[1] : "";
+      var title = p.name || (m ? "Bambu Lab " + m : "Printer");
+      var sub = (m && p.name ? m + " · " : "") + p.host;
+      var note = unsupported ? '<span class="nt">Not supported yet</span>' : (!p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
+      var pic = (k && k[0] && (window.P3D_PRINTERS || {})[k[0]]) || "";
+      return '<div role="button" tabindex="0" class="fnd' + (p.serial === picked ? " on" : "") + (unsupported ? " no" : "") + '" data-serial="' + esc(p.serial) + '">' + pic +
+        '<div class="tx"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' + note + '</div>';
+    }).join("");
+    if (!found.length) html = '<div class="look">' + (waited ? "No printer found yet. Check it is switched on and on this Wi-Fi, or type its address below." : "Looking for printers on your Wi-Fi") + '</div>';
+    g("p3-found").innerHTML = html;
+    // Nothing heard after a while: offer the address field without being asked.
+    if (!found.length && waited && !manualByUser) manual = true;
   }
-  function error(text) { var e = document.getElementById("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
+  function refresh() {
+    if (!pickOnly) drawFound();
+    var c = chosen(), k = c ? known(c) : null;
+    var needModel = pickOnly || manual || (c && !k);
+    var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model);
+    g("p3-tl").style.display = needModel && !pickOnly ? "" : "none";
+    g("p3-tiles").style.display = needModel ? "" : "none";
+    g("p3-fl").style.display = pickOnly ? "none" : "";
+    g("p3-found").style.display = pickOnly ? "none" : "";
+    g("p3-hl").style.display = manual ? "" : "none";
+    g("p3-row").classList.toggle("one", !manual);
+    g("p3-alt").style.display = pickOnly ? "none" : "";
+    g("p3-alt").textContent = manual ? (found.length ? "Pick it from the list instead" : "") : "Type the address instead";
+    g("p3-ld").textContent = manual ? "Two switches on the printer's screen, then type the address and code it shows." : "Two switches on the printer's screen, then type the access code it shows.";
+    var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
+    var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
+    g("p3-go").classList.toggle("off", !ok);
+    if (pickOnly) { g("p3-msg").textContent = ""; return; }
+    // Say what is still missing, so a greyed-out button is never a puzzle.
+    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (found.length ? "Pick your printer above." : "")) : !model ? "Pick which printer it is." : "Type the access code.");
+  }
+  function error(text) { var e = g("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {
     if (pickOnly) { if (model) finish(); return; }
     if (busy || !model) return;
     error("");
-    fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: document.getElementById("p3-host").value, code: document.getElementById("p3-code").value }) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); document.getElementById("p3-msg").textContent = "Connecting to the printer"; }); });
+    var c = chosen(), host = manual ? g("p3-host").value : (c ? c.host : "");
+    fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: host, code: g("p3-code").value }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); g("p3-msg").textContent = "Connecting to the printer"; }); });
+  }
+  // The app's answer to "printed_find": every printer heard so far.
+  window.P3DFound = function (list) {
+    found = (list || []).filter(function (p) { return p && p.serial && p.host; });
+    if (picked && !chosen()) picked = "";
+    if (ov && ov.style.display !== "none" && !busy) refresh();
+  };
+  // Keep the app listening for as long as the screen is asking for a printer.
+  function looking(on) {
+    if (on && !findTimer) {
+      lookedSince = Date.now();
+      var ask = function () { if (window.P3DBridge) window.P3DBridge.post("printed_find"); if (ov && ov.style.display !== "none" && !busy && !found.length) refresh(); };
+      ask(); findTimer = setInterval(ask, 4000);
+    } else if (!on && findTimer) { clearInterval(findTimer); findTimer = null; }
   }
   function onLink(link, info) {
     if (!ov) return;
     if (link.state === "connected") {
       if (busy) { busy = false; finish(); }
       everConnected = true;
-      document.getElementById("p3-code").value = "";
+      g("p3-code").value = "";
     }
-    if (link.state === "failed" && busy) { busy = false; error(link.error); document.getElementById("p3-msg").textContent = ""; refresh(); }
+    if (link.state === "failed" && busy) { busy = false; error(link.error); g("p3-msg").textContent = ""; refresh(); }
     // Shown until a printer is set up, and again if the saved one has never answered this session
     // with an access code problem, so the code can be typed again.
     var show = !link.configured || busy || (!everConnected && link.state === "failed" && /access code/i.test(link.error || ""));
-    if (show && !link.configured === false && !busy && link.state === "failed") { error(link.error); if (info && info.host) document.getElementById("p3-host").value = info.host; if (info && info.model) { model = info.model; var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model); } }
+    if (show && link.configured && !busy && link.state === "failed") {
+      error(link.error);
+      // The saved printer: its address is known, so show it typed in.
+      if (info && info.host && !picked && !g("p3-host").value) { g("p3-host").value = info.host; manual = true; manualByUser = true; }
+      if (info && info.model) model = info.model;
+      refresh();
+    }
     // Connected, but the app does not know which printer it is (an earlier setup was cut short).
     pickOnly = !show && link.configured && link.state === "connected" && !(info && info.model);
     ov.classList.toggle("pickonly", pickOnly);
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : "CONNECT YOUR PRINTER";
-    ov.querySelector(".pick").style.display = pickOnly ? "none" : "";
-    document.getElementById("p3-go").textContent = pickOnly ? "Continue" : "Connect";
-    if (pickOnly) refresh();
+    g("p3-go").textContent = pickOnly ? "Continue" : "Connect";
     ov.style.display = (show || pickOnly) ? "flex" : "none";
+    looking(show && !pickOnly);
+    if (show || pickOnly) refresh();
   }
 
   function start() {

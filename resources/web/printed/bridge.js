@@ -8,7 +8,7 @@
 //   page -> app   window.wx.postMessage({command, data}): printed_hello, printed_connect,
 //                 printed_finish, printed_forget, printed_publish, printed_save
 //                 printed_send_upload, printed_send_cancel, printed_send_close (send.html)
-//   app -> page   P3DBridge.recv({type: init | link | report | action | send, ...})
+//   app -> page   P3DBridge.recv({type: init | link | report | action | send | found, ...})
 (function () {
   "use strict";
   var store = {}, info = { model: "", ams: true, host: "", configured: false };
@@ -103,6 +103,7 @@
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
+      else if (m.type === "found") { if (typeof window.P3DFound === "function") window.P3DFound(m.printers || []); }
     },
     post: post,
     link: function () { return link; },

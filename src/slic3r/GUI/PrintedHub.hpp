@@ -16,6 +16,7 @@ class wxWindow;
 
 namespace Slic3r {
 
+class PrintedFinder;
 class PrintedLink;
 class PrintedUpload;
 
@@ -97,6 +98,11 @@ private:
     nlohmann::json info_json() const;
 
     void start_upload();
+
+    // Printers heard announcing themselves on the local network while a setup screen is asking
+    // ("printed_find"): [{host, serial, model, name, lan_only}], newest notice per serial number.
+    std::unique_ptr<PrintedFinder> m_finder;
+    nlohmann::json                 m_found = nlohmann::json::array();
 
     std::unique_ptr<PrintedLink> m_link;
     std::shared_ptr<PrintedUpload> m_upload;

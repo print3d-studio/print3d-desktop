@@ -1,5 +1,7 @@
 #include "PrintedHub.hpp"
 
+#include "slic3r/Utils/PrintedFinder.hpp"
+
 #include "GUI.hpp"
 #include "PrintedApi.hpp"
 #include "Widgets/WebView.hpp"
@@ -243,6 +245,32 @@ void PrintedHub::on_message(const std::string& text)
         // Sync: ask the printer to say everything again (spools, state). Only a question.
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+    } else if (command == "printed_find") {
+        // A setup screen is showing: listen for printers announcing themselves for a while
+        // longer (the screen asks again every few seconds while it is open), and say what
+        // has been heard so far.
+        if (!m_finder) {
+            m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
+                on_gui([this, p] {
+                    const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only}};
+                    for (auto& known : m_found) {
+                        if (text_of(known, "serial") == p.serial) {
+                            if (known == entry)
+                                return; // nothing new
+                            known = entry;
+                            broadcast({{"type", "found"}, {"printers", m_found}});
+                            return;
+                        }
+                    }
+                    if (m_found.size() >= 16)
+                        return;
+                    m_found.push_back(entry);
+                    broadcast({{"type", "found"}, {"printers", m_found}});
+                });
+            });
+        }
+        m_finder->listen(20);
+        broadcast({{"type", "found"}, {"printers", m_found}});
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
         const std::string code = trimmed(text_of(data, "code"));
