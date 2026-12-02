@@ -188,7 +188,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (Date.now() - lastSet < 2500) return;
     var nz = /([0-9.]+) nozzle/.exec(lists.printer);
     var base = ($("pm").getAttribute("data-model") || "").replace(/^Bambu Lab /, "");
-    $("pm").textContent = base + (nz ? (base ? " \u00b7 " : "") + nz[1] + " mm nozzle" : "");
+    $("pm").textContent = base + (nz ? (base ? " \u00b7 " : "") + nz[1] + " mm" : "");
     $("plname").textContent = lists.plate.replace(/ Plate$/, "") || "Build plate";
     $("plimg").src = plateImg(lists.plate);
     $("pmenu").innerHTML = lists.printers.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.printer ? " on" : "") + '" data-printer="' + esc(n) + '">' + esc(shortPrinter(n)) + CK + '</div>'; }).join("");
