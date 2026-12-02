@@ -231,7 +231,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else if (!known) block = "Checking your printer.";
     else if (busy) block = "Your printer is busy. Send this when it has finished.";
     else if (!fils.length) block = "This plate has nothing to print.";
-    else if (!slots.length && fils.length > 1) block = "This print uses " + fils.length + " filaments, and no filament box was found on your printer.";
+    else if (!slots.length && fils.length > 1) block = "This print uses " + fils.length + " filaments, and no AMS was found on your printer.";
     else if (slots.length && fils.some(function(f){ return asked[f.index] !== undefined && picks[f.index] === asked[f.index] && !slots.some(function(x){ return x.n === asked[f.index]; }); })) block = "Slot A" + (asked[fils.filter(function(f){ return asked[f.index] !== undefined && !slots.some(function(x){ return x.n === asked[f.index]; }); })[0].index] + 1) + " has no spool in it. Pick another.";
     else if (slots.length && fils.some(function(f){ return picks[f.index] === undefined; })) block = "Pick a spool for each filament.";
     if (!block && slots.length && fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return sel && kind(sel.type) !== kind(f.type); }))

@@ -81,7 +81,7 @@
       msg.print.target = n === 0 ? box : n; msg.print.slot_id = tray;
     } else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
     window.__p3dEnv.publish(JSON.stringify(msg));
-    boxNote = load ? "Loading " + slot + ". The nozzle heats, then the filament feeds. About two minutes." : "Unloading " + slot + ".";
+    boxNote = load ? "Loading " + slot + ". This takes about two minutes." : "Unloading " + slot + ".";
     boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxHot = false;
     lastBox = ""; showBox(s);
   }

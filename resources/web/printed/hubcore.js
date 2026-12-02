@@ -16,6 +16,8 @@
  */
 (function (root) {
   "use strict";
+  // What the filament unit on the printer is called in alerts: its own name once the printer has said which it is.
+  var boxName = "AMS";
 
   var env = root.__p3dEnv || {};
   var now = function () { return env.now ? env.now() : Date.now() / 1000; };
@@ -126,7 +128,7 @@
     var level = sev <= 2 ? "serious" : sev === 3 ? "warning" : "info";
     var box = "ABCD".charAt(unit) || "", slot = 0;
     if (w.length === 4 && /^2[0-3]00$/.test(w[1])) slot = parseInt(w[1].charAt(1), 10) + 1;
-    var where = mod === "07" ? (slot ? "Slot " + box + slot : "Filament box " + box) : (slot ? "Slot " + slot : "The filament box");
+    var where = mod === "07" ? (slot ? "Slot " + box + slot : boxName + " " + box) : (slot ? "Slot " + slot : "The " + boxName);
     if (w.length === 2) {
       if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
       return { title: "Print stopped with an error", detail: "The printer could not finish the print.", clears: "Check the printer screen to clear it.", level: "serious" };
@@ -162,11 +164,11 @@
         if (slot && (last === "0002")) return say("Slot is empty", where + " has no filament. Load a spool.", "Clears when you load filament.");
         if (slot && (last === "0003" || last === "0004")) return say("Filament may have snapped", where + ": the filament looks broken on its way to the print head. Pull it out and reload it.");
         if (slot && last === "0005") return say("Filament ran out", where + " is empty and the old filament did not clear cleanly. Check the print head for a stuck piece, then load a new spool.", "Clears when you load filament.");
-        if (n2 >= 0x6000 && n2 <= 0x6300) return say("Spool is tangled or stuck", where.replace(/^Filament box/, "A slot in filament box") + ": the filament is hard to pull. Look for a tangle on the spool.");
-        if ((n2 >= 0x1000 && n2 <= 0x1300) || part === "0100") return say("Filament is slipping", "The filament box cannot grip the filament. Check the spool turns freely and the filament end is not chewed up.");
-        if (part === "5000") return say("Filament box is not answering", "The printer lost contact with the filament box. Check its cable.");
+        if (n2 >= 0x6000 && n2 <= 0x6300) return say("Spool is tangled or stuck", (slot ? where : "A slot in " + where.replace(/^The /, "the ")) + ": the filament is hard to pull. Look for a tangle on the spool.");
+        if ((n2 >= 0x1000 && n2 <= 0x1300) || part === "0100") return say("Filament is slipping", "The " + boxName + " cannot grip the filament. Check the spool turns freely and the filament end is not chewed up.");
+        if (part === "5000") return say(boxName + " is not answering", "The printer lost contact with the " + boxName + ". Check its cable.");
         if (part === "5500") return say("Filament tube is connected wrong", "The tube between the print head and the filament buffer is in the wrong place. Reconnect it.");
-        if (part === "5600") return say("Filament box is cooling after drying", "Wait for it to cool before loading or unloading.", "Clears by itself.");
+        if (part === "5600") return say(boxName + " is cooling after drying", "Wait for it to cool before loading or unloading.", "Clears by itself.");
       }
       if (mod === "0C") {
         if (part === "0300" && w[2] === "0003" && w[3] === "0008") return say("The print may have failed", "The camera thinks the print has turned to spaghetti. Look at Live View and stop the print if it has.", "Clears when the print ends or you resume.");
@@ -196,8 +198,8 @@
     var t = {
       "03": ["Printer reported a problem", "Something with heating, fans or movement."],
       "05": ["Printer reported a problem", "Something with storage, Wi-Fi or the camera."],
-      "07": ["Filament box problem", where + " needs a look."],
-      "12": ["Filament box problem", where + " needs a look."],
+      "07": [boxName + " problem", where + " needs a look."],
+      "12": [boxName + " problem", where + " needs a look."],
       "18": ["Filament dryer problem", "The filament dryer reported a fault."],
       "08": ["Print head problem", "The print head reported a fault."],
       "0C": ["Camera spotted a problem", "The printer camera flagged the print."]
@@ -562,7 +564,8 @@
           idx: tray.tray_info_idx === undefined ? null : tray.tray_info_idx
         });
       });
-      // kind: which filament box it is, as the printer says (1 AMS, 2 AMS Lite, 3 AMS 2 Pro, 4 AMS HT)
+      // kind: which filament unit it is, as the printer says (1 AMS, 2 AMS Lite, 3 AMS 2 Pro, 4 AMS HT)
+      if (u === 0 && typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) boxName = ({ 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" })[parseInt(unit.info.slice(-1), 16) & 0xF] || "AMS";
       if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp), kind: (typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) ? (parseInt(unit.info.slice(-1), 16) & 0xF) : null };
     });
     var vt = p.vt_tray;
