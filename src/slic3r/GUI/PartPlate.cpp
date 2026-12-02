@@ -8855,7 +8855,10 @@ void PartPlateList::init_bed_type_info()
         pc_part2 = BedTextureInfo::TexturePart(45, -14.5, 70, 8, "bbl_bed_pc_left_bottom.svg");
         if (bottom_texture_end_name.size() > 0 && bottom_rect[2] > 0.f) {
             std::string pc_part2_name = "bbl_bed_pc_bottom_" + bottom_texture_end_name + ".svg";
-            pc_part2                  = BedTextureInfo::TexturePart(bottom_rect[0], bottom_rect[1], bottom_rect[2], bottom_rect[3], pc_part2_name);
+            // printed: only if that strip was drawn; otherwise the cool plates keep their standard strip
+            // (a missing file left the plate with no strip at all).
+            if (boost::filesystem::exists(boost::filesystem::path(resources_dir()) / "images" / pc_part2_name))
+                pc_part2 = BedTextureInfo::TexturePart(bottom_rect[0], bottom_rect[1], bottom_rect[2], bottom_rect[3], pc_part2_name);
         }
 
         // printed: one label strip per kind of surface, so every plate's strip is the same size.

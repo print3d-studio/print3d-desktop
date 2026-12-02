@@ -231,8 +231,18 @@ void printed_set_easy(bool on)
     tell_panel();
 }
 
+namespace {
+// The build plate chosen before a change of printer: the slicer's plate list is per printer and
+// a switch can land on another plate without anyone choosing it.
+BedType plate_before_switch = btDefault;
+}
+
 void printed_easy_before_switch()
 {
+    plate_before_switch = btDefault;
+    if (Plater* p = plater(); p != nullptr)
+        if (PartPlate* current = p->get_partplate_list().get_curr_plate(); current != nullptr)
+            plate_before_switch = current->get_bed_type(true);
     if (!printed_easy_on())
         return;
     Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
@@ -244,7 +254,12 @@ void printed_easy_before_switch()
 }
 
 void printed_easy_after_switch(bool keep_quality)
-{
+{    // Put the build plate back if the switch moved it (and the new printer takes that plate).
+    if (!keep_quality && plate_before_switch != btDefault && *plate_name(plate_before_switch) != 0)
+        if (Plater* p = plater(); p != nullptr)
+            if (PartPlate* current = p->get_partplate_list().get_curr_plate(); current != nullptr && current->get_bed_type(true) != plate_before_switch)
+                printed_set_build_plate(plate_name(plate_before_switch));
+
     if (printed_easy_on())
         apply(!keep_quality);
     tell_panel();
