@@ -133,6 +133,54 @@
     }
     if ((mod === "07" || mod === "12") && slot && w[3] === "0001")
       return { title: "Filament ran out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
+    // printed's own plain wording, by the part of the printer a code names (its second block).
+    // Each entry: what happened, then what to do. Codes not listed fall through to the general lines.
+    if (w.length === 4) {
+      var part = w[1], n2 = parseInt(part, 16);
+      var say = function (title, detail, clears) { return { title: title, detail: detail, clears: clears || "Check the printer screen to clear it.", level: level }; };
+      if (mod === "03") {
+        if (part === "9600") return say("Front door is open", "The printer noticed its door open. Close it; if the print paused, resume it.", "Clears when the door is closed.");
+        if (part === "9700") return say("Top cover is open", "The printer noticed its top cover open. Put it back; if the print paused, resume it.", "Clears when the cover is back.");
+        if (part === "9800" || part === "9900") return say("Side window is open", "A side window looks open. Close it; if the print paused, resume it.", "Clears when it is closed.");
+        if (part === "0100" || part === "A400") return say("Bed heating problem", "The bed is not reaching or holding its temperature. Let it cool, then try again; if it repeats the bed heater or its sensor needs a look.");
+        if (part === "0200" || part === "1E00" || (n2 >= 0xB000 && n2 <= 0xB600)) return say("Nozzle heating problem", "A nozzle is not reaching or holding its temperature. Check the nozzle is seated and its cables are plugged in.");
+        if (part === "0900") return say("Filament is not feeding", "The print head is struggling to push filament. Look for a tangle on the spool, a clogged nozzle, or filament stuck in the head.");
+        if (part === "0D00" || part === "2D00" || part === "4A00" || part === "2000") return say("Bed or homing check failed", "The printer could not find the bed or level it. Seat the build plate properly and clear anything on or under the bed, then try again.");
+        if (part === "2C00") return say("Something is under the bed", "The printer felt an obstacle under the bed. Remove it before printing.");
+        if (part === "0A00" || part === "0B00" || part === "0C00" || part === "1B00") return say("Bed sensor problem", "A bed sensor is reading wrong. Clear any stray filament around the bed, then restart the printer.");
+        if (["0300", "0400", "1700", "3100", "3200", "3300", "3500", "3600", "3900", "3A00", "3C00", "3D00", "3E00"].indexOf(part) >= 0) return say("A fan is slow or stopped", "One of the printer's fans is not spinning as it should. Look for stray filament in it and check its plug.");
+        if (part === "0600" || part === "0700" || part === "0800" || part === "E500") return say("Movement problem", "A motor is not moving as it should. Check nothing is blocking the print head or the bed, then restart the printer.");
+        if (part === "1000" || part === "1100") return say("A belt may be loose", "The printer's vibration check came back low. The belts may need tightening.");
+        if (part === "1200") return say("Print head cover came off", "The front cover of the print head is off. Put it back on.");
+        if (n2 >= 0x9000 && n2 <= 0x9400) return say("Chamber heating problem", "The chamber is not heating as expected. Close the door and top cover; if it repeats the chamber heater needs a look.");
+        if (part === "A100" || part === "A700" || part === "AD00" || (n2 >= 0xAB00 && n2 <= 0xAB09)) return say("It is too hot inside", "The inside of the printer is hot, which can clog the nozzle with PLA. Open the door or top cover to let heat out.");
+        if (n2 >= 0x4100 && n2 <= 0x4200) return say("Power problem", "The printer reported a power fault. Turn it off, check the cables, and turn it back on.");
+      }
+      if (mod === "07" || mod === "12") {
+        var last = w[3];
+        if (slot && w[2] === "0001" && /^008[1-6]$/.test(last)) return say("Spool tag could not be read", where + ": the printer could not read the spool's tag. Fine for spools without one; set the filament type by hand.", "Clears when the spool is changed or set by hand.");
+        if (slot && (last === "0002")) return say("Slot is empty", where + " has no filament. Load a spool.", "Clears when you load filament.");
+        if (slot && (last === "0003" || last === "0004")) return say("Filament may have snapped", where + ": the filament looks broken on its way to the print head. Pull it out and reload it.");
+        if (slot && last === "0005") return say("Filament ran out", where + " is empty and the old filament did not clear cleanly. Check the print head for a stuck piece, then load a new spool.", "Clears when you load filament.");
+        if (n2 >= 0x6000 && n2 <= 0x6300) return say("Spool is tangled or stuck", where.replace(/^Filament box/, "A slot in filament box") + ": the filament is hard to pull. Look for a tangle on the spool.");
+        if ((n2 >= 0x1000 && n2 <= 0x1300) || part === "0100") return say("Filament is slipping", "The filament box cannot grip the filament. Check the spool turns freely and the filament end is not chewed up.");
+        if (part === "5000") return say("Filament box is not answering", "The printer lost contact with the filament box. Check its cable.");
+        if (part === "5500") return say("Filament tube is connected wrong", "The tube between the print head and the filament buffer is in the wrong place. Reconnect it.");
+        if (part === "5600") return say("Filament box is cooling after drying", "Wait for it to cool before loading or unloading.", "Clears by itself.");
+      }
+      if (mod === "0C") {
+        if (part === "0300" && w[2] === "0003" && w[3] === "0008") return say("The print may have failed", "The camera thinks the print has turned to spaghetti. Look at Live View and stop the print if it has.", "Clears when the print ends or you resume.");
+        if (part === "0300") return say("First layer check problem", "The printer could not check the first layer properly. Have a look at it yourself.");
+        if (part === "0100" || part === "0200") return say("Print head scanner problem", "The scanner on the print head is not working. Printing continues without its checks.");
+        if (part === "0400") return say("Camera problem", "The printer's overhead camera is not working. Restart the printer.");
+      }
+      if (mod === "05" && part === "0100") {
+        if (w[3] === "0002") return say("Live View camera is not connected", "The printer cannot reach its own camera. Restart it; if it repeats the camera cable needs a look.");
+        if (w[2] === "0003") return say("Recording storage problem", "The printer cannot record video or timelapses: its memory card is missing, full or read-only. Printing is not affected.");
+      }
+      if (mod === "05" && part === "0200") return { title: "Printer has no internet", detail: "The printer could not reach the internet. That is normal in LAN Only mode and does not affect printed.", clears: "Nothing to do.", level: "info" };
+    }
+
     // The system group (05) says which part it is in its second block.
     if (mod === "05" && w.length === 4) {
       var sys = {
