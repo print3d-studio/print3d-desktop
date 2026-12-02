@@ -23,10 +23,10 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .prn .n{font-size:15.5px;font-weight:600}.prn .s{font-size:12.5px;color:var(--mu);margin-top:3px}
 .st{font-size:12.5px;margin-top:5px;display:flex;align-items:center;gap:6px;color:#D0D4D7}
 .st i{width:7px;height:7px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr)}.st.off i{background:var(--dim);box-shadow:none}
-.pick{margin-top:14px}
-.pick .q{font-size:13px;color:#D0D4D7;margin-bottom:8px}
+.pick{margin-top:12px}
+.pick .q{font-size:13px;color:#D0D4D7;margin-bottom:7px}
 .seg{display:grid;gap:8px}.seg.c2{grid-template-columns:1fr 1fr}.seg.c3{grid-template-columns:1fr 1fr 1fr}
-.opt{height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:500;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer;white-space:nowrap}
+.opt{height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:500;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer;white-space:nowrap}
 .opt:hover{border-color:rgba(255,255,255,0.3)}
 .opt.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.7);color:#F4F5F5}
 /* filament */
@@ -42,7 +42,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:17px;background:var(--sunk);border:1px solid var(--hl)}
 .mode div{height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--mu);cursor:pointer;border:1px solid transparent}
 .mode div.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.7);color:#6EF09A}
-.tip{margin-top:14px;padding-left:12px;border-left:2px solid var(--gr);font-size:13px;color:#D0D4D7;line-height:1.45;text-wrap:balance}
+.tip{margin-top:12px;min-height:38px;padding-left:12px;border-left:2px solid var(--gr);font-size:13px;color:#D0D4D7;line-height:1.45;text-wrap:balance}
 .sl{margin-top:12px;font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.06em;color:var(--gr)}
 .grow{flex:1 0 auto}
 .hide{display:none!important}
@@ -64,11 +64,13 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   </div>
 
   <div class="glass card grow">
-    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Auto</div><div role="button" tabindex="0" data-mode="expert">Manual</div></div>
-    <div class="pick" style="margin-top:16px"><div class="q">How tough does it need to be?</div>
-      <div class="seg c3" data-group="tough"><div role="button" tabindex="0" class="opt" data-v="show">For show</div><div role="button" tabindex="0" class="opt on" data-v="everyday">Everyday</div><div role="button" tabindex="0" class="opt" data-v="beating">Heavy duty</div></div></div>
-    <div class="pick"><div class="q">How should it look?</div>
-      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="fast">Quick draft</div><div role="button" tabindex="0" class="opt on" data-v="normal">Normal</div><div role="button" tabindex="0" class="opt" data-v="fine">Showpiece</div></div></div>
+    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Auto</div><div role="button" tabindex="0" data-mode="expert">Advanced</div></div>
+    <div class="pick" style="margin-top:14px"><div class="q">How should it look?</div>
+      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="test">Test print</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="perfect">Perfect</div></div></div>
+    <div class="pick"><div class="q">How fast do you need it?</div>
+      <div class="seg c3" data-group="speed"><div role="button" tabindex="0" class="opt" data-v="fast">Fast</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="norush">No rush</div></div></div>
+    <div class="pick"><div class="q">How strong does it need to be?</div>
+      <div class="seg c3" data-group="strong"><div role="button" tabindex="0" class="opt" data-v="display">Display</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="extra">Extra strong</div></div></div>
     <div class="pick"><div class="q">Does any part hang in mid-air?</div>
       <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes, add supports</div></div></div>
     <div class="tip" id="tip"></div>
@@ -82,11 +84,13 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"Bambu Lab X2D", a1mini:"Bambu Lab A1 mini"};
   var TIPS = {
-    tough: { show: "For show uses the least filament, for things that only need to look right.", everyday: "Everyday suits most prints.", beating: "Heavy duty adds walls and fill, for parts that hold weight or get knocked about." },
-    look: { fast: "Quick draft prints thick layers: done soonest, with lines you can see.", normal: "Normal is the everyday choice.", fine: "Showpiece prints thin layers: smoothest, and it takes the longest." },
-    supports: { auto: "Supports hold up anything that would print in mid-air. They snap off afterwards.", off: "No supports. Right for shapes that sit flat and have no overhangs." }
+    look: { test: "Test print: rough and quick, to check the size and fit before you print the real one.", balanced: "Balanced: clean enough for almost anything. The everyday choice.", perfect: "Perfect: show quality. Thin layers you can barely see, for gifts and things on display." },
+    speed: { fast: "Fast: done sooner, with a little less polish.", balanced: "Balanced: a sensible pace for the look you picked.", norush: "No rush: slower and more careful, for the cleanest result. A test print is quick either way." },
+    strong: { display: "Display: light and quick, for things that sit on a shelf.", balanced: "Balanced: strong enough for everyday use.", extra: "Extra strong: thicker walls and more inside, for hooks, brackets and anything that carries weight." },
+    supports: { auto: "Supports hold up anything that would print in mid-air. They snap off afterwards.", off: "No supports. Right for shapes that sit flat with nothing overhanging." }
   };
-  var choice = { tough: "everyday", look: "normal", supports: "off", plate: "", slot: null }, last = "", lastSet = 0;
+  var GROUPS = ["look","speed","strong","supports"];
+  var choice = { look: "balanced", speed: "balanced", strong: "balanced", supports: "off", plate: "", slot: null }, last = "", lastSet = 0;
   function safe(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#3a3d40"; }
 
   function draw(){
@@ -109,7 +113,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
   function showChoice(){
-    ["tough","look","supports"].forEach(function(g){
+    GROUPS.forEach(function(g){
       var all = document.querySelectorAll('[data-group="' + g + '"] .opt');
       for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-v") === choice[g]);
     });
@@ -122,7 +126,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   window.P3DEasy = function(m){
     if (!m || Date.now() - lastSet < 700) return;
     choice.plate = /textured pei/i.test(m.plate || "") ? "Textured PEI" : /smooth pei/i.test(m.plate || "") ? "Smooth PEI" : "";
-    ["tough","look","supports"].forEach(function(g){ if (m[g]) choice[g] = m[g]; });
+    GROUPS.forEach(function(g){ if (m[g]) choice[g] = m[g]; });
     if (typeof m.spool === "number" && m.spool >= 0 && m.spool !== choice.slot) { choice.slot = m.spool; last = ""; draw(); }
     showChoice();
     var sl = $("sliced");
@@ -140,7 +144,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (m && m.getAttribute("data-mode") === "expert") P3DBridge.post("printed_easy", {set: "mode", value: "expert"});
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-  $("tip").textContent = TIPS.look.normal;
+  $("tip").textContent = TIPS.look.balanced;
   P3DBridge.watch(function(){ last = ""; draw(); P3DBridge.post("printed_easy", {get: true}); });
   setInterval(function(){ draw(); P3DBridge.post("printed_easy", {get: true}); }, 2000);
   showChoice();

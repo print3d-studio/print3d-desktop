@@ -37,8 +37,17 @@ void keep(const char* key, const std::string& value) { wxGetApp().app_config->se
 
 Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
 
-// The quality preset for "how it looks": named by layer height ("0.20mm Standard @BBL X2D").
-std::string quality_for(const std::string& look)
+// A kept answer, or the middle choice when it is not one of this question's (an older build's word).
+std::string answer_to(const char* key, const char* a, const char* c)
+{
+    const std::string v = kept(key, "balanced");
+    return v == a || v == c ? v : std::string("balanced");
+}
+
+// The quality preset for "how should it look" and "how fast do you need it". The presets are
+// named by layer height and kind ("0.20mm Standard @BBL X2D"): thinner layers look better and
+// take longer, and at the same height "High Quality" is the slower, cleaner one.
+std::string quality_for(const std::string& look, const std::string& speed)
 {
     PresetBundle& bundle = *wxGetApp().preset_bundle;
     std::vector<std::string> names;
@@ -54,13 +63,16 @@ std::string quality_for(const std::string& look)
         return std::string();
     };
     std::string name;
-    if (look == "fast")
+    if (look == "test")
         name = find("0.24mm", "Standard");
-    else if (look == "fine") {
-        name = find("0.12mm", "");
+    else if (look == "perfect") {
+        name = speed == "fast" ? find("0.16mm", "Standard") : speed == "norush" ? find("0.12mm", "") : find("0.16mm", "High Quality");
         if (name.empty())
             name = find("0.16mm", "");
-    }
+        if (name.empty())
+            name = find("0.12mm", "");
+    } else if (speed == "norush")
+        name = find("0.20mm", "High Quality");
     if (name.empty())
         name = find("0.20mm", "Standard");
     if (name.empty())
@@ -68,7 +80,7 @@ std::string quality_for(const std::string& look)
     return name;
 }
 
-// Puts the three answers into the slicer: the quality preset fresh from its file, then
+// Puts the answers into the slicer: the quality preset fresh from its file, then
 // strength and supports laid over it.
 void apply()
 {
@@ -80,16 +92,16 @@ void apply()
 
     // Drop the last answers' changes first, so switching quality never asks about them.
     bundle.prints.discard_current_changes();
-    const std::string quality = quality_for(kept("look", "normal"));
+    const std::string quality = quality_for(answer_to("look", "test", "perfect"), answer_to("speed", "fast", "norush"));
     if (!quality.empty() && quality != bundle.prints.get_selected_preset_name())
         tab->select_preset(quality);
 
     DynamicPrintConfig& cfg   = bundle.prints.get_edited_preset().config;
-    const std::string   tough = kept("tough", "everyday");
-    if (tough == "show") {
+    const std::string   strong = answer_to("strong", "display", "extra");
+    if (strong == "display") {
         cfg.set_key_value("wall_loops", new ConfigOptionInt(2));
         cfg.set_key_value("sparse_infill_density", new ConfigOptionPercent(10));
-    } else if (tough == "beating") {
+    } else if (strong == "extra") {
         cfg.set_key_value("wall_loops", new ConfigOptionInt(4));
         cfg.set_key_value("sparse_infill_density", new ConfigOptionPercent(30));
     }
@@ -125,7 +137,8 @@ std::string filament_for(const std::string& material)
 
 void tell_panel()
 {
-    json    state = {{"type", "easy"}, {"on", printed_easy_on()}, {"tough", kept("tough", "everyday")}, {"look", kept("look", "normal")},
+    json    state = {{"type", "easy"}, {"on", printed_easy_on()}, {"strong", answer_to("strong", "display", "extra")}, {"look", answer_to("look", "test", "perfect")},
+                     {"speed", answer_to("speed", "fast", "norush")},
                      {"supports", kept("supports", "off")}, {"spool", printed_easy_spool()}};
     Plater* p = plater();
     if (p != nullptr) {
@@ -229,11 +242,14 @@ void printed_easy_message(const json& data)
         }
         if (set == "plate") {
             printed_set_build_plate(value);
-        } else if (set == "tough" && (value == "show" || value == "everyday" || value == "beating")) {
-            keep("tough", value);
+        } else if (set == "strong" && (value == "display" || value == "balanced" || value == "extra")) {
+            keep("strong", value);
             apply();
-        } else if (set == "look" && (value == "fast" || value == "normal" || value == "fine")) {
+        } else if (set == "look" && (value == "test" || value == "balanced" || value == "perfect")) {
             keep("look", value);
+            apply();
+        } else if (set == "speed" && (value == "fast" || value == "balanced" || value == "norush")) {
+            keep("speed", value);
             apply();
         } else if (set == "supports" && (value == "auto" || value == "off")) {
             keep("supports", value);

@@ -67,6 +67,7 @@
 #include <string_view>
 #include "slic3r/GUI/Selection.hpp"
 #include "GLCanvas3D.hpp"
+#include "PrintedLayout.hpp"
 #include "SequentialPrintClearance.hpp"
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignSketchTool.hpp"   // Design tab: interactive 2D sketch tool
@@ -11216,7 +11217,7 @@ void GLCanvas3D::_render_main_toolbar()
         return;
 
     const Size cnv_size = get_canvas_size();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
 
     const float left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     m_main_toolbar.set_position(top, left);
@@ -11787,7 +11788,7 @@ void GLCanvas3D::_render_assemble_view_toolbar() const
     const Size cnv_size = get_canvas_size();
     const float gizmo_width = m_gizmos.get_scaled_total_width();
     const float separator_width = m_separator_toolbar.get_width();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width() + gizmo_width + separator_width);
 
@@ -12227,7 +12228,7 @@ void GLCanvas3D::_render_separator_toolbar_right() const
     const Size cnv_size = get_canvas_size();
     const float gizmo_width = m_gizmos.get_scaled_total_width();
     const float separator_width = m_separator_toolbar.get_width();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width() + gizmo_width + separator_width / 2);
 
@@ -12241,7 +12242,7 @@ void GLCanvas3D::_render_separator_toolbar_left() const
         return;
 
     const Size cnv_size = get_canvas_size();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width());
 
@@ -12285,7 +12286,7 @@ void GLCanvas3D::_render_collapse_toolbar() const
     GLToolbar& collapse_toolbar = this->collapse_toolbar();
 
     const Size cnv_size = get_canvas_size();
-    const float top  = 0.5f * (float)cnv_size.get_height();
+    const float top  = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
     const float left = side == CollapseSide::Right ? 0.5f * (float) cnv_size.get_width() - (float) collapse_toolbar.get_width() :
                                                      -0.5f * (float) cnv_size.get_width();
 

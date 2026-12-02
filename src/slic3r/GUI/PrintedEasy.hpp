@@ -16,8 +16,8 @@ namespace GUI {
 bool printed_easy_on();
 void printed_set_easy(bool on);
 
-// One message from the Easy panel: {get: true}, or {set: "plate" | "tough" | "look" |
-// "supports" | "spool" | "mode", value}. Each one is answered with the panel's state.
+// One message from the Easy panel: {get: true}, or {set: "plate" | "look" | "speed" |
+// "strong" | "supports" | "spool" | "mode", value}. Each one is answered with the panel's state.
 void printed_easy_message(const nlohmann::json& data);
 
 // The spool picked on the Easy panel (0 = A1), or -1 when none has been picked.
