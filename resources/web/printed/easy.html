@@ -125,12 +125,17 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   // What the app has chosen (plate, the three answers, the spool, the last slice), so the
   // panel always shows the truth. A click is not overwritten by an answer already on its way.
   function clock(sec){ sec = Math.max(0, Math.round(sec || 0)); var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); if (m === 60) { h += 1; m = 0; } return h ? h + "h " + m + "m" : Math.max(1, m) + "m"; }
-  var tipSet = false;
+  var tipSet = false, colourSent = false;
   window.P3DEasy = function(m){
     if (!m || Date.now() - lastSet < 700) return;
     choice.plate = /textured pei/i.test(m.plate || "") ? "Textured PEI" : /smooth pei/i.test(m.plate || "") ? "Smooth PEI" : "";
     GROUPS.forEach(function(g){ if (m[g]) choice[g] = m[g]; });
     if (typeof m.spool === "number" && m.spool >= 0 && m.spool !== choice.slot) { choice.slot = m.spool; last = ""; draw(); }
+    // Once per launch: show the model in the colour of the spool already picked.
+    if (!colourSent && typeof choice.slot === "number") {
+      var cx = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
+      if (cx) { colourSent = true; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: cx.type, color: cx.color}); }
+    }
     showChoice();
     // Any other plate was chosen in Advanced or by the AI: say which, so no button lies.
     if (!tipSet && m.look && TIPS.look[m.look]) { $("tip").textContent = TIPS.look[m.look]; tipSet = true; }
@@ -149,7 +154,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     var p = e.target.closest("[data-plate]");
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
-    if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : ""}); return; }
+    if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : "", color: x ? x.color : ""}); return; }
     var vv = e.target.closest("[data-view]");
     if (vv) { var all = document.querySelectorAll("#view .opt"); for (var q = 0; q < all.length; q++) all[q].classList.toggle("on", all[q] === vv); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "view", value: vv.getAttribute("data-view")}); return; }
     var m = e.target.closest("[data-mode]");

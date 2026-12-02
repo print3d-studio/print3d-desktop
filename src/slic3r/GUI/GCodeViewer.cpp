@@ -1322,7 +1322,9 @@ void GCodeViewer::apply_default_view_type(std::optional<libvgcode::EViewType> ca
     else if (!view_type_from_config_name(preference, type)) {
         // "auto", or an unknown value written by a newer version
         const bool multi_material = m_viewer.get_used_extruders_count() > 1;
-        type = multi_material ? libvgcode::EViewType::ColorPrint : libvgcode::EViewType::FeatureType;
+        // printed: the sliced view opens in the filament's own colour, the colour it will print
+        // in. Line Type and the rest stay in the list for those who want them.
+        type = libvgcode::EViewType::ColorPrint;
         key = multi_material ? "auto_multi_material" : "auto_single_material";
     }
 

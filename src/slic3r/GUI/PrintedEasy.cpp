@@ -267,6 +267,45 @@ std::string printed_set_filament(int number, const std::string& preset_name)
     return {};
 }
 
+namespace {
+// Shows a filament in the colour of the spool it will print from: the model, the sliced view
+// and the plate picture all draw from this. What the colour box beside a filament does.
+void set_filament_colour(size_t number, std::string colour)
+{
+    Plater* p = plater();
+    if (p == nullptr || colour.empty())
+        return;
+    if (colour[0] != '#')
+        colour = "#" + colour;
+    if (colour.size() > 7)
+        colour.resize(7); // the printer adds opacity: #RRGGBBAA
+    if (colour.size() != 7)
+        return;
+    DynamicPrintConfig& cfg = wxGetApp().preset_bundle->project_config;
+    if (cfg.option("filament_colour") == nullptr)
+        return;
+    DynamicPrintConfig changed;
+    for (const char* key : {"filament_colour", "filament_multi_colour", "filament_colour_type"}) {
+        const ConfigOption* now = cfg.option(key);
+        if (now == nullptr)
+            continue;
+        auto* values = static_cast<ConfigOptionStrings*>(now->clone());
+        if (number >= values->values.size())
+            values->values.resize(number + 1);
+        values->values[number] = std::string(key) == "filament_colour_type" ? std::string("1") : colour;
+        changed.set_key_value(key, values);
+    }
+    if (const auto* head = cfg.option<ConfigOptionStrings>("filament_colour"); head != nullptr && number < head->values.size() && head->values[number] == colour)
+        return;
+    cfg.apply(changed);
+    p->on_config_change(changed);
+    auto* evt = new wxCommandEvent(EVT_FILAMENT_COLOR_CHANGED);
+    evt->SetInt(static_cast<int>(number));
+    wxQueueEvent(p, evt);
+    p->sidebar().update_all_preset_comboboxes();
+}
+} // namespace
+
 void printed_easy_message(const json& data)
 {
     try {
@@ -305,6 +344,7 @@ void printed_easy_message(const json& data)
                 const std::string preset = filament_for(data.value("type", std::string()));
                 if (!preset.empty())
                     printed_set_filament(0, preset);
+                set_filament_colour(0, data.value("color", std::string()));
             }
         }
         tell_panel();
