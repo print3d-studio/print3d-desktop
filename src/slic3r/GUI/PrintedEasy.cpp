@@ -16,6 +16,7 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/log/trivial.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <exception>
 #include <vector>
@@ -77,7 +78,26 @@ std::string quality_for(const std::string& look, const std::string& speed)
         name = find("0.20mm", "Standard");
     if (name.empty())
         name = find("0.20mm", "");
-    return name;
+    if (!name.empty() || names.empty())
+        return name;
+
+    // Another nozzle or printer, with other layer heights (a 0.6 nozzle has 0.18, 0.24, 0.30):
+    // go by where the preset sits between this printer's thinnest and thickest layers.
+    std::vector<std::pair<double, std::string>> by_height;
+    for (const std::string& n : names) {
+        const double h = std::atof(n.c_str());
+        if (h > 0)
+            by_height.emplace_back(h, n);
+    }
+    if (by_height.empty())
+        return std::string();
+    std::stable_sort(by_height.begin(), by_height.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    const size_t last = by_height.size() - 1;
+    if (look == "test")
+        return by_height[last].second;
+    if (look == "perfect")
+        return by_height[speed == "fast" && last > 0 ? 1 : 0].second;
+    return by_height[speed == "fast" ? last : (last + 1) / 2].second;
 }
 
 // Puts the answers into the slicer: the quality preset fresh from its file, then
