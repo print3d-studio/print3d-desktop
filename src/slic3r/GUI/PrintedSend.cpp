@@ -137,7 +137,7 @@ public:
         sizer->Add(new PrintedWebPage(this, "send.html"), 1, wxEXPAND);
         SetSizer(sizer);
         // Tall enough for one line per filament, so the filament card has no empty space.
-        SetClientSize(FromDIP(wxSize(560, 404 + 57 * std::clamp(rows, 1, 5))));
+        SetClientSize(FromDIP(wxSize(560, 428 + 57 * std::clamp(rows, 1, 5))));
         CentreOnParent();
     }
 };
