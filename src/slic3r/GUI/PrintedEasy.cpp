@@ -192,17 +192,13 @@ std::string printed_set_build_plate(const std::string& wanted)
     Plater* p = plater();
     if (p == nullptr)
         return "printed is busy with something on screen. Try again in a moment.";
-    // What choosing a plate beside the printer in Prepare does.
-    DynamicPrintConfig& project = wxGetApp().preset_bundle->project_config;
-    project.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(type));
-    p->update_project_dirty_from_presets();
-    p->on_config_change(wxGetApp().preset_bundle->full_config());
-    wxGetApp().app_config->set("curr_bed_type", std::to_string(int(type)));
-    wxGetApp().app_config->set_printer_setting(wxGetApp().preset_bundle->printers.get_selected_preset_name(), "curr_bed_type", std::to_string(int(type)));
-    for (PartPlate* plate : p->get_partplate_list().get_plate_list())
-        if (plate != nullptr && plate->get_bed_type() == btDefault)
-            plate->update_slice_result_valid_state(false);
-    p->on_bed_type_change(type);
+    // Exactly what choosing the plate beside the printer in Prepare does: pick it in that
+    // list and let the list's own handler do the rest, so the choice is saved the way the
+    // slicer expects to read it back.
+    p->sidebar().set_bed_type_accord_combox(type);
+    PartPlate* plate = p->get_partplate_list().get_curr_plate();
+    if (plate == nullptr || plate->get_bed_type(true) != type)
+        return "This printer does not take that build plate.";
     p->update();
     return {};
 }
