@@ -800,6 +800,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedApiServer.cpp
     Utils/PrintedApiServer.hpp
     Utils/PrintedCamera.cpp
+    Utils/PrintedKeychain.cpp
+    Utils/PrintedKeychain.hpp
     Utils/PrintedCamera.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp

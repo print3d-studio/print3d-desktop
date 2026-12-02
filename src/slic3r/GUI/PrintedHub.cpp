@@ -4,6 +4,7 @@
 #include "PrintedApi.hpp"
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
+#include "slic3r/Utils/PrintedKeychain.hpp"
 #include "slic3r/Utils/PrintedLink.hpp"
 #include "slic3r/Utils/PrintedUpload.hpp"
 
@@ -119,6 +120,17 @@ void PrintedHub::load()
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(warning) << "printed: could not read the saved printer: " << e.what();
     }
+    // The access code lives in the system's password store when it could be put there
+    // (see save()); the file then only says so.
+    if (text_of(m_data, "code").empty() && m_data.value("code_stored", false)) {
+        std::string code;
+        if (printed_secret_get("printer-access-code", code)) {
+            m_data["code"] = code;
+            m_stored_code  = code;
+        }
+        else
+            BOOST_LOG_TRIVIAL(warning) << "printed: the saved access code could not be read back; the printer will need connecting again.";
+    }
     if (!m_data.contains("store") || !m_data["store"].is_object())
         m_data["store"] = json::object();
     if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
@@ -131,10 +143,23 @@ void PrintedHub::save() const
         const fs::path file = data_file();
         fs::create_directories(file.parent_path());
         {
+            // The access code goes to the system's password store, and stays out of the file,
+            // whenever the store takes it and gives it back. Otherwise it is kept in the file as before.
+            json              on_disk = m_data;
+            const std::string code    = text_of(m_data, "code");
+            if (code.empty()) {
+                printed_secret_forget("printer-access-code");
+                on_disk.erase("code_stored");
+            } else if (code == m_stored_code || printed_secret_set("printer-access-code", code)) {
+                m_stored_code = code;
+                on_disk.erase("code");
+                on_disk["code_stored"] = true;
+            } else
+                on_disk.erase("code_stored");
             boost::nowide::ofstream out(file.string(), std::ios::trunc);
-            out << m_data.dump(1, ' ', false, json::error_handler_t::replace);
+            out << on_disk.dump(1, ' ', false, json::error_handler_t::replace);
         }
-        // The file holds the printer's access code: readable by this user only.
+        // The file may hold the printer's access code (when the password store did not take it): readable by this user only.
         boost::system::error_code ec;
         fs::permissions(file, fs::owner_read | fs::owner_write, ec);
     } catch (const std::exception& e) {

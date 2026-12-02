@@ -110,7 +110,8 @@ private:
     std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer
     int                          m_ask_id{0};
     std::vector<wxWebView*>      m_views;
-    nlohmann::json               m_data;      // what is kept on disk: the printer and the hub's saved data
+    nlohmann::json               m_data;
+    mutable std::string m_stored_code; // the access code as last put in the password store      // what is kept on disk: the printer and the hub's saved data
     std::string                  m_state{"idle"};
     std::string                  m_error;
     bool                         m_started{false};
