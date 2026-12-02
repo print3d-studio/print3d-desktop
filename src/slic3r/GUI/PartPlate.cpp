@@ -5348,7 +5348,10 @@ void PartPlate::render(const Transform3d& view_matrix, const Transform3d& projec
 
     if (!hide_chrome) {
         render_icons(bottom, only_body, hover_id);
-        if (!force_background_color) {
+        // printed: with one plate, the sliced view leaves the number off (the layer slider's
+        // readout sits in that corner, and the plate list beside the view already says 1).
+        const bool lone_in_preview = only_body && m_partplate_list != nullptr && m_partplate_list->get_plate_count() == 1;
+        if (!force_background_color && !lone_in_preview) {
             render_only_numbers(bottom);
         }
     }
