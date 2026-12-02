@@ -301,7 +301,7 @@
     if (!offSince) offSince = Date.now();
     if (Date.now() - offSince < 6000) { clearTimeout(offTimer); offTimer = setTimeout(function () { if (window.P3DBridge) showOffline(window.P3DBridge.link()); }, 6200 - (Date.now() - offSince)); return; }
     if (!offEl) {
-      offEl = el('<div id="p3-off" style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:150;max-width:560px;display:none;align-items:center;gap:10px;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(40,12,10,0.92);padding:10px 16px;font-size:13px;color:#FFB4AC;line-height:1.4;text-wrap:balance"></div>');
+      offEl = el('<div id="p3-off" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;max-width:560px;display:none;font-family:Inter,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,0.6);align-items:center;gap:10px;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(40,12,10,0.92);padding:10px 16px;font-size:13px;color:#FFB4AC;line-height:1.4;text-wrap:balance"></div>');
       document.body.appendChild(offEl);
     }
     var why = link.state === "failed" && link.error ? link.error : "";
