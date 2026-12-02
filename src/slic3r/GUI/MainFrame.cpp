@@ -2837,6 +2837,7 @@ void MainFrame::update_side_button_style()
     m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
     m_print_btn->SetFinish(true);
     m_print_option_btn->SetFinish(true);
+    m_print_option_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)

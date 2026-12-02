@@ -261,6 +261,7 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
         }
     }
 
+    bool own_arrow = false;
     // printed: the main action is lit from above instead of being one flat slab of colour.
     if (finish && radius > 1e-5 && !(states & StateColor::Disabled)) {
         if (std::unique_ptr<wxGraphicsContext> gc{wxGraphicsContext::CreateFromUnknownDC(dc)}) {
@@ -290,6 +291,17 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
             gc->SetBrush(gc->CreateLinearGradientBrush(0, 1, 0, h * 0.5, wxColour(255, 255, 255, 46), wxColour(255, 255, 255, 0)));
             gc->FillPath(shape(1), wxWINDING_RULE);
             gc->ResetClip();
+            // The option arrow, in the same dark as the word beside it: the white one is lost on green.
+            if (icon.bmp().IsOk() && GetLabel().IsEmpty()) {
+                const double cx = w / 2 + icon_offset, cy = h / 2 + 0.5, half = FromDIP(4), drop = FromDIP(2);
+                wxGraphicsPath arrow = gc->CreatePath();
+                arrow.MoveToPoint(cx - half, cy - drop);
+                arrow.AddLineToPoint(cx, cy + drop);
+                arrow.AddLineToPoint(cx + half, cy - drop);
+                gc->SetPen(gc->CreatePen(wxGraphicsPenInfo(text_color.colorForStates(states)).Width(1.6).Cap(wxCAP_ROUND).Join(wxJOIN_ROUND)));
+                gc->StrokePath(arrow);
+                own_arrow = true;
+            }
         }
     }
 
@@ -326,7 +338,8 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
         //BBS extra pixels for icon
         pt.x += icon_offset;
         pt.y += (rcContent.height - szIcon.y) / 2;
-        dc.DrawBitmap(icon.bmp(), pt);
+        if (!own_arrow)
+            dc.DrawBitmap(icon.bmp(), pt);
         //BBS norrow size between text and icon
         pt.x += szIcon.x + 5;
         pt.y = rcContent.y;
