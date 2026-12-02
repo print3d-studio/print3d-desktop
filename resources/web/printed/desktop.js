@@ -57,36 +57,89 @@
     var it = lib.items.filter(function (x) { return x.id === lib.slots[slot]; })[0];
     return it ? Math.round(typeof it.grams === "number" ? it.grams : (it.full || 1000)) : null;
   }
+  // The name on the card: what the printer says is connected, or just "Filament".
+  var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
+  // Load and Unload: the slot picked on the card, and what was last asked of the printer.
+  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxState = null, boxWired = false;
+  function isBusy(s) { return s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"; }
+  // The slot whose filament is in a nozzle now, or "".
+  function loadedSlot(s) {
+    var hit = "";
+    (s.ams || []).forEach(function (a) { if (a.active) hit = a.slot; });
+    (s.nozzles || []).forEach(function (n) { if (!hit && n.feed && /^[A-D][1-4]$/.test(n.feed.name || "")) hit = n.feed.name; });
+    return hit;
+  }
+  function midTemp(a) { return a && typeof a.tmin === "number" && typeof a.tmax === "number" && a.tmax > 0 ? Math.round((a.tmin + a.tmax) / 2) : -1; }
+  function slotBy(s, name) { return (s.ams || []).filter(function (a) { return a.slot === name; })[0] || null; }
+  // The printer's own load and unload command, as the maker's software sends it.
+  function changeFilament(load, slot) {
+    var s = boxState; if (!s || !s.connected || isBusy(s) || !window.__p3dEnv) return;
+    var box = slot.charCodeAt(0) - 65, tray = parseInt(slot.slice(1), 10) - 1, n = box * 4 + tray;
+    var msg = { print: { command: "ams_change_filament", sequence_id: "0", ams_id: box } };
+    if (load) {
+      msg.print.curr_temp = midTemp(slotBy(s, loadedSlot(s))); msg.print.tar_temp = midTemp(slotBy(s, slot));
+      msg.print.target = n === 0 ? box : n; msg.print.slot_id = tray;
+    } else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
+    window.__p3dEnv.publish(JSON.stringify(msg));
+    boxNote = (load ? "Loading " : "Unloading ") + slot + ". The nozzle heats first, then the filament moves.";
+    boxNoteUntil = Date.now() + 90000; boxWant = load ? slot : "none";
+    lastBox = ""; showBox(s);
+  }
+  function wireBox(card) {
+    if (boxWired) return; boxWired = true;
+    card.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-slot]"), act = e.target.closest("[data-fil]");
+      if (t) { boxPick = boxPick === t.getAttribute("data-slot") ? "" : t.getAttribute("data-slot"); lastBox = ""; if (boxState) showBox(boxState); return; }
+      if (act && !act.classList.contains("off")) {
+        if (act.getAttribute("data-fil") === "load" && boxPick) changeFilament(true, boxPick);
+        else if (act.getAttribute("data-fil") === "unload" && boxState && loadedSlot(boxState)) changeFilament(false, loadedSlot(boxState));
+      }
+    });
+  }
   function showBox(s) {
     if (Date.now() - libAt > 5000) { libAt = Date.now(); fetch("/api/library").then(function (r) { return r.json(); }).then(function (d) { lib = d; }).catch(function () {}); }
     var card = document.getElementById("recent-card");
     if (!card) return;
+    boxState = s;
     var slots = (s && s.connected && Array.isArray(s.ams)) ? s.ams : [], ext = s && s.connected ? s.ext : null;
     if (!slots.length && !ext) { if (lastBox !== "none") { card.style.display = "none"; lastBox = "none"; } return; }
-    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), gramsIn("EXT")]);
+    var loaded = loadedSlot(s), busy = isBusy(s);
+    if (boxPick && !slotBy(s, boxPick)) boxPick = "";
+    // The note goes when the printer has done it, or after a while if it never says so.
+    if (boxNote && (Date.now() > boxNoteUntil || (boxWant === "none" ? !loaded : loaded === boxWant))) { boxNote = ""; boxWant = ""; if (loaded === boxPick) boxPick = ""; }
+    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, loaded, busy]);
     if (key === lastBox) return;
     lastBox = key;
-    var tiles = "", activeText = "";
+    wireBox(card);
+    var DOT = "width:30px;height:30px;border-radius:50%;", tiles = "";
     slots.forEach(function (a) {
-      var on = !!a.active, empty = !a.type;
-      if (on) activeText = a.slot + " · " + (a.type || "");
-      tiles += '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : "rgba(0,0,0,0.28)") + ';border:1px solid ' + (on ? "rgba(91,227,138,0.7)" : "rgba(255,255,255,0.10)") + '">' +
-        (empty ? '<span style="width:30px;height:30px;border-radius:50%;border:2px dashed rgba(255,255,255,0.28)"></span>' :
-          '<span style="width:30px;height:30px;border-radius:50%;background:' + safeColor(a.color) + ';border:2px solid rgba(255,255,255,0.28);box-shadow:inset 0 0 0 6px rgba(0,0,0,0.25)"></span>') +
+      var on = a.slot === loaded, empty = !a.type, pick = a.slot === boxPick;
+      tiles += '<div role="button" tabindex="0" data-slot="' + esc(a.slot) + '" aria-label="Slot ' + esc(a.slot) + '" style="flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px solid ' + (on ? "rgba(91,227,138,0.7)" : pick ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.10)") + '">' +
+        (empty ? '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>' :
+          '<span style="' + DOT + 'background:' + safeColor(a.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>') +
         '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.slot) + '</span>' +
         '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
     });
     tiles += '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,255,255,0.18)">' +
-      (ext && ext.type ? '<span style="width:30px;height:30px;border-radius:50%;background:' + safeColor(ext.color) + ';border:2px solid rgba(255,255,255,0.28);box-shadow:inset 0 0 0 6px rgba(0,0,0,0.25)"></span>' :
-        '<span style="width:30px;height:30px;border-radius:50%;border:2px dashed rgba(255,255,255,0.28)"></span>') +
+      (ext && ext.type ? '<span style="' + DOT + 'background:' + safeColor(ext.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>' :
+        '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>') +
       '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em">EXT</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (ext && ext.type ? esc(ext.type) : "Spool<br>holder") + '</span></div>';
     var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:#5BE38A">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
-    card.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><span style="' + LAB + '">' + (slots.length ? "Filament box" : "Filament") + '</span>' + hum + '</div>' +
+    var title = (slots.length && s.ams_env && BOXES[s.ams_env.kind]) || "Filament";
+    // Load takes the picked slot; Unload takes whatever is in the nozzle. Neither while printing.
+    var pickSlot = slotBy(s, boxPick), canLoad = slots.length && !busy && pickSlot && pickSlot.type && boxPick !== loaded, canUnload = slots.length && !busy && !!loaded;
+    var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
+    var OFF = "opacity:.4;cursor:default;";
+    var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : loaded ? "In the nozzle: " + loaded + " · " + ((slotBy(s, loaded) || {}).type || "") : boxPick ? "" : "Pick a slot to load it.";
+    card.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><span style="' + LAB + '">' + esc(title) + '</span>' + hum + '</div>' +
       '<div style="display:flex;gap:8px">' + tiles + '</div>' +
-      (activeText ? '<div style="font-size:13px;color:#F4F5F5">In use: ' + esc(activeText) + '</div>' : "");
+      (slots.length ? '<div style="display:flex;gap:8px">' +
+        '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(boxPick) : "Load") + '</div>' +
+        '<div role="button" tabindex="0" data-fil="unload" class="' + (canUnload ? "" : "off") + '" style="' + BTN + (canUnload ? "" : OFF) + '">' + (canUnload ? "Unload " + esc(loaded) : "Unload") + '</div></div>' : "") +
+      (line ? '<div style="font-size:12.5px;color:#A3A9AD;line-height:1.4">' + esc(line) + '</div>' : "");
     card.style.display = "flex";
     card.style.flex = "none";
-    card.style.gap = "14px";
+    card.style.gap = "12px";
   }
 
   // ---------- Live View ----------

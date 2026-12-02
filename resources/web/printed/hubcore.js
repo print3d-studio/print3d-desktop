@@ -562,7 +562,8 @@
           idx: tray.tray_info_idx === undefined ? null : tray.tray_info_idx
         });
       });
-      if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp) };
+      // kind: which filament box it is, as the printer says (1 AMS, 2 AMS Lite, 3 AMS 2 Pro, 4 AMS HT)
+      if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp), kind: (typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) ? (parseInt(unit.info.slice(-1), 16) & 0xF) : null };
     });
     var vt = p.vt_tray;
     if (!vt && Array.isArray(p.vir_slot) && p.vir_slot.length) vt = p.vir_slot[0];
