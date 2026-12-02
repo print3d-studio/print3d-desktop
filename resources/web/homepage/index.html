@@ -74,6 +74,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     </div>
   </div>
   <div class="col">
+    <div role="button" tabindex="0" class="glass pc hide" id="update" style="flex:none;cursor:pointer;border-color:rgba(91,227,138,0.45)"><div class="lab">Update</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
+      <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#03140A;background:#5BE38A">Download</div></div></div>
     <div class="glass pc" id="printers"><div class="lab" style="margin-bottom:6px">Printers</div><div id="plist"></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#5BE38A;background:#5BE38A1A;border:1px solid #5BE38A66"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
@@ -173,6 +176,17 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
   }
   // Your AI: which AI app is connected (Settings holds the rest).
+  // A newer printed is out: one card, opening the download page on printed's site.
+  function showUpdate(u){
+    var c = document.getElementById("update");
+    c.classList.toggle("hide", !u || !u.version);
+    if (!u || !u.version) return;
+    document.getElementById("uptitle").textContent = "printed " + u.version + " is out";
+    document.getElementById("upnote").textContent = u.notes || "A newer version is ready to download.";
+  }
+  window.P3DUpdate = showUpdate;
+  document.getElementById("update").addEventListener("click", function(){ P3DBridge.post("printed_open_update"); });
+  if (window.P3DBridge) P3DBridge.watch(function(){ showUpdate(P3DBridge.update()); });
   window.P3DAi = function(m){
     var on = !!(m && m.ai && m.ai.claude_connected);
     document.getElementById("ailist").innerHTML = '<div role="button" class="pr" data-tab="settings"><div style="min-width:0"><div class="n">' + (on ? "Claude" : "Connect your AI") + '</div><div class="s">' +

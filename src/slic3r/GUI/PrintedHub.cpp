@@ -4,6 +4,8 @@
 
 #include "GUI.hpp"
 #include "PrintedApi.hpp"
+#include "slic3r/Utils/Http.hpp"
+#include "PrintedPolicy.hpp"
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedKeychain.hpp"
@@ -17,7 +19,11 @@
 #include <boost/log/trivial.hpp>
 #include <boost/nowide/fstream.hpp>
 
+#include <cstdlib>
+#include <vector>
+#include <cstddef>
 #include <wx/app.h>
+#include <wx/utils.h>
 #include <wx/clipbrd.h>
 #include <wx/stdpaths.h>
 #include <wx/colour.h>
@@ -237,14 +243,20 @@ void PrintedHub::on_message(const std::string& text)
         // A page has loaded: give it the saved data and the state of the connection, and ask
         // the printer for a full report so the page is not left waiting for the next change.
         start_if_configured();
+        check_for_update();
         broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}, {"prefs", m_data["prefs"]},
-                   {"job", m_job}});
+                   {"job", m_job}, {"update", m_update}});
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
     } else if (command == "printed_resync") {
         // Sync: ask the printer to say everything again (spools, state). Only a question.
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+    } else if (command == "printed_open_update") {
+        // Only ever printed's own site, whatever the file said.
+        const std::string url = text_of(m_update, "url");
+        if (url.rfind("https://print3d.studio/", 0) == 0)
+            wxLaunchDefaultBrowser(wxString::FromUTF8(url));
     } else if (command == "printed_find") {
         // A setup screen is showing: listen for printers announcing themselves for a while
         // longer (the screen asks again every few seconds while it is open), and say what
@@ -449,6 +461,52 @@ void PrintedHub::ask_page(const std::string& method, const std::string& path, co
     // One page is enough: every page holds the same state. The first is the oldest, a tab's page.
     WebView::RunScript(m_views.front(), wxString::FromUTF8("window.P3DBridge&&window.P3DBridge.recv(" +
                                                            message.dump(-1, ' ', true, json::error_handler_t::replace) + ")"));
+}
+
+namespace {
+// "0.10.1" against "0.9": true when `a` is the later version. Missing parts count as 0.
+bool later_version(const std::string& a, const std::string& b)
+{
+    auto parts = [](const std::string& v) {
+        std::vector<long> out;
+        std::size_t       pos = 0;
+        while (pos <= v.size() && out.size() < 4) {
+            const auto dot = v.find('.', pos);
+            const auto end = dot == std::string::npos ? v.size() : dot;
+            out.push_back(std::strtol(v.substr(pos, end - pos).c_str(), nullptr, 10));
+            if (dot == std::string::npos)
+                break;
+            pos = dot + 1;
+        }
+        out.resize(4, 0);
+        return out;
+    };
+    return parts(a) > parts(b);
+}
+} // namespace
+
+void PrintedHub::check_for_update()
+{
+    if (m_update_asked)
+        return;
+    m_update_asked = true;
+    Slic3r::Http::get(printed_update_url)
+        .timeout_connect(5)
+        .timeout_max(10)
+        .on_complete([this](std::string body, unsigned /*status*/) {
+            const json found = json::parse(body, nullptr, false);
+            if (!found.is_object())
+                return;
+            const std::string version = text_of(found, "version"), url = text_of(found, "url");
+            if (version.empty() || version.size() > 16 || url.rfind("https://print3d.studio/", 0) != 0 || !later_version(version, printed_version))
+                return;
+            const std::string notes = text_of(found, "notes").substr(0, 140);
+            on_gui([this, version, url, notes] {
+                m_update = {{"version", version}, {"url", url}, {"notes", notes}};
+                broadcast({{"type", "update"}, {"update", m_update}});
+            });
+        })
+        .perform();
 }
 
 void PrintedHub::look_for_printers()

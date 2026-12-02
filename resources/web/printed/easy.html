@@ -292,7 +292,14 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       $("d-time").textContent = clock(m.seconds);
       $("d-grams").textContent = (Math.round(m.grams * 10) / 10) + " g";
       $("d-layers").textContent = m.layers > 0 ? String(m.layers) : "-";
-      $("d-cost").textContent = m.cost > 0 ? "$" + m.cost.toFixed(2) : "-";
+      // Cost at the price on the picked spool's own card in the filament library; the slicer's
+      // price for that kind of filament only when the spool is not in the library.
+      var cost = m.cost, spc = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
+      if (spc && libCache && libCache.slots && libCache.items) {
+        var lit = libCache.items.filter(function(x){ return x.id === libCache.slots[spc.slot]; })[0];
+        if (lit && lit.price > 0) cost = m.grams / 1000 * lit.price;
+      }
+      $("d-cost").textContent = cost > 0 ? "$" + cost.toFixed(2) : "-";
       // Auto always shows the colour it will print in (the spool picked above). A calibration test
       // keeps the slicer's own colours, one per setting being tried, and says so.
       $("colourcard").classList.toggle("hide", m.colour_by !== "other");

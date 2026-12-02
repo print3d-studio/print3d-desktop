@@ -110,6 +110,11 @@ private:
     std::unique_ptr<PrintedFinder> m_finder;
     nlohmann::json                 m_found = nlohmann::json::array();
 
+    // Asked once per run: is a newer printed out? {version, url, notes} when there is, else null.
+    void check_for_update();
+    bool           m_update_asked{false};
+    nlohmann::json m_update;
+
     std::unique_ptr<PrintedLink> m_link;
     std::shared_ptr<PrintedUpload> m_upload;
     int                          m_upload_run{0};   // which upload the callbacks belong to

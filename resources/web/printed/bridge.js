@@ -14,7 +14,7 @@
   var store = {}, info = { model: "", ams: true, host: "", configured: false };
   var link = { state: "idle", error: "", configured: false };
   var ready = false, waiting = [], listeners = [];
-  var prefs = {}, job = null, ai = null;
+  var prefs = {}, job = null, ai = null, update = null;
 
   function post(command, data) {
     var m = JSON.stringify({ sequence_id: Math.round(Date.now() / 1000), command: command, data: data || {} });
@@ -42,6 +42,7 @@
     if (m && m.link) link = m.link;
     if (m && m.prefs) prefs = m.prefs;
     if (m && m.job) job = m.job;
+    if (m && m.update) update = m.update;
     if (hub()) hub().reload();
     tellHub(false);
     ready = true;
@@ -103,6 +104,7 @@
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
+      else if (m.type === "update") { update = m.update || null; if (typeof window.P3DUpdate === "function") window.P3DUpdate(update); }
       else if (m.type === "found") { if (typeof window.P3DFound === "function") window.P3DFound(m.printers || []); }
     },
     post: post,
@@ -113,6 +115,8 @@
     job: function () { return job; },
     // Which AI apps are connected, once asked for with printed_ai_status.
     ai: function () { return ai; },
+    // A newer printed that is out ({version, url, notes}), or null.
+    update: function () { return update; },
     spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }

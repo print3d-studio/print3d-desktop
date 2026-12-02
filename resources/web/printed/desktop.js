@@ -49,13 +49,21 @@
   }
 
   // ---------- filament box ----------
-  var lastBox = "";
+  var lastBox = "", lib = null, libAt = 0;
+  // Grams left on the spool in a slot, as the filament library has it; null when that spool
+  // is not in the library. A spool with no amount recorded counts as full, as its card shows.
+  function gramsIn(slot) {
+    if (!lib || !lib.slots || !lib.items) return null;
+    var it = lib.items.filter(function (x) { return x.id === lib.slots[slot]; })[0];
+    return it ? Math.round(typeof it.grams === "number" ? it.grams : (it.full || 1000)) : null;
+  }
   function showBox(s) {
+    if (Date.now() - libAt > 5000) { libAt = Date.now(); fetch("/api/library").then(function (r) { return r.json(); }).then(function (d) { lib = d; }).catch(function () {}); }
     var card = document.getElementById("recent-card");
     if (!card) return;
     var slots = (s && s.connected && Array.isArray(s.ams)) ? s.ams : [], ext = s && s.connected ? s.ext : null;
     if (!slots.length && !ext) { if (lastBox !== "none") { card.style.display = "none"; lastBox = "none"; } return; }
-    var key = JSON.stringify([slots, ext, s.ams_env]);
+    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), gramsIn("EXT")]);
     if (key === lastBox) return;
     lastBox = key;
     var tiles = "", activeText = "";
@@ -66,7 +74,7 @@
         (empty ? '<span style="width:30px;height:30px;border-radius:50%;border:2px dashed rgba(255,255,255,0.28)"></span>' :
           '<span style="width:30px;height:30px;border-radius:50%;background:' + safeColor(a.color) + ';border:2px solid rgba(255,255,255,0.28);box-shadow:inset 0 0 0 6px rgba(0,0,0,0.25)"></span>') +
         '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.slot) + '</span>' +
-        '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
+        '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
     });
     tiles += '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,255,255,0.18)">' +
       (ext && ext.type ? '<span style="width:30px;height:30px;border-radius:50%;background:' + safeColor(ext.color) + ';border:2px solid rgba(255,255,255,0.28);box-shadow:inset 0 0 0 6px rgba(0,0,0,0.25)"></span>' :
@@ -284,6 +292,22 @@
       ask(); findTimer = setInterval(ask, 4000);
     } else if (!on && findTimer) { clearInterval(findTimer); findTimer = null; }
   }
+  // A printer is set up but not answering: say so plainly, with what to check. Waits a few
+  // seconds first, so an ordinary reconnect does not flash a warning.
+  var offEl = null, offSince = 0, offTimer = null;
+  function showOffline(link) {
+    var down = link.configured && link.state !== "connected" && !busy;
+    if (!down) { offSince = 0; if (offEl) offEl.style.display = "none"; return; }
+    if (!offSince) offSince = Date.now();
+    if (Date.now() - offSince < 6000) { clearTimeout(offTimer); offTimer = setTimeout(function () { if (window.P3DBridge) showOffline(window.P3DBridge.link()); }, 6200 - (Date.now() - offSince)); return; }
+    if (!offEl) {
+      offEl = el('<div id="p3-off" style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:150;max-width:560px;display:none;align-items:center;gap:10px;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(40,12,10,0.92);padding:10px 16px;font-size:13px;color:#FFB4AC;line-height:1.4;text-wrap:balance"></div>');
+      document.body.appendChild(offEl);
+    }
+    var why = link.state === "failed" && link.error ? link.error : "";
+    offEl.textContent = "Your printer is not answering. Check that it is switched on and on this Wi-Fi." + (why && !/not answer/i.test(why) ? " (" + why + ")" : "");
+    offEl.style.display = ov && ov.style.display !== "none" ? "none" : "flex";
+  }
   function onLink(link, info) {
     if (!ov) return;
     if (link.state === "connected") {
@@ -310,6 +334,7 @@
     ov.style.display = (show || pickOnly) ? "flex" : "none";
     looking(show && !pickOnly);
     if (show || pickOnly) refresh();
+    showOffline(link);
   }
 
   function start() {
