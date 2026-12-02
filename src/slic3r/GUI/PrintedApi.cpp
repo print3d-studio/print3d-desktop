@@ -114,7 +114,12 @@ json short_printer(const json& st)
     out["nozzles"] = json::array();
     if (st.contains("nozzles") && st["nozzles"].is_array())
         for (const json& n : st["nozzles"])
-            out["nozzles"].push_back({{"role", n.value("role", std::string())}, {"temp", n.value("temp", 0)}, {"target", n.value("target", 0)}});
+        {
+            json nozzle = {{"role", n.value("role", std::string())}, {"temp", n.value("temp", 0)}, {"target", n.value("target", 0)}};
+            if (n.contains("size") && n["size"].is_number())
+                nozzle["size_mm"] = n["size"]; // the nozzle size the printer says is fitted
+            out["nozzles"].push_back(std::move(nozzle));
+        }
     out["spools"] = json::array();
     if (st.contains("ams") && st["ams"].is_array())
         for (const json& a : st["ams"])

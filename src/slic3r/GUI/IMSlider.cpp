@@ -806,8 +806,10 @@ void IMSlider::draw_ticks(const ImRect& slideable_region) {
         }
 
         //draw label block
+        // printed: no tag on the very first or last layer, where it would sit under the layer readout.
         ImVec2 label_block_anchor = ImVec2(slideable_region.GetCenter().x - tick_offset.y, tick_pos);
-        draw_custom_label_block(label_block_anchor, tick_it->type);
+        if (tick_it->tick > m_min_value && tick_it->tick < m_max_value)
+            draw_custom_label_block(label_block_anchor, tick_it->type);
 
         ++tick_it;
     }

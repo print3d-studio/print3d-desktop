@@ -511,6 +511,12 @@
           snow: (star !== null && star !== undefined && star !== 65535) ? star : (e.snow === undefined ? null : e.snow)
         });
       });
+      // nozzle size fitted, where the printer says: per nozzle on newer printers, one figure on older ones
+      (((dev.nozzle || {}).info) || []).forEach(function (z) {
+        var d = Number(z.diameter);
+        var hit = out.nozzles.filter(function (n) { return n.id === z.id; })[0];
+        if (hit && isFinite(d) && d > 0) hit.size = d;
+      });
       var main = out.nozzles.filter(function (n) { return n.role === "Main"; });
       var rest = out.nozzles.filter(function (n) { return n.role !== "Main"; });
       out.nozzles = main.concat(rest);
@@ -572,6 +578,8 @@
     // which nozzle is active, and which spool feeds each one
     var activeId = null;
     try { activeId = (toInt((dev.extruder || {}).state) >> 4) & 0xF; } catch (e) { activeId = null; }
+    var oneSize = Number(p.nozzle_diameter);
+    if (isFinite(oneSize) && oneSize > 0) out.nozzles.forEach(function (n) { if (!n.size) n.size = oneSize; });
     out.nozzles.forEach(function (n) {
       n.active = (activeId !== null && out.nozzles.length > 1) ? (n.id === activeId) : !!n.target;
       n.feed = null;

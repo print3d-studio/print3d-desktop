@@ -190,7 +190,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
   // Synced stays lit until what it matched changes: the spools on the printer or the picked one.
-  var synced = "";
+  var synced = "", nozzleKnown = false;
   function syncKey(){ var st = P3DHub.state(); return JSON.stringify([P3DBridge.spools.slots(st), choice.slot, st.connected]); }
   function showSync(){
     var sy = $("sync"); if (!sy || sy.classList.contains("busy")) return;
@@ -327,11 +327,15 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       sy.classList.add("busy"); sy.classList.remove("done"); $("synct").textContent = "Syncing";
       setTimeout(function(){
         last = ""; draw();
-        var want = ($("pm").getAttribute("data-model") || "");
-        if (want && lists.printer.indexOf(want) < 0) {
-          var fit = lists.printers.filter(function(n){ return n.indexOf(want) >= 0 && /0\.4 nozzle/.test(n); })[0] || lists.printers.filter(function(n){ return n.indexOf(want) >= 0; })[0];
-          if (fit) P3DBridge.post("printed_easy", {set: "printer", value: fit});
-        }
+        // Printer: the connected machine, with the nozzle size it reports (the main nozzle's).
+        var want = ($("pm").getAttribute("data-model") || ""), stn = (P3DHub.state().nozzles || []);
+        var mainN = stn.filter(function(n){ return n.role === "Main" && n.size; })[0] || stn.filter(function(n){ return n.size; })[0];
+        var sizeTxt = mainN ? String(mainN.size) : "", mach = want && lists.printer.indexOf(want) < 0 ? want : machineOf(lists.printer);
+        var cands = lists.printers.filter(function(n){ return n.indexOf(mach) >= 0; });
+        var fit = (sizeTxt && cands.filter(function(n){ return Number(nozzleOf(n)) === Number(sizeTxt); })[0]) ||
+                  (lists.printer.indexOf(mach) < 0 ? (cands.filter(function(n){ return nozzleOf(n) === "0.4"; })[0] || cands[0]) : "");
+        if (fit && fit !== lists.printer) { lists.printer = fit; lastSet = 0; drawLists(); lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "printer", value: fit}); }
+        nozzleKnown = !!sizeTxt;
         var sx = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
         if (sx) P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: sx.type, color: sx.color});
         sy.classList.remove("busy");
