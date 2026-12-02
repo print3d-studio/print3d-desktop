@@ -5,38 +5,45 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>
 #include <unistd.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
 #endif
 
 namespace Slic3r {
 
 #ifdef __APPLE__
-std::string printed_window_jpeg()
+std::string printed_window_jpeg(void* main_window)
 {
     std::string out;
-    // Windows on screen, front to back: the first ordinary one that belongs to this app.
-    CFArrayRef windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
-    if (windows == nullptr)
-        return out;
+    // The front ordinary window that belongs to this app, if one is on screen.
     const int  me    = static_cast<int>(getpid());
     CGWindowID found = kCGNullWindowID;
-    for (CFIndex i = 0; i < CFArrayGetCount(windows) && found == kCGNullWindowID; ++i) {
-        auto info = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(windows, i));
-        int  pid = 0, layer = -1, number = 0;
-        auto n_pid    = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowOwnerPID));
-        auto n_layer  = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowLayer));
-        auto n_number = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowNumber));
-        auto bounds   = static_cast<CFDictionaryRef>(CFDictionaryGetValue(info, kCGWindowBounds));
-        if (n_pid == nullptr || n_layer == nullptr || n_number == nullptr || bounds == nullptr)
-            continue;
-        CFNumberGetValue(n_pid, kCFNumberIntType, &pid);
-        CFNumberGetValue(n_layer, kCFNumberIntType, &layer);
-        CFNumberGetValue(n_number, kCFNumberIntType, &number);
-        CGRect rect;
-        if (pid != me || layer != 0 || !CGRectMakeWithDictionaryRepresentation(bounds, &rect) || rect.size.width < 200 || rect.size.height < 150)
-            continue;
-        found = static_cast<CGWindowID>(number);
+    if (CFArrayRef windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID)) {
+        for (CFIndex i = 0; i < CFArrayGetCount(windows) && found == kCGNullWindowID; ++i) {
+            auto info = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(windows, i));
+            int  pid = 0, layer = -1, number = 0;
+            auto n_pid    = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowOwnerPID));
+            auto n_layer  = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowLayer));
+            auto n_number = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowNumber));
+            auto bounds   = static_cast<CFDictionaryRef>(CFDictionaryGetValue(info, kCGWindowBounds));
+            if (n_pid == nullptr || n_layer == nullptr || n_number == nullptr || bounds == nullptr)
+                continue;
+            CFNumberGetValue(n_pid, kCFNumberIntType, &pid);
+            CFNumberGetValue(n_layer, kCFNumberIntType, &layer);
+            CFNumberGetValue(n_number, kCFNumberIntType, &number);
+            CGRect rect;
+            if (pid != me || layer != 0 || !CGRectMakeWithDictionaryRepresentation(bounds, &rect) || rect.size.width < 200 || rect.size.height < 150)
+                continue;
+            found = static_cast<CGWindowID>(number);
+        }
+        CFRelease(windows);
     }
-    CFRelease(windows);
+    // printed is on another desktop or behind a full-screen app: picture the main window itself.
+    if (found == kCGNullWindowID && main_window != nullptr) {
+        const long number = ((long (*)(id, SEL)) objc_msgSend)(static_cast<id>(main_window), sel_registerName("windowNumber"));
+        if (number > 0)
+            found = static_cast<CGWindowID>(number);
+    }
     if (found == kCGNullWindowID)
         return out;
 
@@ -68,7 +75,7 @@ std::string printed_window_jpeg()
     return out;
 }
 #else
-std::string printed_window_jpeg() { return {}; }
+std::string printed_window_jpeg(void*) { return {}; }
 #endif
 
 } // namespace Slic3r

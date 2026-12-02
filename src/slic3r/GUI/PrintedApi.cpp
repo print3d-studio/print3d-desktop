@@ -420,7 +420,12 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     }
 
     if (method == "GET" && path == "/v1/window") {
-        const std::string jpeg = printed_window_jpeg();
+        void* main_window = nullptr;
+#ifdef __APPLE__
+        if (wxGetApp().mainframe != nullptr)
+            main_window = (void*) wxGetApp().mainframe->MacGetTopLevelWindowRef();
+#endif
+        const std::string jpeg = printed_window_jpeg(main_window);
         if (jpeg.empty())
             return fail(503, "printed's window is not on screen right now (it may be minimised or on another desktop).");
         return answer(200, {{"jpeg_base64", wxBase64Encode(jpeg.data(), jpeg.size()).utf8_string()}});
@@ -466,6 +471,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
             p->update(true, true);
             wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
+            // As the Slice button does: the bar must know the sliced view is showing, or its
+            // Prepare tab cannot lead back to the model.
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREVIEW));
             return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Slicing has started. Check the status until the plate is sliced."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);

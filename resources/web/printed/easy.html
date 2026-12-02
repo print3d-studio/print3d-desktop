@@ -74,6 +74,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     <div class="pick"><div class="q">Does any part hang in mid-air?</div>
       <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes, add supports</div></div></div>
     <div class="tip" id="tip"></div>
+    <div class="pick hide" id="viewq" style="margin-top:12px"><div class="q">What to show</div>
+      <div class="seg c2" id="view"><div role="button" tabindex="0" class="opt on" data-view="model">Model</div><div role="button" tabindex="0" class="opt" data-view="sliced">Sliced</div></div></div>
     <div class="sl hide" id="sliced"></div>
   </div>
 </div>
@@ -129,6 +131,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     GROUPS.forEach(function(g){ if (m[g]) choice[g] = m[g]; });
     if (typeof m.spool === "number" && m.spool >= 0 && m.spool !== choice.slot) { choice.slot = m.spool; last = ""; draw(); }
     showChoice();
+    $("viewq").classList.toggle("hide", !(m.objects > 0));
+    var vw = document.querySelectorAll("#view .opt");
+    for (var k = 0; k < vw.length; k++) vw[k].classList.toggle("on", vw[k].getAttribute("data-view") === (m.view || "model"));
     var sl = $("sliced");
     sl.classList.toggle("hide", !(m.sliced || m.slicing));
     sl.textContent = m.slicing ? "Slicing" : m.sliced ? "Sliced: " + clock(m.seconds) + ", " + (Math.round((m.grams || 0) * 10) / 10) + " g" : "";
@@ -140,6 +145,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
     if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : ""}); return; }
+    var vv = e.target.closest("[data-view]");
+    if (vv) { lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "view", value: vv.getAttribute("data-view")}); return; }
     var m = e.target.closest("[data-mode]");
     if (m && m.getAttribute("data-mode") === "expert") P3DBridge.post("printed_easy", {set: "mode", value: "expert"});
   });

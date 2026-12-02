@@ -146,6 +146,7 @@ void tell_panel()
         state["plate"]   = plate.value("build_plate", std::string());
         state["objects"] = plate.value("objects", 0);
         state["sliced"]  = plate.value("sliced", false);
+        state["view"]    = p->is_preview_shown() ? "sliced" : "model";
         state["slicing"] = plate.value("slicing", false);
         state["seconds"] = plate.value("seconds", 0);
         state["grams"]   = plate.value("grams", 0.0);
@@ -234,6 +235,13 @@ void printed_easy_message(const json& data)
         const std::string value = data.contains("value") && data["value"].is_string() ? data["value"].get<std::string>() : std::string();
         if (set == "mode") {
             printed_set_easy(value != "expert");
+            return;
+        }
+        if (set == "view") {
+            // Model = the plate to arrange; Sliced = the layers (slices first if it has to).
+            if (wxGetApp().mainframe != nullptr)
+                wxGetApp().mainframe->select_tab(wxString(value == "sliced" ? TAB_ID_PREVIEW : TAB_ID_PREPARE));
+            tell_panel();
             return;
         }
         if (set == "plate") {
