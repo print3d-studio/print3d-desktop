@@ -46,10 +46,23 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .sl{margin-top:12px;font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.06em;color:var(--gr)}
 .grow{flex:1 0 auto}
 .hide{display:none!important}
+.stack{display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;justify-content:space-between}
+.ok{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.07);font-size:12px;color:#D0D4D7}
+.ok i{width:7px;height:7px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tile{padding:11px 12px;border-radius:13px;background:rgba(0,0,0,0.28);border:1px solid var(--hl)}
+.tile .k{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.tile .v{font-family:Michroma,sans-serif;font-size:17px;margin-top:6px;white-space:nowrap}
+.use{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px}
+.use .sw{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);flex:none}
+.use .g{margin-left:auto;color:var(--mu);white-space:nowrap}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="seg c2 hide" id="viewq"><div role="button" tabindex="0" class="opt on" data-view="model">Model</div><div role="button" tabindex="0" class="opt" data-view="sliced">Sliced</div></div>
+  <div id="setup" class="stack" style="flex:1 0 auto">
   <div class="glass card">
     <div class="lab">Printer</div>
     <div class="prn"><div class="dr" id="dr"></div><div style="min-width:0"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div></div>
@@ -74,9 +87,28 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     <div class="pick"><div class="q">Does any part hang in mid-air?</div>
       <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes, add supports</div></div></div>
     <div class="tip" id="tip"></div>
-    <div class="pick hide" id="viewq" style="margin-top:12px"><div class="q">What to show</div>
-      <div class="seg c2" id="view"><div role="button" tabindex="0" class="opt on" data-view="model">Model</div><div role="button" tabindex="0" class="opt" data-view="sliced">Sliced</div></div></div>
     <div class="sl hide" id="sliced"></div>
+  </div>
+  </div>
+  <div id="done" class="stack hide">
+    <div class="glass card">
+      <div class="hd"><div class="lab">Sliced</div><div class="ok"><i></i>Ready to print</div></div>
+      <div class="tiles">
+        <div class="tile"><div class="k">Time</div><div class="v" id="d-time"></div></div>
+        <div class="tile"><div class="k">Filament</div><div class="v" id="d-grams"></div></div>
+        <div class="tile"><div class="k">Layers</div><div class="v" id="d-layers"></div></div>
+        <div class="tile"><div class="k">Cost</div><div class="v" id="d-cost"></div></div>
+      </div>
+    </div>
+    <div class="glass card">
+      <div class="lab">Color by</div>
+      <div class="seg c3" id="colourby" style="margin-top:12px"><div role="button" tabindex="0" class="opt on" data-colour="filament">Filament</div><div role="button" tabindex="0" class="opt" data-colour="part">Part</div><div role="button" tabindex="0" class="opt" data-colour="speed">Speed</div></div>
+      <div class="note" id="d-cnote"></div>
+    </div>
+    <div class="glass card">
+      <div class="lab">Filament use</div>
+      <div class="use"><span class="sw" id="d-sw"></span><div class="n" id="d-spool"></div><div class="g" id="d-use"></div></div>
+    </div>
   </div>
 </div>
 <script>
@@ -142,7 +174,23 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("plnote").classList.toggle("hide", !!choice.plate || !m.plate);
     $("plnote").textContent = choice.plate || !m.plate ? "" : "Set to the " + m.plate + ". Pick one above to change it.";
     $("viewq").classList.toggle("hide", !(m.objects > 0));
-    var vw = document.querySelectorAll("#view .opt");
+    var done = m.view === "sliced" && !!m.sliced;
+    $("setup").classList.toggle("hide", done);
+    $("done").classList.toggle("hide", !done);
+    if (done) {
+      $("d-time").textContent = clock(m.seconds);
+      $("d-grams").textContent = (Math.round(m.grams * 10) / 10) + " g";
+      $("d-layers").textContent = m.layers > 0 ? String(m.layers) : "-";
+      $("d-cost").textContent = m.cost > 0 ? "$" + m.cost.toFixed(2) : "-";
+      var cb = document.querySelectorAll("#colourby .opt");
+      for (var c = 0; c < cb.length; c++) cb[c].classList.toggle("on", cb[c].getAttribute("data-colour") === (m.colour_by || "filament"));
+      $("d-cnote").textContent = m.colour_by === "part" ? "Walls, infill and surfaces each get their own colour." : m.colour_by === "speed" ? "Blue is slow, red is fast." : "The colour it will print in.";
+      var sp = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
+      $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
+      $("d-spool").textContent = sp ? sp.slot + " \u00b7 " + sp.type : "Spool on the printer";
+      $("d-use").textContent = (Math.round(m.grams * 10) / 10) + " g";
+    }
+    var vw = document.querySelectorAll("#viewq .opt");
     for (var k = 0; k < vw.length; k++) vw[k].classList.toggle("on", vw[k].getAttribute("data-view") === (m.view || "model"));
     var sl = $("sliced");
     sl.classList.toggle("hide", !(m.sliced || m.slicing));
@@ -155,8 +203,10 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
     if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : "", color: x ? x.color : ""}); return; }
+    var cc = e.target.closest("[data-colour]");
+    if (cc) { var ca = document.querySelectorAll("#colourby .opt"); for (var z = 0; z < ca.length; z++) ca[z].classList.toggle("on", ca[z] === cc); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "colour_by", value: cc.getAttribute("data-colour")}); return; }
     var vv = e.target.closest("[data-view]");
-    if (vv) { var all = document.querySelectorAll("#view .opt"); for (var q = 0; q < all.length; q++) all[q].classList.toggle("on", all[q] === vv); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "view", value: vv.getAttribute("data-view")}); return; }
+    if (vv) { var all = document.querySelectorAll("#viewq .opt"); for (var q = 0; q < all.length; q++) all[q].classList.toggle("on", all[q] === vv); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "view", value: vv.getAttribute("data-view")}); return; }
     var m = e.target.closest("[data-mode]");
     if (m && m.getAttribute("data-mode") === "expert") P3DBridge.post("printed_easy", {set: "mode", value: "expert"});
   });

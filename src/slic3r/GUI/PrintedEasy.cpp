@@ -1,4 +1,5 @@
 #include "PrintedEasy.hpp"
+#include "GLCanvas3D.hpp"
 
 #include "GUI_App.hpp"
 #include "MainFrame.hpp"
@@ -170,6 +171,16 @@ void tell_panel()
         state["slicing"] = plate.value("slicing", false);
         state["seconds"] = plate.value("seconds", 0);
         state["grams"]   = plate.value("grams", 0.0);
+        if (GLCanvas3D* canvas = p->get_preview_canvas3D(); canvas != nullptr && plate.value("sliced", false)) {
+            state["layers"] = static_cast<int>(canvas->get_gcode_viewer().get_layers_count());
+            const libvgcode::EViewType type = canvas->get_gcode_view_type();
+            state["colour_by"] = type == libvgcode::EViewType::ColorPrint ? "filament" : type == libvgcode::EViewType::FeatureType ? "part" :
+                                 type == libvgcode::EViewType::Speed ? "speed" : "other";
+            // Cost: grams at the filament's price per kilogram, when the profile carries one.
+            const auto* price = wxGetApp().preset_bundle->full_config().option<ConfigOptionFloats>("filament_cost");
+            if (price != nullptr && !price->values.empty())
+                state["cost"] = plate.value("grams", 0.0) * price->values[0] / 1000.0;
+        }
     }
     PrintedHub::get().tell_pages(state);
 }
@@ -313,6 +324,17 @@ void printed_easy_message(const json& data)
         const std::string value = data.contains("value") && data["value"].is_string() ? data["value"].get<std::string>() : std::string();
         if (set == "mode") {
             printed_set_easy(value != "expert");
+            return;
+        }
+        if (set == "colour_by") {
+            Plater* p = plater();
+            GLCanvas3D* canvas = p != nullptr ? p->get_preview_canvas3D() : nullptr;
+            if (canvas != nullptr) {
+                canvas->set_gcode_view_type(value == "part" ? libvgcode::EViewType::FeatureType : value == "speed" ? libvgcode::EViewType::Speed : libvgcode::EViewType::ColorPrint);
+                canvas->set_as_dirty();
+                canvas->request_extra_frame();
+            }
+            tell_panel();
             return;
         }
         if (set == "view") {

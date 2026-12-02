@@ -15,6 +15,7 @@
 //BBS: add convex hull logic for toolpath check
 
 #include "GUI_App.hpp"
+#include "PrintedEasy.hpp"
 #include "Shortcuts.hpp"
 #include "Plater.hpp"
 #include "Camera.hpp"
@@ -993,7 +994,7 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
     static const ImVec4 PARAMETERS_COLOR     = { 1.0f, 1.0f, 1.0f, 1.0f };
     static const ImVec4 COMMENT_COLOR        = { 0.7f, 0.7f, 0.7f, 1.0f };
 
-    if (!wxGetApp().show_gcode_window() || m_filename.empty() || m_lines_ends.empty() || curr_line_id == 0)
+    if (!wxGetApp().show_gcode_window() || printed_easy_on() || m_filename.empty() || m_lines_ends.empty() || curr_line_id == 0)
         return;
 
     // window height
@@ -4628,7 +4629,8 @@ void GCodeViewer::render_legend_color_arr_recommen(float window_padding)
 
 void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canvas_height, int right_margin)
 {
-    if (!is_legend_shown())
+    // printed: in Auto the panel's Sliced cards stand in for this legend.
+    if (!is_legend_shown() || printed_easy_on())
         return;
 
     const Size cnv_size = wxGetApp().plater()->get_current_canvas3D()->get_canvas_size();
