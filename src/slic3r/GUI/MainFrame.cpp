@@ -1474,8 +1474,7 @@ void MainFrame::show_option(bool show)
         if (!m_slice_btn->IsShown()) {
             m_slice_btn->Show();
             m_print_btn->Show();
-            m_slice_option_btn->Show();
-            m_print_option_btn->Show();
+            // printed: the option buttons stay hidden (see update_side_button_style).
             Layout();
             fit_tab_labels();
         }
@@ -2787,6 +2786,33 @@ void MainFrame::update_side_button_style()
     auto bg = StateColor::darkModeColorFor(wxColour("#3B4446"));
     m_slice_btn->GetParent()->SetBackgroundColour(bg);
     m_print_btn->GetParent()->SetBackgroundColour(bg);
+
+    // printed: two plain pills on the bar, as designed. Slice is the quiet one, Print the green
+    // one (the same green as New Project). The little option buttons beside them are not shown.
+    const wxColour bar(5, 6, 7);
+    m_slice_option_btn->Hide();
+    m_print_option_btn->Hide();
+    m_slice_btn->GetParent()->SetBackgroundColour(bar);
+    m_print_btn->GetParent()->SetBackgroundColour(bar);
+    for (SideButton* btn : {m_slice_btn, m_print_btn}) {
+        btn->SetLayoutStyle(1);
+        btn->SetCornerRadius(FromDIP(20));
+        btn->SetBottomColour(bar);
+        btn->SetTextLayout(SideButton::EHorizontalOrientation::HO_Center);
+        btn->SetExtraSize(wxSize(FromDIP(44), FromDIP(10)));
+        btn->SetFont(Label::Head_14);
+        btn->SetMinSize(wxSize(-1, FromDIP(40)));
+    }
+    m_slice_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
+                                               std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
+    m_slice_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
+                                           std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
+    m_slice_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(232, 234, 236), (int) StateColor::Normal}));
+    m_print_btn->SetBackgroundColor(StateColor(std::pair{wxColour(22, 30, 25), (int) StateColor::Disabled}, std::pair{wxColour(78, 205, 124), (int) StateColor::Pressed},
+                                               std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered}, std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
+    m_print_btn->SetBorderColor(StateColor(std::pair{wxColour(34, 46, 39), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
+                                           std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
+    m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(92, 112, 100), (int) StateColor::Disabled}, std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)
