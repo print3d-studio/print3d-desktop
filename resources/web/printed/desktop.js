@@ -60,7 +60,7 @@
   // The name on the card: what the printer says is connected, or just "Filament".
   var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
   // Load and Unload: the slot picked on the card, and what was last asked of the printer.
-  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxState = null, boxWired = false;
+  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxState = null, boxWired = false;
   function isBusy(s) { return s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"; }
   // The slot whose filament is in a nozzle now, or "".
   function loadedSlot(s) {
@@ -73,7 +73,7 @@
   function slotBy(s, name) { return (s.ams || []).filter(function (a) { return a.slot === name; })[0] || null; }
   // The printer's own load and unload command, as the maker's software sends it.
   function changeFilament(load, slot) {
-    var s = boxState; if (!s || !s.connected || isBusy(s) || !window.__p3dEnv) return;
+    var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var box = slot.charCodeAt(0) - 65, tray = parseInt(slot.slice(1), 10) - 1, n = box * 4 + tray;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0", ams_id: box } };
     if (load) {
@@ -81,8 +81,8 @@
       msg.print.target = n === 0 ? box : n; msg.print.slot_id = tray;
     } else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
     window.__p3dEnv.publish(JSON.stringify(msg));
-    boxNote = (load ? "Loading " : "Unloading ") + slot + ". The nozzle heats first, then the filament moves.";
-    boxNoteUntil = Date.now() + 90000; boxWant = load ? slot : "none";
+    boxNote = load ? "Loading " + slot + ". The nozzle heats, then the filament feeds. About two minutes." : "Unloading " + slot + ".";
+    boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxHot = false;
     lastBox = ""; showBox(s);
   }
   function wireBox(card) {
@@ -105,9 +105,17 @@
     if (!slots.length && !ext) { if (lastBox !== "none") { card.style.display = "none"; lastBox = "none"; } return; }
     var loaded = loadedSlot(s), busy = isBusy(s);
     if (boxPick && !slotBy(s, boxPick)) boxPick = "";
-    // The note goes when the printer has done it, or after a while if it never says so.
-    if (boxNote && (Date.now() > boxNoteUntil || (boxWant === "none" ? !loaded : loaded === boxWant))) { boxNote = ""; boxWant = ""; if (loaded === boxPick) boxPick = ""; }
-    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, loaded, busy]);
+    // A load is over when the nozzle the printer heated for it is switched off again (the
+    // printer names the slot as soon as it starts, minutes before the filament is through).
+    // An unload is over when no slot is in a nozzle. Either way, give up waiting after a while.
+    var heating = (s.nozzles || []).some(function (n) { return n.target > 0; });
+    if (boxWant) {
+      if (heating) boxHot = true;
+      var since = Date.now() - boxSent;
+      var over = boxWant === "none" ? (!loaded && since > 15000) : ((boxHot && !heating && loaded === boxWant) || (!boxHot && since > 45000 && loaded === boxWant));
+      if (over || Date.now() > boxNoteUntil) { boxNote = ""; boxWant = ""; boxPick = ""; }
+    }
+    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, busy]);
     if (key === lastBox) return;
     lastBox = key;
     wireBox(card);
@@ -127,7 +135,7 @@
     var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:#5BE38A">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
     var title = (slots.length && s.ams_env && BOXES[s.ams_env.kind]) || "Filament";
     // Load takes the picked slot; Unload takes whatever is in the nozzle. Neither while printing.
-    var pickSlot = slotBy(s, boxPick), canLoad = slots.length && !busy && pickSlot && pickSlot.type && boxPick !== loaded, canUnload = slots.length && !busy && !!loaded;
+    var pickSlot = slotBy(s, boxPick), canLoad = slots.length && !busy && !boxWant && pickSlot && pickSlot.type && boxPick !== loaded, canUnload = slots.length && !busy && !boxWant && !!loaded;
     var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
     var OFF = "opacity:.4;cursor:default;";
     var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : loaded ? "In the nozzle: " + loaded + " · " + ((slotBy(s, loaded) || {}).type || "") : boxPick ? "" : "Pick a slot to load it.";
