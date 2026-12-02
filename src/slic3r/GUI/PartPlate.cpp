@@ -8858,6 +8858,12 @@ void PartPlateList::init_bed_type_info()
             pc_part2                  = BedTextureInfo::TexturePart(bottom_rect[0], bottom_rect[1], bottom_rect[2], bottom_rect[3], pc_part2_name);
         }
 
+        // printed: one label strip per kind of surface, so every plate's strip is the same size.
+        // The Engineering Plate carries the hot-surface strip (as the PEI plates do) and the
+        // SuperTack the cool-plate one; their own strips were drawn for a wider slot and came out tiny.
+        ep_part2 = pei_part2;
+        st_part2 = pc_part2;
+
         m_allow_bed_type_in_double_nozzle.clear();
         auto bed_types = wxGetApp().plater()->sidebar().get_cur_combox_bed_types();
         for (int i = 0; i < bed_types.size(); i++) {
