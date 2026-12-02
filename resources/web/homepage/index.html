@@ -60,7 +60,6 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 <body>
 <div class="body">
   <div class="col">
-    <div><h1 id="title">WELCOME BACK</h1><div class="lead" id="lead">Open something to print, or pick up a project.</div></div>
     <div class="starts">
       <div role="button" class="glass st drop" data-cmd="printed_open_model"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></div><b>Open a Model</b><span>Pick a 3MF, STL, STEP or OBJ from your computer.</span></div>
       <div role="button" class="glass st" data-cmd="homepage_openproject"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div><b>Open a Project</b><span>Pick up a saved project where you left off.</span></div>
@@ -138,8 +137,6 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var none = list.length === 0;
     document.getElementById("projects").classList.toggle("hide", none);
     document.getElementById("noprojects").classList.toggle("hide", !none);
-    document.getElementById("title").textContent = none ? "WELCOME TO PRINTED" : "WELCOME BACK";
-    document.getElementById("lead").textContent = none ? "Open a model to make your first print." : "Open something to print, or pick up a project.";
   }
 
   // The app talks back two ways: window.postMessage(obj) and direct calls to these globals.
