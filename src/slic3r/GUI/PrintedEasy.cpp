@@ -177,7 +177,8 @@ void tell_panel()
             state["colour_by"] = type == libvgcode::EViewType::ColorPrint ? "filament" : type == libvgcode::EViewType::FeatureType ? "part" :
                                  type == libvgcode::EViewType::Speed ? "speed" : "other";
             // Cost: grams at the filament's price per kilogram, when the profile carries one.
-            const auto* price = wxGetApp().preset_bundle->full_config().option<ConfigOptionFloats>("filament_cost");
+            const DynamicPrintConfig full  = wxGetApp().preset_bundle->full_config();
+            const auto*              price = full.option<ConfigOptionFloats>("filament_cost");
             if (price != nullptr && !price->values.empty())
                 state["cost"] = plate.value("grams", 0.0) * price->values[0] / 1000.0;
         }
