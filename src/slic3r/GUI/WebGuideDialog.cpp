@@ -780,19 +780,21 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
             }
 
             // printed: what the user chose on the Connect and AI steps, carried out once the wizard is gone.
-            bool printed_connect = false, printed_ai = false;
+            bool printed_connect = false, printed_ai = false, printed_other = false;
             if (j.contains("data") && j["data"].is_object()) {
                 printed_connect = j["data"].value("printed_connect", false);
                 printed_ai      = j["data"].value("printed_ai", false);
+                printed_other   = j["data"].value("printed_ai_other", false);
             }
 
             this->EndModal(wxID_OK);
 
-            if (printed_connect || printed_ai)
+            if (printed_connect || printed_ai || printed_other)
                 GUI::wxGetApp().CallAfter([printed_connect, printed_ai] {
                     if (printed_ai)
                         PrintedApi::get().connect_claude();
-                    if (GUI::wxGetApp().mainframe != nullptr && (printed_connect || printed_ai))
+                    // The printer comes first; without one to connect, Settings > Your AI (Claude's state, or the setup to copy).
+                    if (GUI::wxGetApp().mainframe != nullptr)
                         GUI::wxGetApp().mainframe->select_tab(wxString(printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
                 });
 

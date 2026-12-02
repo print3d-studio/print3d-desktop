@@ -88,13 +88,13 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
   <div class="box">
     <div class="stag">STEP 3 OF 4</div>
     <div class="hero">BRING YOUR AI</div>
-    <div class="ld">Connect Claude and tell it what to make. It opens models, slices and prints through printed, and it asks you before every print.</div>
+    <div class="ld">Use the AI you already have. Tell it what to make and it opens models, slices and prints through printed. It asks you before every print.</div>
     <div class="need">
-      <div><b>1</b><span>You need the <strong>Claude desktop app</strong> on this computer.</span></div>
-      <div><b>2</b><span>printed adds itself to Claude. <strong>Quit and reopen Claude</strong> once afterwards.</span></div>
+      <div><b>1</b><span><strong>Claude:</strong> one click. printed adds itself to the Claude desktop app; quit and reopen Claude once.</span></div>
+      <div><b>2</b><span><strong>Any other AI app</strong> that can use tools on your computer: printed opens Settings, where you copy its setup into that app.</span></div>
     </div>
     <div class="fine">Optional. You can connect or disconnect any time in Settings.</div>
-    <div class="pair"><div class="alt" data-pick="ai" data-val="0">Skip</div><div class="go" data-pick="ai" data-val="1">Connect Claude<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
+    <div class="pair"><div class="alt" data-pick="ai" data-val="0">Skip</div><div class="alt" data-pick="ai" data-val="other">Another AI</div><div class="go" data-pick="ai" data-val="1">Connect Claude<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
   </div>
 </div>
 
@@ -149,9 +149,10 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
     var pk = e.target.closest("[data-pick]");
     if (pk) {
       after[pk.getAttribute("data-pick")] = pk.getAttribute("data-val") === "1";
+      if (pk.getAttribute("data-pick") === "ai") after.other = pk.getAttribute("data-val") === "other";
       if (pk.getAttribute("data-pick") === "connect") { show("s4"); return; }
       var t = document.getElementById("donetext").getAttribute("data-base") || "";
-      document.getElementById("donetext").textContent = t + (after.connect ? " Next, printed opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.ai ? " Claude is being connected: quit and reopen Claude once." : "");
+      document.getElementById("donetext").textContent = t + (after.connect ? " Next, printed opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.ai ? " Claude is being connected: quit and reopen Claude once." : after.other ? (after.connect ? " For your AI, copy the setup in Settings, under Your AI." : " Settings opens next so you can copy the setup for your AI.") : "");
       show("s5"); return;
     }
     var go = e.target.closest("[data-go]");
@@ -169,7 +170,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
       var sel = chosen(), data = {};
       for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
       send("save_userguide_models", {data: data});
-      send("user_guide_finish", {data: {action: "finish", printed_connect: after.connect, printed_ai: after.ai}});
+      send("user_guide_finish", {data: {action: "finish", printed_connect: after.connect, printed_ai: after.ai, printed_ai_other: !!after.other}});
     }
   });
   refresh();

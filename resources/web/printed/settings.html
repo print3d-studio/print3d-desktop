@@ -66,6 +66,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Connect an AI</div>
         <div class="row"><div><div class="t">Claude</div><div class="d" id="ai-d">The Claude desktop app on this computer.</div></div>
           <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
+        <div class="row"><div><div class="t">Another AI</div><div class="d" id="ai-other-d">Any AI app that can use tools on your computer (it will call them MCP servers or connectors). Copy printed's setup and paste it into that app's settings.</div></div>
+          <div class="r"><div role="button" tabindex="0" class="btn" id="ai-copy" data-act="ai-copy">Copy Setup</div></div></div>
       </div>
       <div class="glass card fill"><div class="lab" style="margin-bottom:4px">What your AI can do</div>
         <div class="row"><div><div class="t">See your printer, plate, filament and camera</div><div class="d">What is printing, how long is left, and how the print looks.</div></div><div class="r"><span class="badge">On</span></div></div>
@@ -158,6 +160,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
     else if (act === "ai-connect") P3DBridge.post("printed_ai_connect", {app: "claude"});
+    else if (act === "ai-copy") { P3DBridge.post("printed_ai_copy", {}); var cb = document.getElementById("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
     else if (act === "ai-disconnect") P3DBridge.post("printed_ai_disconnect", {app: "claude"});
     else if (act === "addprinter") P3DBridge.post("printed_open_tab", {id:"printer"});
     else if (act === "prefs") P3DBridge.post("printed_open_prefs");

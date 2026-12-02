@@ -16,6 +16,8 @@
 #include <boost/nowide/fstream.hpp>
 
 #include <wx/app.h>
+#include <wx/clipbrd.h>
+#include <wx/stdpaths.h>
 #include <wx/colour.h>
 #include <wx/sizer.h>
 #include <wx/string.h>
@@ -275,6 +277,15 @@ void PrintedHub::on_message(const std::string& text)
         m_state = "idle";
         m_error.clear();
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
+    } else if (command == "printed_ai_copy") {
+        // Any AI app that runs local tools (MCP) can use printed's connector: hand the user the
+        // few lines such an app asks for, on the clipboard.
+        const json setup = {{"mcpServers", {{"printed", {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
+                                                         {"args", json::array({"--printed-mcp"})}}}}}};
+        if (wxTheClipboard->Open()) {
+            wxTheClipboard->SetData(new wxTextDataObject(wxString::FromUTF8(setup.dump(2))));
+            wxTheClipboard->Close();
+        }
     } else if (command == "printed_publish") {
         const std::string payload = text_of(data, "json");
         if (!payload.empty())
