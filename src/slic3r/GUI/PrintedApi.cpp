@@ -22,6 +22,7 @@
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Utils.hpp"
 
+#include <thread>
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
@@ -224,6 +225,10 @@ json tool_list()
         json::object(), json::array(), json(), "jpeg_base64");
     add("printed_filament", "GET", "/v1/filament",
         "The user's filament library in printed: every spool, its material, colour, grams left, and which spools are loaded in the printer.");
+    add("printed_find_printers", "GET", "/v1/find",
+        "Looks for 3D printers on the user's home network (takes about six seconds) and lists the ones heard: name, model code, "
+        "address, and whether LAN Only Mode is on. It only listens; it connects to nothing. Connecting a printer is done by the "
+        "user in printed, who types the printer's access code themselves.");
     add("printed_choices", "GET", "/v1/choices",
         "The printers, filament types and print qualities that can be chosen in printed right now, by name. Read this before "
         "printed_set_printer, printed_set_filament or printed_set_quality.");
@@ -534,6 +539,22 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 return fail(400, error);
             return answer(200, {{"ok", true}, {"project", printed_plate_json(plater())}, {"message", "The build plate is set. Slice the plate again before printing."}});
         }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "GET" && path == "/v1/find") {
+        if (!on_gui_wait([] { PrintedHub::get().look_for_printers(); return answer(200, json::object()); }, out, 10))
+            return fail(503, BUSY);
+        // Printers repeat their notice every few seconds; give them time to be heard.
+        std::this_thread::sleep_for(std::chrono::seconds(6));
+        const bool ok = on_gui_wait([] {
+            // Serial numbers stay inside printed.
+            json list = json::array();
+            for (const json& p : PrintedHub::get().found_printers())
+                list.push_back({{"name", p.value("name", std::string())}, {"model", p.value("model", std::string())},
+                                {"address", p.value("host", std::string())}, {"lan_only", p.value("lan_only", false)}});
+            return answer(200, {{"printers", list}});
+        }, out, 10);
         return ok ? out : fail(503, BUSY);
     }
 

@@ -57,6 +57,12 @@ public:
     // printed's own on/off preferences, such as "preview_tab".
     bool pref(const std::string& key) const;
 
+    // Listens, for the next 20 seconds, for printers announcing themselves on the local network.
+    // Only listens: nothing is connected to. Pages are told as printers are heard ({type:"found"}).
+    void look_for_printers();
+    // Every printer heard so far: [{host, serial, model, name, lan_only}].
+    const nlohmann::json& found_printers() const { return m_found; }
+
     // True once a printer has been set up (connected or not).
     bool has_printer() const { return configured(); }
     // "x2d", "a1mini" or empty: the printer that was set up.

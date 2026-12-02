@@ -249,27 +249,7 @@ void PrintedHub::on_message(const std::string& text)
         // A setup screen is showing: listen for printers announcing themselves for a while
         // longer (the screen asks again every few seconds while it is open), and say what
         // has been heard so far.
-        if (!m_finder) {
-            m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
-                on_gui([this, p] {
-                    const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only}};
-                    for (auto& known : m_found) {
-                        if (text_of(known, "serial") == p.serial) {
-                            if (known == entry)
-                                return; // nothing new
-                            known = entry;
-                            broadcast({{"type", "found"}, {"printers", m_found}});
-                            return;
-                        }
-                    }
-                    if (m_found.size() >= 16)
-                        return;
-                    m_found.push_back(entry);
-                    broadcast({{"type", "found"}, {"printers", m_found}});
-                });
-            });
-        }
-        m_finder->listen(20);
+        look_for_printers();
         broadcast({{"type", "found"}, {"printers", m_found}});
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
@@ -469,6 +449,31 @@ void PrintedHub::ask_page(const std::string& method, const std::string& path, co
     // One page is enough: every page holds the same state. The first is the oldest, a tab's page.
     WebView::RunScript(m_views.front(), wxString::FromUTF8("window.P3DBridge&&window.P3DBridge.recv(" +
                                                            message.dump(-1, ' ', true, json::error_handler_t::replace) + ")"));
+}
+
+void PrintedHub::look_for_printers()
+{
+    if (!m_finder) {
+        m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
+            on_gui([this, p] {
+                const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only}};
+                for (auto& known : m_found) {
+                    if (text_of(known, "serial") == p.serial) {
+                        if (known == entry)
+                            return; // nothing new
+                        known = entry;
+                        broadcast({{"type", "found"}, {"printers", m_found}});
+                        return;
+                    }
+                }
+                if (m_found.size() >= 16)
+                    return;
+                m_found.push_back(entry);
+                broadcast({{"type", "found"}, {"printers", m_found}});
+            });
+        });
+    }
+    m_finder->listen(20);
 }
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }
