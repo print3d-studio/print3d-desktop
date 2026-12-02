@@ -543,9 +543,13 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const json have = choices_json();
             if (!listed(have["printers"], name))
                 return answer(400, {{"error", "There is no printer by that name in printed. Use one of the names in printers."}, {"printers", have["printers"]}});
-            if (!tab->select_preset(name))
+            printed_easy_before_switch();
+            const bool switched = tab->select_preset(name);
+            if (switched)
+                p->on_config_change(wxGetApp().preset_bundle->full_config());
+            printed_easy_after_switch();
+            if (!switched)
                 return fail(409, "printed did not switch the printer.");
-            p->on_config_change(wxGetApp().preset_bundle->full_config());
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"project", printed_plate_json(p)},
                                 {"message", "Printer set. The filament and quality were switched to ones that fit it. Slice the plate again before printing."}});
         }, out, 30);
@@ -589,7 +593,10 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 known = known || q.get<std::string>() == name;
             if (!known)
                 return answer(400, {{"error", "There is no quality by that name for this printer. Use one of the names in qualities."}, {"qualities", have["qualities"]}});
-            if (!tab->select_preset(name))
+            printed_easy_before_switch();
+            const bool switched = tab->select_preset(name);
+            printed_easy_after_switch(true);
+            if (!switched)
                 return fail(409, "printed did not switch the quality.");
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Quality set. Slice the plate again before printing."}});
         }, out, 30);

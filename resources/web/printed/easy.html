@@ -54,7 +54,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     <div class="lab">Printer</div>
     <div class="prn"><div class="dr" id="dr"></div><div style="min-width:0"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div></div>
     <div class="pick"><div class="q">Which plate is on the printer?</div>
-      <div class="seg c2" id="plates"><div role="button" tabindex="0" class="opt" data-plate="Textured PEI">Textured</div><div role="button" tabindex="0" class="opt" data-plate="Smooth PEI">Smooth</div></div></div>
+      <div class="seg c2" id="plates"><div role="button" tabindex="0" class="opt" data-plate="Textured PEI">Textured</div><div role="button" tabindex="0" class="opt" data-plate="Smooth PEI">Smooth</div></div><div class="note hide" id="plnote"></div></div>
   </div>
 
   <div class="glass card">
@@ -131,6 +131,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     GROUPS.forEach(function(g){ if (m[g]) choice[g] = m[g]; });
     if (typeof m.spool === "number" && m.spool >= 0 && m.spool !== choice.slot) { choice.slot = m.spool; last = ""; draw(); }
     showChoice();
+    // Any other plate was chosen in Advanced or by the AI: say which, so no button lies.
+    $("plnote").classList.toggle("hide", !!choice.plate || !m.plate);
+    $("plnote").textContent = choice.plate || !m.plate ? "" : "Set to the " + m.plate + ". Pick one above to change it.";
     $("viewq").classList.toggle("hide", !(m.objects > 0));
     var vw = document.querySelectorAll("#view .opt");
     for (var k = 0; k < vw.length; k++) vw[k].classList.toggle("on", vw[k].getAttribute("data-view") === (m.view || "model"));

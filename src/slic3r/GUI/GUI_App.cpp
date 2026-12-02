@@ -192,6 +192,7 @@
 #include "GUI_Utils.hpp"
 #include "3DScene.hpp"
 #include "MainFrame.hpp"
+#include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 #include "Plater.hpp"
 #include "GLCanvas3D.hpp"
@@ -9367,6 +9368,13 @@ std::vector<std::pair<unsigned int, std::string>> GUI_App::get_selected_presets(
 // - Taking snapshot
 bool GUI_App::check_and_save_current_preset_changes(const wxString& caption, const wxString& header, bool remember_choice/* = true*/, bool dont_save_insted_of_discard/* = false*/)
 {
+    // printed: in Auto the only edits to the quality are the panel's own answers. They are kept
+    // by printed, not in the preset, so there is nothing to ask the user about: drop them here
+    // and lay them back once whatever asked has finished.
+    if (printed_easy_on()) {
+        printed_easy_before_switch();
+        CallAfter([] { if (!wxGetApp().is_closing()) printed_easy_after_switch(); });
+    }
     if (has_current_preset_changes()) {
         int act_buttons = ActionButtons::SAVE;
         if (dont_save_insted_of_discard)
@@ -9419,6 +9427,13 @@ void GUI_App::apply_keeped_preset_modifications()
 // Note: no_nullptr postponed_apply_of_keeped_changes indicates that thie function is called after ConfigWizard is closed
 bool GUI_App::check_and_keep_current_preset_changes(const wxString& caption, const wxString& header, int action_buttons, bool* postponed_apply_of_keeped_changes/* = nullptr*/)
 {
+    // printed: in Auto the only edits to the quality are the panel's own answers. They are kept
+    // by printed, not in the preset, so there is nothing to ask the user about: drop them here
+    // and lay them back once whatever asked has finished.
+    if (printed_easy_on()) {
+        printed_easy_before_switch();
+        CallAfter([] { if (!wxGetApp().is_closing()) printed_easy_after_switch(); });
+    }
     if (has_current_preset_changes()) {
         bool is_called_from_configwizard = postponed_apply_of_keeped_changes != nullptr;
 

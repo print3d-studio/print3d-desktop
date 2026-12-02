@@ -21,6 +21,13 @@ void printed_set_easy(bool on);
 void printed_easy_message(const nlohmann::json& data);
 
 // The spool picked on the Easy panel (0 = A1), or -1 when none has been picked.
+// Around a change of printer made for the user (the connector): in Auto the answers' edits to
+// the quality are dropped first, so the slicer has nothing unsaved to ask about, and laid back
+// over the new printer's quality afterwards. Both do nothing in Advanced.
+void printed_easy_before_switch();
+// keep_quality: the quality was just chosen by name; only strength and supports are laid back.
+void printed_easy_after_switch(bool keep_quality = false);
+
 int printed_easy_spool();
 
 // Shared with the local API. Each returns an error to show, or an empty string.

@@ -82,7 +82,7 @@ std::string quality_for(const std::string& look, const std::string& speed)
 
 // Puts the answers into the slicer: the quality preset fresh from its file, then
 // strength and supports laid over it.
-void apply()
+void apply(bool pick_quality = true)
 {
     Plater* p   = plater();
     Tab*    tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
@@ -93,7 +93,7 @@ void apply()
     // Drop the last answers' changes first, so switching quality never asks about them.
     bundle.prints.discard_current_changes();
     const std::string quality = quality_for(answer_to("look", "test", "perfect"), answer_to("speed", "fast", "norush"));
-    if (!quality.empty() && quality != bundle.prints.get_selected_preset_name())
+    if (pick_quality && !quality.empty() && quality != bundle.prints.get_selected_preset_name())
         tab->select_preset(quality);
 
     DynamicPrintConfig& cfg   = bundle.prints.get_edited_preset().config;
@@ -166,6 +166,25 @@ void printed_set_easy(bool on)
         p->sidebar().set_easy_mode(on);
     if (on)
         apply();
+    tell_panel();
+}
+
+void printed_easy_before_switch()
+{
+    if (!printed_easy_on())
+        return;
+    Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
+    wxGetApp().preset_bundle->prints.discard_current_changes();
+    if (tab != nullptr) {
+        tab->update_dirty();
+        tab->reload_config();
+    }
+}
+
+void printed_easy_after_switch(bool keep_quality)
+{
+    if (printed_easy_on())
+        apply(!keep_quality);
     tell_panel();
 }
 
