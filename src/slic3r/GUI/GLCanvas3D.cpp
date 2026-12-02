@@ -10895,12 +10895,12 @@ void GLCanvas3D::_check_and_update_toolbar_icon_scale()
     m_main_toolbar.set_icons_size(size);
     m_assemble_view_toolbar.set_icons_size(size);
     m_separator_toolbar.set_icons_size(size);
-    collapse_toolbar.set_icons_size(size / 2.0);
+    collapse_toolbar.set_icons_size(size); // printed: the same size as the tools beside it
     m_gizmos.set_overlay_icon_size(size);
 
     //BBS: GUI refactor: GLToolbar
 #if BBS_TOOLBAR_ON_TOP
-    float collapse_toolbar_width = collapse_toolbar.is_enabled() ? collapse_toolbar.get_width() : 0;
+    float collapse_toolbar_width = (collapse_toolbar.is_enabled() ? collapse_toolbar.get_width() : 0) + printed_strip_inset(get_scale());
 
     float top_tb_width = m_main_toolbar.get_width() + m_gizmos.get_scaled_total_width() + m_assemble_view_toolbar.get_width() + m_separator_toolbar.get_width() + collapse_toolbar_width * 2;
     int   items_cnt = m_main_toolbar.get_visible_items_cnt() + m_gizmos.get_selectable_icons_cnt() + m_assemble_view_toolbar.get_visible_items_cnt() + m_separator_toolbar.get_visible_items_cnt() + collapse_toolbar.get_visible_items_cnt();
@@ -11000,6 +11000,13 @@ void GLCanvas3D::_render_overlay_toolbars()
 {
     glsafe(::glDisable(GL_DEPTH_TEST));
 
+    // printed: one bar the whole width of the view, behind the tools and the side panel's button.
+    if (m_main_toolbar.is_enabled() && m_canvas_type != ECanvasType::CanvasAssembleView) {
+        const Size  cnv_size = get_canvas_size();
+        const float inset    = printed_strip_inset(get_scale());
+        m_main_toolbar.render_band(*this, 0.5f * (float) cnv_size.get_height() - printed_toolbar_gap(get_scale()),
+                                   -0.5f * (float) cnv_size.get_width() + inset, 0.5f * (float) cnv_size.get_width() - inset);
+    }
     _render_separator_toolbar_right();
     _render_separator_toolbar_left();
     _render_main_toolbar();
@@ -11198,15 +11205,13 @@ float GLCanvas3D::get_top_toolbar_height() const
 int GLCanvas3D::get_main_toolbar_offset() const
 {
     const float cnv_width              = get_canvas_size().get_width();
-    const float collapse_toolbar_width = get_collapse_toolbar_width() * 2;
-    const float toolbar_total_width    = get_top_toolbar_width() + collapse_toolbar_width;
-
-    if (cnv_width < toolbar_total_width) {
-        return is_collapse_toolbar_on_left() ? collapse_toolbar_width : 0;
-    } else {
-        const float offset = (cnv_width - toolbar_total_width) / 2;
-        return is_collapse_toolbar_on_left() ? offset + collapse_toolbar_width : offset;
-    }
+    // printed: the tools sit in the middle of a bar that runs the whole width; the side panel's
+    // button is at one end of that bar, so they never start before it.
+    const float inset   = printed_strip_inset(get_scale());
+    const float reserve = get_collapse_toolbar_width() + inset;
+    const float centred = (cnv_width - get_top_toolbar_width()) / 2;
+    const float least   = is_collapse_toolbar_on_left() ? reserve : inset;
+    return std::max(centred, least);
 }
 
 //BBS: GUI refactor: GLToolbar adjust
@@ -12287,8 +12292,9 @@ void GLCanvas3D::_render_collapse_toolbar() const
 
     const Size cnv_size = get_canvas_size();
     const float top  = 0.5f * (float)cnv_size.get_height() - printed_toolbar_gap(get_scale()); // printed: clear of the top bar
-    const float left = side == CollapseSide::Right ? 0.5f * (float) cnv_size.get_width() - (float) collapse_toolbar.get_width() :
-                                                     -0.5f * (float) cnv_size.get_width();
+    const float inset = printed_strip_inset(get_scale());
+    const float left = side == CollapseSide::Right ? 0.5f * (float) cnv_size.get_width() - (float) collapse_toolbar.get_width() - inset :
+                                                     -0.5f * (float) cnv_size.get_width() + inset;
 
     // Round only the bottom corner facing the canvas.
     collapse_toolbar.set_horizontal_orientation(side == CollapseSide::Right ? GLToolbar::Layout::HO_Right : GLToolbar::Layout::HO_Left);

@@ -2821,20 +2821,22 @@ void MainFrame::update_side_button_style()
                                                       std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
                                                   std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
-    m_print_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(22, 30, 25), (int) StateColor::Disabled}, std::pair{wxColour(78, 205, 124), (int) StateColor::Pressed},
+    m_print_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(66, 186, 108), (int) StateColor::Pressed},
                                                       std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered}, std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
-    m_print_option_btn->SetBorderColor(StateColor(std::pair{wxColour(34, 46, 39), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
+    m_print_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
                                                   std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
     m_slice_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
                                                std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
                                            std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
     m_slice_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(232, 234, 236), (int) StateColor::Normal}));
-    m_print_btn->SetBackgroundColor(StateColor(std::pair{wxColour(22, 30, 25), (int) StateColor::Disabled}, std::pair{wxColour(78, 205, 124), (int) StateColor::Pressed},
+    m_print_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(66, 186, 108), (int) StateColor::Pressed},
                                                std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered}, std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
-    m_print_btn->SetBorderColor(StateColor(std::pair{wxColour(34, 46, 39), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
+    m_print_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
                                            std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
-    m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(92, 112, 100), (int) StateColor::Disabled}, std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
+    m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
+    m_print_btn->SetFinish(true);
+    m_print_option_btn->SetFinish(true);
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)

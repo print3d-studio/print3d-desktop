@@ -7,6 +7,9 @@
 #include <wx/dc.h>
 #include <wx/dcclient.h>
 #include <wx/dcgraph.h>
+#include <wx/graphics.h>
+#include <algorithm>
+#include <memory>
 #include <wx/string.h>
 #include <wx/stattext.h>
 #include <wx/gdicmn.h>
@@ -255,6 +258,38 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
             }
         } else {
             dc.DrawRectangle(0, 0, size.x, size.y);
+        }
+    }
+
+    // printed: the main action is lit from above instead of being one flat slab of colour.
+    if (finish && radius > 1e-5 && !(states & StateColor::Disabled)) {
+        if (std::unique_ptr<wxGraphicsContext> gc{wxGraphicsContext::CreateFromUnknownDC(dc)}) {
+            const wxColour base = background_color.colorForStates(states);
+            const wxColour hi   = base.ChangeLightness(112);
+            const wxColour lo   = base.ChangeLightness(84);
+            const bool round_left  = icon.bmp().IsOk() || layout_style == 1;
+            const bool round_right = !icon.bmp().IsOk() || layout_style == 1;
+            const double w = size.x, h = size.y, r = radius;
+            auto shape = [&](double in) {
+                wxGraphicsPath path = gc->CreatePath();
+                path.AddRoundedRectangle(in, in, w - 2 * in, h - 2 * in, std::max(1.0, r - in));
+                if (!round_left)
+                    path.AddRectangle(0, in, w / 2, h - 2 * in);
+                if (!round_right)
+                    path.AddRectangle(w / 2, in, w / 2, h - 2 * in);
+                return path;
+            };
+            gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
+            gc->SetPen(*wxTRANSPARENT_PEN);
+            // A deeper rim, then the lit face inside it, then a soft bright band under the top edge.
+            gc->SetBrush(wxBrush(base.ChangeLightness(74)));
+            gc->FillPath(shape(0), wxWINDING_RULE);
+            gc->SetBrush(gc->CreateLinearGradientBrush(0, 0, 0, h, hi, lo));
+            gc->FillPath(shape(1), wxWINDING_RULE);
+            gc->Clip(0, 1, w, h * 0.5);
+            gc->SetBrush(gc->CreateLinearGradientBrush(0, 1, 0, h * 0.5, wxColour(255, 255, 255, 46), wxColour(255, 255, 255, 0)));
+            gc->FillPath(shape(1), wxWINDING_RULE);
+            gc->ResetClip();
         }
     }
 

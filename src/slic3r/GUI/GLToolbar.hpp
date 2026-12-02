@@ -420,6 +420,9 @@ public:
     bool update_items_state();
 
     void render(const GLCanvas3D& parent,GLToolbarItem::EType type = GLToolbarItem::Action);
+    // printed: this toolbar's background alone, as one bar from `left` to `right` at `top`, all four
+    // corners round. In the units of set_position().
+    void render_band(const GLCanvas3D& parent, float top, float left, float right) const;
     // The ImGui windows of pressed items, built with the same layout as render().
     void render_item_windows(const GLCanvas3D& parent);
     // Hash of the state render() draws from: enabled, and each item's state and visibility.

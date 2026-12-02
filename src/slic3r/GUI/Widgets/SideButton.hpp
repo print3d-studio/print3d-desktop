@@ -58,6 +58,8 @@ public:
 
     bool Enable(bool enable = true) override;
     void SetPartner(SideButton* other) { partner = other; }
+    // printed: the main action's finish: lit from above, a thin bright rim along the top. Off when disabled.
+    void SetFinish(bool on) { finish = on; Refresh(); }
 
     void Rescale();
 
@@ -85,6 +87,7 @@ private:
     // printed: the other half of a two-part button. A half draws as disabled whenever its partner
     // is, so the pair always reads as one button (it stays clickable).
     SideButton* partner = nullptr;
+    bool finish = false;
     bool text_color_set = false; // printed: state colours given on purpose are not replaced by the theme pass
 
     EHorizontalOrientation text_orientation;

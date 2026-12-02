@@ -1325,6 +1325,31 @@ void GLToolbar::render_background(float left, float top, float right, float bott
     }
 }
 
+void GLToolbar::render_band(const GLCanvas3D& parent, float top_px, float left_px, float right_px) const
+{
+    const Size cnv_size = parent.get_canvas_size();
+    const float cnv_w = (float) cnv_size.get_width();
+    const float cnv_h = (float) cnv_size.get_height();
+    const unsigned int tex_id = m_background_texture.texture.get_id();
+    const float tex_w = (float) m_background_texture.texture.get_width();
+    const float tex_h = (float) m_background_texture.texture.get_height();
+    if (!m_enabled || cnv_w == 0 || cnv_h == 0 || tex_id == 0 || tex_w <= 0.0f || tex_h <= 0.0f || right_px <= left_px)
+        return;
+
+    const float cw = 2.0f * m_layout.corner_radius * m_layout.scale / cnv_w;
+    const float ch = 2.0f * m_layout.corner_radius * m_layout.scale / cnv_h;
+    const float x[4] = {2.0f * left_px / cnv_w, 2.0f * left_px / cnv_w + cw, 2.0f * right_px / cnv_w - cw, 2.0f * right_px / cnv_w};
+    const float top = 2.0f * top_px / cnv_h;
+    const float bottom = top - 2.0f * const_cast<GLToolbar*>(this)->get_height() / cnv_h;
+    const float y[4] = {bottom, bottom + ch, top - ch, top};
+    const float u[4] = {0.0f, (float) m_background_texture.metadata.left / tex_w, 1.0f - (float) m_background_texture.metadata.right / tex_w, 1.0f};
+    const float v[4] = {0.0f, (float) m_background_texture.metadata.bottom / tex_h, 1.0f - (float) m_background_texture.metadata.top / tex_h, 1.0f};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            GLTexture::render_sub_texture(tex_id, x[i], x[i + 1], y[j], y[j + 1],
+                {{u[i], v[j]}, {u[i + 1], v[j]}, {u[i + 1], v[j + 1]}, {u[i], v[j + 1]}});
+}
+
 void GLToolbar::render_arrow(const GLCanvas3D& parent, GLToolbarItem* highlighted_item)
 {
     // arrow texture not initialized
