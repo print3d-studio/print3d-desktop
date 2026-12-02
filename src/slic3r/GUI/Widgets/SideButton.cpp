@@ -223,7 +223,11 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
 
     // draw icon style
     if (icon.bmp().IsOk()) {
-        if (radius > 1e-5) {
+        if (radius > 1e-5 && layout_style == 1) {
+            // printed: an icon button that stands alone is round all the way round.
+            dc.DrawRoundedRectangle(0, 0, size.x, size.y, radius);
+            dc.SetPen(wxNullPen);
+        } else if (radius > 1e-5) {
             dc.DrawRoundedRectangle(0, 0, size.x, size.y, radius);
             dc.DrawRectangle(radius, 0, size.x - radius, size.y);
             dc.SetPen(wxNullPen);
