@@ -1295,7 +1295,8 @@ bool IMSlider::render(int canvas_width, int canvas_height)
         imgui.end();
     } else {
         ImVec2 size = ImVec2(VERTICAL_SLIDER_WINDOW_WIDTH * m_scale, 0.8f * canvas_height);
-        imgui.set_next_window_pos(canvas_width, 0.5f * static_cast<float>(canvas_height), ImGuiCond_Always, 1.0f, 0.5f);
+        // printed: a little in from the window's edge, so the marks on the slider's right are not cut off.
+        imgui.set_next_window_pos(canvas_width - 16.0f * m_scale, 0.5f * static_cast<float>(canvas_height), ImGuiCond_Always, 1.0f, 0.5f);
         imgui.begin(std::string("laysers_slider"), windows_flag);
 
         int higher_value = GetHigherValue();

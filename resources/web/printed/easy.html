@@ -296,7 +296,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       $("d-cost").textContent = m.cost > 0 ? "$" + m.cost.toFixed(2) : "-";
       var cb = document.querySelectorAll("#colourby .opt");
       for (var c = 0; c < cb.length; c++) cb[c].classList.toggle("on", cb[c].getAttribute("data-colour") === (m.colour_by || "filament"));
-      $("d-cnote").textContent = m.colour_by === "part" ? "Walls, infill and surfaces each get their own colour." : m.colour_by === "speed" ? "Blue is slow, red is fast." : "The colour it will print in.";
+      $("d-cnote").textContent = m.colour_by === "other" ? "A calibration test: each colour is a different setting being tried. Pick Filament to see the colour it will print in." : m.colour_by === "part" ? "Walls, infill and surfaces each get their own colour." : m.colour_by === "speed" ? "Blue is slow, red is fast." : "The colour it will print in.";
       var sp = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
       $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
       $("d-spool").textContent = sp ? sp.slot + " \u00b7 " + sp.type : "Spool on the printer";
