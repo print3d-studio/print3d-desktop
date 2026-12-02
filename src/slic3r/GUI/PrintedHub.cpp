@@ -339,6 +339,10 @@ void PrintedHub::set_job(const json& job, const std::string& file)
 
 void PrintedHub::clear_job()
 {
+    // The window went away with nothing sent (Cancel, or its close button): say so, or the AI
+    // would read "the window is open" for ever.
+    if (m_last_send.is_object() && m_last_send.value("state", std::string()) == "waiting")
+        m_last_send = {{"state", "cancelled"}, {"text", "The Send To Printer window was closed. Nothing was sent."}};
     if (m_upload)
         m_upload->cancel();
     m_upload.reset();
