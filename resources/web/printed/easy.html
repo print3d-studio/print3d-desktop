@@ -140,10 +140,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
         <div class="tile"><div class="k">Cost</div><div class="v" id="d-cost"></div></div>
       </div>
     </div>
-    <div class="glass card">
-      <div class="lab">Color by</div>
-      <div class="seg c3" id="colourby" style="margin-top:12px"><div role="button" tabindex="0" class="opt on" data-colour="filament">Filament</div><div role="button" tabindex="0" class="opt" data-colour="part">Part</div><div role="button" tabindex="0" class="opt" data-colour="speed">Speed</div></div>
-      <div class="note" id="d-cnote"></div>
+    <div class="glass card hide" id="colourcard">
+      <div class="lab">Colors</div>
+      <div class="note" id="d-cnote">A calibration test: each colour is a different setting being tried.</div>
     </div>
     <div class="glass card">
       <div class="lab">Before you print</div>
@@ -168,7 +167,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     supports: { auto: "Supports hold up anything that would print in mid-air. They snap off afterwards.", off: "No supports. Right for shapes that sit flat with nothing overhanging." }
   };
   var GROUPS = ["look","speed","strong","supports"];
-  var choice = { look: "balanced", speed: "balanced", strong: "balanced", supports: "off", plate: "", slot: null }, last = "", lastSet = 0;
+  var choice = { look: "balanced", speed: "balanced", strong: "balanced", supports: "off", plate: "", slot: null }, last = "", lastSet = 0, lastColourFix = 0;
   function safe(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#3a3d40"; }
 
   function draw(){
@@ -294,9 +293,10 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       $("d-grams").textContent = (Math.round(m.grams * 10) / 10) + " g";
       $("d-layers").textContent = m.layers > 0 ? String(m.layers) : "-";
       $("d-cost").textContent = m.cost > 0 ? "$" + m.cost.toFixed(2) : "-";
-      var cb = document.querySelectorAll("#colourby .opt");
-      for (var c = 0; c < cb.length; c++) cb[c].classList.toggle("on", cb[c].getAttribute("data-colour") === (m.colour_by || "filament"));
-      $("d-cnote").textContent = m.colour_by === "other" ? "A calibration test: each colour is a different setting being tried. Pick Filament to see the colour it will print in." : m.colour_by === "part" ? "Walls, infill and surfaces each get their own colour." : m.colour_by === "speed" ? "Blue is slow, red is fast." : "The colour it will print in.";
+      // Auto always shows the colour it will print in (the spool picked above). A calibration test
+      // keeps the slicer's own colours, one per setting being tried, and says so.
+      $("colourcard").classList.toggle("hide", m.colour_by !== "other");
+      if ((m.colour_by === "part" || m.colour_by === "speed") && Date.now() - lastColourFix > 2000) { lastColourFix = Date.now(); P3DBridge.post("printed_easy", {set: "colour_by", value: "filament"}); }
       var sp = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
       $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
       $("d-spool").textContent = sp ? sp.slot + " \u00b7 " + sp.type : "Spool on the printer";
@@ -350,8 +350,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
     if (sl) { choice.slot = parseInt(sl.getAttribute("data-slot"), 10); lastSet = Date.now(); last = ""; draw(); var x = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0]; P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: x ? x.type : "", color: x ? x.color : ""}); return; }
-    var cc = e.target.closest("[data-colour]");
-    if (cc) { var ca = document.querySelectorAll("#colourby .opt"); for (var z = 0; z < ca.length; z++) ca[z].classList.toggle("on", ca[z] === cc); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "colour_by", value: cc.getAttribute("data-colour")}); return; }
     var vv = e.target.closest("[data-view]");
     if (vv) { var all = document.querySelectorAll("#viewq .opt"); for (var q = 0; q < all.length; q++) all[q].classList.toggle("on", all[q] === vv); lastSet = Date.now() - 400; P3DBridge.post("printed_easy", {set: "view", value: vv.getAttribute("data-view")}); return; }
     var m = e.target.closest("[data-mode]");

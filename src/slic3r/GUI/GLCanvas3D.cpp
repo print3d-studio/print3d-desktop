@@ -11211,7 +11211,10 @@ int GLCanvas3D::get_main_toolbar_offset() const
     const float reserve = get_collapse_toolbar_width() + inset;
     const float centred = (cnv_width - get_top_toolbar_width()) / 2;
     const float least   = is_collapse_toolbar_on_left() ? reserve : inset;
-    return std::max(centred, least);
+    // When there is no room to centre them, the spare width goes between that button and the
+    // first tool (a clear space), not after the last tool.
+    const float spaced  = std::min(least + printed_strip_gap(get_scale()), cnv_width - inset - get_top_toolbar_width());
+    return std::max({centred, spaced, least});
 }
 
 //BBS: GUI refactor: GLToolbar adjust

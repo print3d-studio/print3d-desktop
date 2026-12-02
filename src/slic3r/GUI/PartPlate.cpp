@@ -4236,7 +4236,7 @@ void PartPlate::generate_plate_name_texture()
     auto l = Label::sysFont(size, true);
     wxFont* font = &l;
 
-	wxColour foreground(0xf2, 0x75, 0x4e, 0xff);
+	wxColour foreground(0x5b, 0xe3, 0x8a, 0xff); // printed green
 	if (!m_name_texture.generate_from_text_string(text.ToUTF8().data(), *font, *wxBLACK, foreground)) {
 		BOOST_LOG_TRIVIAL(error) << "PartPlate::generate_plate_name_texture(): generate_from_text_string() failed";
 		return;
@@ -6218,7 +6218,7 @@ void PartPlateList::generate_icon_textures()
 			else
 				file_name = std::to_string(i+1);
 
-			wxColour foreground(0xf2, 0x75, 0x4e, 0xff);
+			wxColour foreground(0x5b, 0xe3, 0x8a, 0xff); // printed green
 			if (!m_idx_textures[i].generate_from_text_string(file_name, *font, *wxBLACK, foreground)) {
 				BOOST_LOG_TRIVIAL(error) << __FUNCTION__ << boost::format(":load file %1% failed") % file_name;
 			}
@@ -8857,8 +8857,11 @@ void PartPlateList::init_bed_type_info()
             std::string pc_part2_name = "bbl_bed_pc_bottom_" + bottom_texture_end_name + ".svg";
             // printed: only if that strip was drawn; otherwise the cool plates keep their standard strip
             // (a missing file left the plate with no strip at all).
-            if (boost::filesystem::exists(boost::filesystem::path(resources_dir()) / "images" / pc_part2_name))
-                pc_part2 = BedTextureInfo::TexturePart(bottom_rect[0], bottom_rect[1], bottom_rect[2], bottom_rect[3], pc_part2_name);
+            // The standard strip goes in this printer's own slot: the left-hand strip's position belongs
+            // to another machine and hung off the front of the plate.
+            if (!boost::filesystem::exists(boost::filesystem::path(resources_dir()) / "images" / pc_part2_name))
+                pc_part2_name = "bbl_bed_pc_bottom.svg";
+            pc_part2 = BedTextureInfo::TexturePart(bottom_rect[0], bottom_rect[1], bottom_rect[2], bottom_rect[3], pc_part2_name);
         }
 
         // printed: one label strip per kind of surface, so every plate's strip is the same size.
