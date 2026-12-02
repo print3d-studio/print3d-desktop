@@ -298,6 +298,13 @@
       delete library.snap[slot];
       if (d.id === null || d.id === undefined) delete library.slots[slot];
       else if (slot && items.some(function (x) { return x.id === d.id; })) library.slots[slot] = d.id;
+    } else if (act === "grams") {
+      // How much is left on the spool in a slot, as weighed or told. Nothing else about it changes.
+      var gs = String(d.slot || "").slice(0, 4), gv = Number(d.grams);
+      var gi = items.filter(function (x) { return x.id === library.slots[gs]; })[0];
+      if (!gi) return [404, { error: "no spool in the library is matched to slot " + gs }];
+      if (!isFinite(gv) || gv < 0) return [400, { error: "grams must be a number, 0 or more" }];
+      gi.grams = Math.round(Math.min(gv, Number(gi.full) || 10000));
     } else if (act === "usage") {
       // printed desktop: a print was just sent. Note which spool each filament prints from, how
       // much it will take, and what the spool held, so the end of the print can take it off.

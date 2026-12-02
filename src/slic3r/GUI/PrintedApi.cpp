@@ -280,6 +280,12 @@ json tool_list()
         json::array({"action"}));
     add("printed_light", "POST", "/v1/printer/light", "Turns the printer's light on or off.",
         {{"on", described("boolean", "true for on, false for off.")}}, json::array({"on"}));
+    add("printed_set_spool_grams", "POST", "/v1/filament/grams",
+        "Records how many grams are left on a spool in the user's filament library, for example after they weigh it or tell you. "
+        "Name the spool by the slot it is loaded in. printed counts prints down from this number.",
+        {{"slot", described("string", "The slot the spool is loaded in: A1 to A4, or Ext for the holder.")},
+         {"grams", described("number", "Grams of filament left on the spool.")}},
+        json::array({"slot", "grams"}));
     return list;
 }
 
@@ -659,6 +665,12 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (action != "clear" && action != "ignore" && action != "clear_all")
             return fail(400, "Ask for clear, ignore or clear_all.");
         return ask_page("POST", "/api/alerts", json{{"action", action}, {"id", data.value("id", std::string())}}.dump());
+    }
+
+    if (method == "POST" && path == "/v1/filament/grams") {
+        if (!data.contains("grams") || !data["grams"].is_number() || data.value("slot", std::string()).empty())
+            return fail(400, "Give the slot (A1 to A4, or Ext) and the grams left.");
+        return ask_page("POST", "/api/library", json{{"action", "grams"}, {"slot", data.value("slot", std::string())}, {"grams", data["grams"]}}.dump());
     }
 
     if (method == "POST" && path == "/v1/printer/light")
