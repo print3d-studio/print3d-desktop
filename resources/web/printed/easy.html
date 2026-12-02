@@ -57,6 +57,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .use{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px}
 .use .sw{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);flex:none}
 .use .g{margin-left:auto;color:var(--mu);white-space:nowrap}
+.fld{display:block;margin-top:12px;font-size:13px;color:#D0D4D7}
+.fld select{display:block;width:100%;margin-top:7px;height:40px;border-radius:13px;border:1px solid var(--hl);background:rgba(255,255,255,0.05);color:#E8EAEC;font-family:inherit;font-size:13.5px;font-weight:500;padding:0 12px;outline:none;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9AFB4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:34px;cursor:pointer}
+.fld select:focus{border-color:rgba(132,225,148,0.55)}
+.sync{height:26px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;font-size:12px;font-weight:500;background:rgba(255,255,255,0.07);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer}
+.sync:hover{border-color:rgba(255,255,255,0.3)}.sync.done{color:var(--gr);border-color:rgba(132,225,148,0.45)}
+
 </style>
 </head>
 <body>
@@ -66,12 +72,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   <div class="glass card">
     <div class="lab">Printer</div>
     <div class="prn"><div class="dr" id="dr"></div><div style="min-width:0"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div></div>
-    <div class="pick"><div class="q">Which plate is on the printer?</div>
-      <div class="seg c2" id="plates"><div role="button" tabindex="0" class="opt" data-plate="Textured PEI">Textured</div><div role="button" tabindex="0" class="opt" data-plate="Smooth PEI">Smooth</div></div><div class="note hide" id="plnote"></div></div>
+    <label class="fld">Printer<select id="psel" aria-label="Printer"></select></label>
+    <label class="fld">Build plate on the printer<select id="plsel" aria-label="Build plate"></select></label>
   </div>
 
   <div class="glass card">
-    <div class="lab" id="fl">Filament</div>
+    <div class="hd"><div class="lab" id="fl">Filament</div><div role="button" tabindex="0" class="sync" id="sync" aria-label="Sync with the printer">Sync</div></div>
     <div class="slots" id="slots"></div>
     <div class="note hide" id="fnote"></div>
   </div>
@@ -146,6 +152,16 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("fnote").classList.toggle("hide", !!slots.length);
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
   }
+  // A list is rebuilt only when its choices change, and never while it is open or just changed.
+  function fill(sel, names, current, label){
+    if (document.activeElement === sel || Date.now() - lastSet < 2500) return;
+    var key = JSON.stringify(names);
+    if (sel.getAttribute("data-key") !== key) {
+      sel.innerHTML = names.map(function(n){ return '<option value="' + esc(n) + '">' + esc(label(n)) + '</option>'; }).join("");
+      sel.setAttribute("data-key", key);
+    }
+    if (current && sel.value !== current) sel.value = current;
+  }
   function showChoice(){
     GROUPS.forEach(function(g){
       var all = document.querySelectorAll('[data-group="' + g + '"] .opt');
@@ -171,8 +187,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     showChoice();
     // Any other plate was chosen in Advanced or by the AI: say which, so no button lies.
     if (!tipSet && m.look && TIPS.look[m.look]) { $("tip").textContent = TIPS.look[m.look]; tipSet = true; }
-    $("plnote").classList.toggle("hide", !!choice.plate || !m.plate);
-    $("plnote").textContent = choice.plate || !m.plate ? "" : "Set to the " + m.plate + ". Pick one above to change it.";
+    fill($("psel"), m.printers || [], m.printer || "", function(n){ return n.replace(/^Bambu Lab /, ""); });
+    fill($("plsel"), m.plates || [], m.plate || "", function(n){ return n; });
     $("viewq").classList.toggle("hide", !(m.objects > 0));
     var done = m.view === "sliced" && !!m.sliced;
     $("setup").classList.toggle("hide", done);
@@ -196,7 +212,24 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     sl.classList.toggle("hide", !(m.sliced || m.slicing));
     sl.textContent = m.slicing ? "Slicing" : m.sliced ? "Sliced: " + clock(m.seconds) + ", " + (Math.round((m.grams || 0) * 10) / 10) + " g" : "";
   };
+  document.addEventListener("change", function(e){
+    if (e.target.id === "psel") { lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "printer", value: e.target.value}); e.target.blur(); }
+    if (e.target.id === "plsel") { lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "plate", value: e.target.value}); e.target.blur(); }
+  });
   document.addEventListener("click", function(e){
+    var sy = e.target.closest("#sync");
+    if (sy) {
+      // Ask the printer to report again, then match material and colour to the picked spool.
+      P3DBridge.post("printed_resync", {});
+      setTimeout(function(){
+        last = ""; draw();
+        var sx = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
+        if (sx) P3DBridge.post("printed_easy", {set: "spool", value: choice.slot, type: sx.type, color: sx.color});
+        sy.textContent = sx ? "Synced" : "No spools"; sy.classList.toggle("done", !!sx);
+        setTimeout(function(){ sy.textContent = "Sync"; sy.classList.remove("done"); }, 1800);
+      }, 900);
+      return;
+    }
     var o = e.target.closest("[data-group] .opt");
     if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; lastSet = Date.now(); showChoice(); tipSet = true; $("tip").textContent = TIPS[g][v]; P3DBridge.post("printed_easy", {set: g, value: v}); return; }
     var p = e.target.closest("[data-plate]");

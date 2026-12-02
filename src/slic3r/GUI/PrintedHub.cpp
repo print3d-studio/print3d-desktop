@@ -212,6 +212,10 @@ void PrintedHub::on_message(const std::string& text)
                    {"job", m_job}});
         if (m_state == "connected")
             m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+    } else if (command == "printed_resync") {
+        // Sync: ask the printer to say everything again (spools, state). Only a question.
+        if (m_state == "connected")
+            m_link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
         const std::string code = trimmed(text_of(data, "code"));

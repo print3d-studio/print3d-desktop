@@ -156,6 +156,19 @@ std::string filament_for(const std::string& material)
     return first;
 }
 
+const char* plate_name(BedType type)
+{
+    switch (type) {
+    case btPC:        return "Cool Plate";
+    case btPCT:       return "Textured Cool Plate";
+    case btEP:        return "Engineering Plate";
+    case btPEI:       return "Smooth PEI Plate";
+    case btPTE:       return "Textured PEI Plate";
+    case btSuperTack: return "Cool Plate SuperTack";
+    default:          return "";
+    }
+}
+
 void tell_panel()
 {
     json    state = {{"type", "easy"}, {"on", printed_easy_on()}, {"strong", answer_to("strong", "display", "extra")}, {"look", answer_to("look", "test", "perfect")},
@@ -165,6 +178,21 @@ void tell_panel()
     if (p != nullptr) {
         const json plate = printed_plate_json(p);
         state["plate"]   = plate.value("build_plate", std::string());
+        // The plates this printer takes and the printers set up in the slicer, for the two lists.
+        state["plates"] = json::array();
+        for (BedType type : p->sidebar().get_cur_combox_bed_types())
+            if (*plate_name(type) != 0)
+                state["plates"].push_back(plate_name(type));
+        if (PartPlate* current = p->get_partplate_list().get_curr_plate(); current != nullptr && *plate_name(current->get_bed_type(true)) != 0)
+            state["plate"] = plate_name(current->get_bed_type(true));
+        PresetBundle& bundle = *wxGetApp().preset_bundle;
+        state["printers"] = json::array();
+        for (size_t i = 0; i < bundle.printers.size(); ++i) {
+            const Preset& preset = bundle.printers.preset(i);
+            if (preset.is_visible && !preset.is_default)
+                state["printers"].push_back(preset.name);
+        }
+        state["printer"] = bundle.printers.get_selected_preset_name();
         state["objects"] = plate.value("objects", 0);
         state["sliced"]  = plate.value("sliced", false);
         state["view"]    = p->is_preview_shown() ? "sliced" : "model";
@@ -325,6 +353,21 @@ void printed_easy_message(const json& data)
         const std::string value = data.contains("value") && data["value"].is_string() ? data["value"].get<std::string>() : std::string();
         if (set == "mode") {
             printed_set_easy(value != "expert");
+            return;
+        }
+        if (set == "printer") {
+            // What choosing a printer in Advanced does, minus the question about Auto's own edits.
+            Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINTER);
+            Plater* p = plater();
+            PresetBundle& bundle = *wxGetApp().preset_bundle;
+            if (tab != nullptr && p != nullptr && !value.empty() && bundle.printers.find_preset(value, false) != nullptr &&
+                value != bundle.printers.get_selected_preset_name()) {
+                printed_easy_before_switch();
+                if (tab->select_preset(value))
+                    p->on_config_change(bundle.full_config());
+                printed_easy_after_switch();
+            }
+            tell_panel();
             return;
         }
         if (set == "colour_by") {
