@@ -298,13 +298,44 @@
       delete library.snap[slot];
       if (d.id === null || d.id === undefined) delete library.slots[slot];
       else if (slot && items.some(function (x) { return x.id === d.id; })) library.slots[slot] = d.id;
-    } else if (act === "usage" || act === "skip") {
-      // filament counting needs the sliced file, which the phone does not have; nothing to do
+    } else if (act === "usage") {
+      // printed desktop: a print was just sent. Note which spool each filament prints from, how
+      // much it will take, and what the spool held, so the end of the print can take it off.
+      // Amounts are kept as "what was there before", so every open page lands on the same number.
+      var uses = [];
+      (Array.isArray(d.uses) ? d.uses : []).slice(0, 16).forEach(function (u) {
+        var sl = String(u.slot || "").slice(0, 4), g = Number(u.grams);
+        var id = library.slots[sl];
+        var item = items.filter(function (x) { return x.id === id; })[0];
+        if (item && isFinite(g) && g > 0) uses.push({ id: id, slot: sl, grams: g, base: Number(item.grams) || 0, used: Number(item.used) || 0 });
+      });
+      library.pending = uses.length ? { t: now(), uses: uses } : null;
+    } else if (act === "skip") {
+      library.pending = null;
     } else {
       return [400, { error: "unknown action" }];
     }
     saveJSON("library", library);
     return [200, libraryBody({ ok: true })];
+  }
+
+  // ---- filament counted down when a print sent from printed ends ----------
+  // A finished print takes all of it; a stopped or failed one takes the share that was printed.
+  function countFilament(result, p) {
+    var pend = library && library.pending;
+    if (!pend || !Array.isArray(pend.uses)) return;
+    var pct = Number(p.mc_percent);
+    var share = result === "done" ? 1 : (isFinite(pct) ? Math.max(0, Math.min(100, pct)) / 100 : 0);
+    var items = library.items || [];
+    pend.uses.forEach(function (u) {
+      var item = items.filter(function (x) { return x.id === u.id; })[0];
+      if (!item) return;
+      var took = Math.round(u.grams * share * 10) / 10;
+      item.grams = Math.max(0, Math.round((u.base - took) * 10) / 10);
+      item.used = Math.round((u.used + took) * 10) / 10;
+    });
+    library.pending = null;
+    saveJSON("library", library);
   }
 
   // ---- hours and print history, counted while the app is connected --------
@@ -330,10 +361,13 @@
       if (result !== "done") stats.failed += 1;
       stats.cur = null;
       event = true;
+      countFilament(result, p);
     }
     statsRt.t = t; statsRt.state = st;
     if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
   }
+
+  function lastResult() { var h = stats && stats.history; return h && h.length ? h[h.length - 1].result : ""; }
 
   // ---- the report -> screen data translation ------------------------------
   function normalize() {
@@ -343,7 +377,8 @@
       configured: meta.configured, connected: meta.connected, error: meta.error,
       age: meta.last_msg ? now() - meta.last_msg : null,
       build: 1,
-      state: p.gcode_state || "UNKNOWN",
+      // The printer says FAILED for a print somebody stopped (error 0300-400C). That is not a failure.
+      state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
       job: p.subtask_name || p.gcode_file || "",
       percent: num(p.mc_percent),
       remaining_min: num(p.mc_remaining_time),

@@ -270,7 +270,10 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     fetch("/api/print", { method: "POST", body: JSON.stringify({ remote: job.remote, plate: job.plate, name: job.name, mapping: map, use_ams: useAms }) })
       .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
       .then(function(r){
-        if (r.ok) { show("sent"); note("sent", "The file is on the printer and the print has been started."); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
+        if (r.ok) { show("sent"); note("sent", "The file is on the printer and the print has been started.");
+          // Tell the filament library what this print will take from which spool; it comes off when the print ends.
+          var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: "A" + (picks[f.index] + 1), grams: f.grams }; });
+          fetch("/api/library", { method: "POST", body: JSON.stringify({ action: uses.length ? "usage" : "skip", uses: uses }) }).catch(function(){}); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
         else fail((r.d && r.d.error ? String(r.d.error).replace(/^the printer/, "The printer") + ". " : "") + "The file is on the printer, but the print was not started.", "The Print Did Not Start");
       })
       .catch(function(){ fail("The file is on the printer, but the print was not started.", "The Print Did Not Start"); });

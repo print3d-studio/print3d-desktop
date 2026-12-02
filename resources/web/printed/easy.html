@@ -82,6 +82,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .seg.c4{grid-template-columns:repeat(4,1fr)}
 .nozq{margin-top:12px}
 .tile2.one .chev{display:none}.tile2.one{cursor:default}
+.checks{margin-top:10px;display:flex;flex-direction:column;gap:9px}
+.ck2{display:flex;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.35;color:#D0D4D7}
+.ck2 svg{flex:none;margin-top:2px;color:var(--gr)}.ck2.warn svg{color:var(--am,#F5B94A)}.ck2.warn{color:#E9D9B5}
 </style>
 </head>
 <body>
@@ -143,6 +146,10 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       <div class="note" id="d-cnote"></div>
     </div>
     <div class="glass card">
+      <div class="lab">Before you print</div>
+      <div class="checks" id="checks"></div>
+    </div>
+    <div class="glass card">
       <div class="lab">Filament use</div>
       <div class="use"><span class="sw" id="d-sw"></span><div class="n" id="d-spool"></div><div class="g" id="d-use"></div></div>
     </div>
@@ -193,6 +200,35 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   }
   function machineOf(n){ return n.replace(/ [0-9.]+ nozzle$/, ""); }
   function nozzleOf(n){ var m = /([0-9.]+) nozzle$/.exec(n); return m ? m[1] : ""; }
+  // "Before you print": only things printed can really tell. A tick is a fact, never decoration.
+  var libCache = null, libAt = 0;
+  var OKI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/></svg>';
+  var WAI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/></svg>';
+  function kindOf(t){ t = String(t || "").toUpperCase(); return /PLA/.test(t) ? "PLA" : /PETG|PCTG/.test(t) ? "PETG" : /ABS/.test(t) ? "ABS" : /ASA/.test(t) ? "ASA" : /TPU/.test(t) ? "TPU" : t; }
+  function drawChecks(m, sp){
+    if (Date.now() - libAt > 4000) { libAt = Date.now(); fetch("/api/library").then(function(r){ return r.json(); }).then(function(d){ libCache = d; }).catch(function(){}); }
+    var st = P3DHub.state(), rows = [];
+    function row(ok, text){ rows.push('<div class="ck2' + (ok ? "" : " warn") + '">' + (ok ? OKI : WAI) + '<span>' + esc(text) + '</span></div>'); }
+    row(true, "Fits on the plate");
+    var busy = st.state === "RUNNING" || st.state === "PAUSE" || st.state === "PREPARE";
+    if (!st.connected) row(false, "Your printer is offline");
+    else if (busy) row(false, "Your printer is busy with another print");
+    else row(true, "Your printer is ready");
+    if (sp && m.filament_type) {
+      if (kindOf(sp.type) === kindOf(m.filament_type)) row(true, sp.slot + " holds " + sp.type + ", as sliced");
+      else row(false, "Sliced for " + m.filament_type + ", but " + sp.slot + " holds " + sp.type);
+    }
+    if (sp && libCache && libCache.slots && libCache.items) {
+      var it = libCache.items.filter(function(x){ return x.id === libCache.slots[sp.slot]; })[0];
+      if (it && typeof it.grams === "number") {
+        if (it.grams >= m.grams) row(true, "Enough on the spool: " + Math.round(it.grams) + " g left");
+        else row(false, "Not enough on the spool: " + Math.round(it.grams) + " g left, this needs " + (Math.round(m.grams * 10) / 10) + " g");
+      }
+    }
+    $("checks").innerHTML = rows.join("");
+    var warn = rows.join("").indexOf("warn") >= 0, ok = document.querySelector("#done .ok");
+    if (ok) ok.lastChild.textContent = warn ? "Check before printing" : "Ready to print";
+  }
   var lists = {printers: [], printer: "", plates: [], plate: ""}, PLATE_IMG = {"Textured PEI Plate": "bed_pei", "Smooth PEI Plate": "bed_high_templ", "Cool Plate": "bed_cool",
     "Textured Cool Plate": "bed_pei_cool", "Engineering Plate": "bed_engineering", "Cool Plate SuperTack": "bed_cool_supertack"};
   var CK = '<svg class="ck" width="13" height="10" viewBox="0 0 13 10"><path d="M1.5 5.2l3.4 3.3 6.6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -263,6 +299,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
       $("d-spool").textContent = sp ? sp.slot + " \u00b7 " + sp.type : "Spool on the printer";
       $("d-use").textContent = (Math.round(m.grams * 10) / 10) + " g";
+      drawChecks(m, sp);
     }
     var vw = document.querySelectorAll("#viewq .opt");
     for (var k = 0; k < vw.length; k++) vw[k].classList.toggle("on", vw[k].getAttribute("data-view") === (m.view || "model"));

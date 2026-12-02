@@ -199,6 +199,8 @@ void tell_panel()
         state["slicing"] = plate.value("slicing", false);
         state["seconds"] = plate.value("seconds", 0);
         state["grams"]   = plate.value("grams", 0.0);
+        if (plate.contains("filaments") && plate["filaments"].is_array() && !plate["filaments"].empty())
+            state["filament_type"] = plate["filaments"][0].value("type", std::string());
         if (GLCanvas3D* canvas = p->get_preview_canvas3D(); canvas != nullptr && plate.value("sliced", false)) {
             state["layers"] = static_cast<int>(canvas->get_gcode_viewer().get_layers_count());
             const libvgcode::EViewType type = canvas->get_gcode_view_type();

@@ -787,7 +787,7 @@ function show(id,on){var e=$(id);if(e)e.style.display=on?'':'none';}
 function fan(label,p){var has=p!=null&&!isNaN(p),v=has?Math.max(0,Math.min(100,p)):0;
   return '<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; align-items: baseline"><span style="'+LBL+'">'+label+'</span><span style="'+DISP+'; font-size: 16px">'+(has?v+sym('%','0.8em'):'—')+'</span></div>'
    +'<div role="img" aria-label="'+label+' '+(has?v+' percent':'no reading')+'" style="position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12)"><div style="width: '+v+'%; height: 8px; border-radius: 4px; background: '+T+'"></div></div></div>';}
-var SPEEDS={1:'Silent',2:'Standard',3:'Sport',4:'Ludicrous'},STATES={RUNNING:'Printing',PAUSE:'Paused',FINISH:'Finished',FAILED:'Failed',IDLE:'Idle',PREPARE:'Preparing',SLICING:'Preparing',UNKNOWN:'Waiting'};
+var SPEEDS={1:'Silent',2:'Standard',3:'Sport',4:'Ludicrous'},STATES={RUNNING:'Printing',PAUSE:'Paused',FINISH:'Finished',FAILED:'Failed',STOPPED:'Stopped',IDLE:'Idle',PREPARE:'Preparing',SLICING:'Preparing',UNKNOWN:'Waiting'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function sdots(el){if(!el)return;var d=el.nextElementSibling;if(!d||d.className!=='sdots'){d=document.createElement('div');d.className='sdots';d.setAttribute('aria-hidden','true');el.parentNode.insertBefore(d,el.nextSibling);el.addEventListener('scroll',function(){sdots(el);},{passive:true});}
   var n=el.children.length,r=el.getBoundingClientRect(),mid=r.left+r.width/2,best=0,bd=1e9,h='';
