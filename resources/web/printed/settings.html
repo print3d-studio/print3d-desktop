@@ -111,6 +111,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .newlink .url{flex:1;min-width:0;height:38px;display:flex;align-items:center;padding:0 13px;border-radius:11px;background:rgba(0,0,0,0.35);border:1px solid var(--hl);font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#D0D4D7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-user-select:text;user-select:text}
 .newlink .d{font-size:12px;color:var(--mu);line-height:1.55;text-wrap:balance}
 .newlink .d b{color:var(--tx);font-weight:600}
+#ai-card{position:relative}
+#ai-card.lockd .row,#ai-card.lockd .star{opacity:.28;filter:grayscale(1);pointer-events:none}
+.lockcta{display:none;position:absolute;inset:0;z-index:2;place-items:center}
+#ai-card.lockd .lockcta{display:grid}
+.lockcta .btn{height:48px;padding:0 30px;font-size:15px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
 .hide{display:none!important}
 </style>
 </head>
@@ -127,7 +132,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   <div class="main">
     <div class="pg" id="pg-ai">
       <div><h1>YOUR AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
-      <div class="glass card tight"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
+      <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
+        <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect Your AI</div></div>
         <div class="row"><div><div class="t">Claude*</div><div class="d" id="ai-d">Full control. It designs your part, slices it and prints it.</div></div>
           <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
         <div class="row lk" data-app="ChatGPT" data-d="It will design and slice with you. Printing from ChatGPT is not confirmed."><div><div class="t">ChatGPT**</div><div class="d"></div></div>
@@ -404,6 +410,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     d.textContent = aiNote || "Full control. It designs your part, slices it and prints it.";
     d.style.color = /could not|not found/.test(aiNote) ? "#FFB4AC" : "";
     showLinks(ac);
+    // Without PRINT3D Pro the whole list is greyed, with one button that goes to the Pro page.
+    $("ai-card").classList.toggle("lockd", lock);
   }
   window.P3DAi = function(m){
     if (m.error) aiNote = m.error;
