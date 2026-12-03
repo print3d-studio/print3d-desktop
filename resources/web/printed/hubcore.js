@@ -574,7 +574,9 @@
       out.ext = {
         type: vt.tray_type, color: hexcolor(vt.tray_color),
         tmin: num(vt.nozzle_temp_min), tmax: num(vt.nozzle_temp_max),
-        idx: vt.tray_info_idx === undefined ? null : vt.tray_info_idx
+        idx: vt.tray_info_idx === undefined ? null : vt.tray_info_idx,
+        // the printer's own number for this spool position (254 or 255), for load and unload
+        unit: toInt(vt.id === undefined ? 255 : vt.id, 255)
       };
     }
     try { applyLibrary(out); } catch (e) {}
@@ -595,7 +597,7 @@
           (p.vir_slot || []).forEach(function (v) {
             if (isDict(v) && String(v.id) === String(unit) && v.tray_type) {
               var e = out.ext || {};
-              n.feed = { name: "Ext", type: e.type || v.tray_type, color: e.color || hexcolor(v.tray_color), label: (e.lib || {}).name || null };
+              n.feed = { name: "Ext", unit: unit, type: e.type || v.tray_type, color: e.color || hexcolor(v.tray_color), label: (e.lib || {}).name || null };
             }
           });
         } else {
