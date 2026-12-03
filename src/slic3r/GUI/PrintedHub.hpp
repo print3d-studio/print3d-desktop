@@ -99,6 +99,16 @@ private:
     void save() const;
     bool configured() const;
     void connect();
+    void watch_camera();
+    // More than one printer: one is live (its connection and saved data are what every page
+    // sees), the rest are parked in m_data["parked"] with what is their own.
+    std::string    printer_name() const;
+    void           park_live();
+    bool           make_live(const std::string& id);
+    nlohmann::json others_json() const;
+    void           restart_pages();
+    std::chrono::steady_clock::time_point m_no_saves_until{};
+    mutable std::map<std::string, std::string> m_parked_codes; // parked printers' codes as last put in the password store
     void broadcast(const nlohmann::json& message);
     void call_app(const std::string& command, const nlohmann::json& data);
     nlohmann::json link_json() const;

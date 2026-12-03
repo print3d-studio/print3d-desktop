@@ -48,6 +48,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pcard input{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;font-weight:600;padding:0 10px;outline:none;width:260px;-webkit-user-select:text;user-select:text}
 .note{font-size:13.5px;color:var(--mu);line-height:1.5}
 .fill{flex:1}
+#pothers:empty{display:none}
 .pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
 .away{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-size:12.5px;color:var(--mu);text-align:center}
 .hide{display:none!important}
@@ -79,9 +80,11 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       </div>
     </div>
     <div class="pg" id="pg-printers">
-      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printer printed knows about, and how much it has run.</div></div>
+      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">Your printers, and how much each has run.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
+      <div id="pothers"></div>
+      <div class="hide" id="addmore"><div role="button" tabindex="0" class="btn green" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
       <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
@@ -100,10 +103,20 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"X2D", a1mini:"A1 mini"}, MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  var mode = "", last = "";
+  var mode = "", last = "", lastOthers = "";
   function drawPrinter(){
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state(), st = s.stats || {};
     $("pcard").classList.toggle("hide", !link.configured); $("pnone").classList.toggle("hide", !!link.configured); $("addprinter").classList.toggle("hide", !!link.configured);
+    // The other saved printers: one row each. Use makes it the live one.
+    var others = info.others || [], ok = JSON.stringify(others);
+    if (ok !== lastOthers) { lastOthers = ok;
+      $("pothers").innerHTML = others.map(function(o){
+        return '<div class="glass pcard" style="margin-bottom:12px"><div class="pic" style="width:56px;height:56px">' + ((window.P3D_PRINTERS || {})[o.model] || "").replace("<svg ", '<svg style="width:48px;height:48px" ') + '</div>' +
+          '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", o.host].filter(Boolean).join(" \u00b7 ")) + '</div></div>' +
+          '<div class="acts" style="flex-direction:row"><div role="button" class="btn" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
+      }).join("");
+    }
+    $("addmore").classList.toggle("hide", !link.configured);
     if (!link.configured || mode) return;
     var status = !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : s.state === "RUNNING" ? "Printing" : s.state === "PAUSE" ? "Paused" : s.state === "FINISH" ? "Finished" : "Ready";
     var since = st.since ? new Date(st.since * 1000) : null;
@@ -169,6 +182,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (act === "cancel") done();
     else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
     else if (act === "totals") totals();
+    else if (act === "addanother") P3DBridge.post("printed_add_printer", {});
+    else if (act === "use") P3DBridge.post("printed_switch", {id: a.getAttribute("data-id")});
+    else if (act === "forget-other") { if (a.getAttribute("data-sure")) P3DBridge.post("printed_forget", {id: a.getAttribute("data-id")}); else { a.setAttribute("data-sure", "1"); a.textContent = "Forget For Good"; } }
     else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0) fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); else done(); }
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
     else if (act === "ai-connect") P3DBridge.post("printed_ai_connect", {app: "claude"});

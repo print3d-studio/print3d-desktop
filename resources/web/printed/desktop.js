@@ -175,6 +175,30 @@
       }
     });
   }
+  // A printer with one nozzle (A1 mini): the page is drawn for two, so the right nozzle's
+  // readouts go and the left one's are simply "Nozzle".
+  function oneNozzle(s) {
+    var info = window.P3DBridge ? window.P3DBridge.info() : null;
+    var one = (s.nozzles || []).length === 1 || (!(s.nozzles || []).length && info && info.model && info.model !== "x2d");
+    if (document.body.getAttribute("data-one-nozzle") === (one ? "1" : "0")) return;
+    document.body.setAttribute("data-one-nozzle", one ? "1" : "0");
+    var r = document.getElementById("tc-right-nozzle"), l = document.getElementById("tc-left-nozzle");
+    var br = document.getElementById("bv-right"), bl = document.getElementById("bv-left");
+    if (r && r.parentNode && r.parentNode.parentNode) r.parentNode.parentNode.style.display = one ? "none" : "";
+    if (l && l.previousElementSibling) l.previousElementSibling.textContent = one ? "Nozzle" : "Left nozzle";
+    if (br && br.parentNode) br.parentNode.style.display = one ? "none" : "";
+    if (bl && bl.previousElementSibling) bl.previousElementSibling.textContent = one ? "Nozzle" : "Left";
+  }
+  // The printer's name on the page opens the menu of saved printers.
+  function buildSwitch() {
+    var n = document.getElementById("pname");
+    if (!n || document.getElementById("p3-switch")) return;
+    var b = el('<span role="button" tabindex="0" id="p3-switch" aria-label="Change printer" style="display:inline-flex;align-items:center;gap:5px;margin-left:10px;height:24px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-family:Inter,sans-serif;font-size:11.5px;letter-spacing:0;text-transform:none;color:#D0D4D7;cursor:pointer;vertical-align:middle">Change Printer<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>');
+    var wrap = document.createElement("span");
+    wrap.style.cssText = "display:inline-flex;align-items:center;min-width:0";
+    n.parentNode.insertBefore(wrap, n); wrap.appendChild(n); wrap.appendChild(b);
+    b.addEventListener("click", function () { window.P3DBridge.printerMenu(b); });
+  }
   function showBox(s) {
     if (Date.now() - libAt > 5000) { libAt = Date.now(); fetch("/api/library").then(function (r) { return r.json(); }).then(function (d) { lib = d; }).catch(function () {}); }
     var card = document.getElementById("recent-card");
@@ -317,7 +341,7 @@
   }
 
   function poll() {
-    fetch("/api/state", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) { showNow(s); showBox(s); }).catch(function () {});
+    fetch("/api/state", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) { showNow(s); showBox(s); oneNozzle(s); }).catch(function () {});
   }
 
   // ---------- Connect Your Printer ----------
@@ -391,13 +415,14 @@
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
       '<div class="warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. printed works on your home network in its place.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
-      '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div></div>');
+      '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
       if (f && !f.classList.contains("no")) { picked = f.getAttribute("data-serial"); manual = false; manualByUser = false; var k = known(chosen() || {}); if (k) model = k[0]; refresh(); return; }
+      if (e.target.closest("#p3-back")) { var ob = ((window.P3DBridge.info() || {}).others || [])[0]; if (ob) window.P3DBridge.post("printed_switch", { id: ob.id }); return; }
       if (e.target.closest("#p3-alt")) { manual = !manual; manualByUser = manual; if (manual) picked = ""; refresh(); if (manual) g("p3-host").focus(); }
     });
     ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
@@ -439,6 +464,9 @@
     g("p3-alt").textContent = manual ? (found.length ? "Pick it from the list instead" : "") : "Type the address instead";
     g("p3-s3").textContent = manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
     g("p3-s4").style.display = manual ? "none" : "";
+    // Adding another printer: a way back to the one already set up.
+    var back = ((window.P3DBridge.info() || {}).others || [])[0];
+    g("p3-back").textContent = back && !busy ? "Cancel and go back to " + (back.name || "My printer") : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
     var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
     g("p3-go").classList.toggle("off", !ok);
@@ -517,6 +545,7 @@
   function start() {
     buildNow();
     buildLive();
+    buildSwitch();
     buildConnect();
     if (window.P3DBridge) window.P3DBridge.watch(onLink);
     // The printer answers a load or unload with its own short reply; keep the last one, so the

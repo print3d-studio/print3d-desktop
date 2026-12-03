@@ -106,6 +106,38 @@
     });
   }
 
+  // ---- more than one printer: the menu that changes which one is live -----------------
+  // Opens under `anchor`: every saved printer (the live one ticked) and "Add Another Printer".
+  var MODEL_NAMES = { x2d: "X2D", a1mini: "A1 mini" };
+  function closeMenu() { var m = document.getElementById("p3d-pmenu"); if (m) m.parentNode.removeChild(m); document.removeEventListener("mousedown", awayMenu, true); }
+  function awayMenu(e) { var m = document.getElementById("p3d-pmenu"); if (m && !m.contains(e.target)) closeMenu(); }
+  function printerMenu(anchor) {
+    if (document.getElementById("p3d-pmenu")) { closeMenu(); return; }
+    var others = (info && info.others) || [], r = anchor.getBoundingClientRect(), m = document.createElement("div");
+    m.id = "p3d-pmenu"; m.setAttribute("role", "menu");
+    m.style.cssText = "position:fixed;z-index:9000;min-width:240px;max-width:320px;padding:6px;border-radius:16px;background:#15181A;border:1px solid rgba(255,255,255,0.14);box-shadow:0 18px 40px rgba(0,0,0,0.65);font-family:Inter,-apple-system,sans-serif;font-size:13.5px;color:#F4F5F5;text-transform:none;letter-spacing:0";
+    function row(html, attrs) { return '<div role="menuitem" tabindex="0" ' + attrs + ' style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;cursor:pointer;white-space:nowrap">' + html + '</div>'; }
+    function safe(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    var tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', gap = '<span style="width:14px;flex:none"></span>';
+    function label(name, model) { return '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + safe(name || "My printer") + '</span><span style="margin-left:auto;padding-left:14px;color:#A3A9AD;font-size:12px">' + safe(MODEL_NAMES[model] || "") + '</span>'; }
+    var html = "";
+    if (link && link.configured) html += row(tick + label(info.name, info.model), 'data-live="1"');
+    others.forEach(function (o) { html += row(gap + label(o.name, o.model), 'data-id="' + safe(o.id) + '"'); });
+    html += '<div style="height:1px;margin:6px 8px;background:rgba(255,255,255,0.10)"></div>' + row('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.2" stroke-linecap="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg><span style="color:#6EF09A">Add Another Printer</span>', 'data-add="1"');
+    m.innerHTML = html;
+    document.body.appendChild(m);
+    var w = m.offsetWidth, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    m.style.left = left + "px"; m.style.top = (r.bottom + 6) + "px";
+    m.addEventListener("mouseover", function (e) { var it = e.target.closest("[role=menuitem]"), all = m.querySelectorAll("[role=menuitem]"); for (var i = 0; i < all.length; i++) all[i].style.background = all[i] === it ? "rgba(255,255,255,0.07)" : "transparent"; });
+    m.addEventListener("click", function (e) {
+      var it = e.target.closest("[role=menuitem]"); if (!it) return;
+      closeMenu();
+      if (it.getAttribute("data-id")) post("printed_switch", { id: it.getAttribute("data-id") });
+      else if (it.getAttribute("data-add")) post("printed_add_printer", {});
+    });
+    setTimeout(function () { document.addEventListener("mousedown", awayMenu, true); }, 0);
+  }
+
   window.P3DBridge = {
     recv: function (m) {
       if (!m) return;
@@ -130,9 +162,12 @@
       }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
       else if (m.type === "update") { update = m.update || null; if (typeof window.P3DUpdate === "function") window.P3DUpdate(update); }
+      else if (m.type === "reload") { location.reload(); }
       else if (m.type === "found") { if (typeof window.P3DFound === "function") window.P3DFound(m.printers || []); }
     },
     post: post,
+    // The menu of saved printers, opened under an element (a second call closes it).
+    printerMenu: printerMenu,
     link: function () { return link; },
     info: function () { return info; },
     prefs: function () { return prefs; },

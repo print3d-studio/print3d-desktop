@@ -23,6 +23,7 @@
 #include <vector>
 #include <cstddef>
 #include <wx/app.h>
+#include <wx/time.h>
 #include <wx/utils.h>
 #include <wx/clipbrd.h>
 #include <wx/stdpaths.h>
@@ -69,6 +70,14 @@ const char* state_name(PrintedLink::State s)
     default: return "idle";
     }
 }
+
+// What is kept per printer: the connection, and the parts of the pages' saved data that
+// belong to one printer (its name, its hours and prints, its alerts). The filament library is
+// shared by every printer.
+const char* const PRINTER_KEYS[] = {"host", "code", "serial", "pin", "cam_pin", "model", "ams"};
+const char* const PRINTER_STORE[] = {"settings", "stats", "alerts"};
+
+std::string secret_name(const std::string& id) { return "printer-access-code-" + id; }
 
 // Runs `fn` on the GUI thread. The link's callbacks arrive on its own thread.
 template<class F> void on_gui(F&& fn)
@@ -144,6 +153,16 @@ void PrintedHub::load()
         else
             BOOST_LOG_TRIVIAL(warning) << "printed: the saved access code could not be read back; the printer will need connecting again.";
     }
+    if (!m_data.contains("parked") || !m_data["parked"].is_array())
+        m_data["parked"] = json::array();
+    for (json& other : m_data["parked"]) {
+        std::string code;
+        if (other.is_object() && text_of(other, "code").empty() && other.value("code_stored", false) &&
+            printed_secret_get(secret_name(text_of(other, "id")), code)) {
+            other["code"] = code;
+            m_parked_codes[text_of(other, "id")] = code;
+        }
+    }
     if (!m_data.contains("store") || !m_data["store"].is_object())
         m_data["store"] = json::object();
     if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
@@ -169,6 +188,20 @@ void PrintedHub::save() const
                 on_disk["code_stored"] = true;
             } else
                 on_disk.erase("code_stored");
+            // The other printers' codes go to the password store the same way, one entry each.
+            if (on_disk.contains("parked") && on_disk["parked"].is_array())
+                for (json& other : on_disk["parked"]) {
+                    const std::string id = text_of(other, "id"), theirs = text_of(other, "code");
+                    if (id.empty() || theirs.empty())
+                        continue;
+                    const auto kept = m_parked_codes.find(id);
+                    if ((kept != m_parked_codes.end() && kept->second == theirs) || printed_secret_set(secret_name(id), theirs)) {
+                        m_parked_codes[id] = theirs;
+                        other.erase("code");
+                        other["code_stored"] = true;
+                    } else
+                        other.erase("code_stored");
+                }
             boost::nowide::ofstream out(file.string(), std::ios::trunc);
             out << on_disk.dump(1, ' ', false, json::error_handler_t::replace);
         }
@@ -186,13 +219,111 @@ void PrintedHub::connect()
 {
     m_started = true;
     // The camera is the same printer on another port; it remembers its own certificate.
-    PrintedCamera::get().configure(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "cam_pin"), [this](const std::string& pin) {
-        on_gui([this, pin] {
+    watch_camera();
+    m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
+}
+
+// The camera is the same printer on another port. Only the X2D sends video; the others send
+// pictures (PrintedCamera).
+void PrintedHub::watch_camera()
+{
+    const std::string host = text_of(m_data, "host");
+    PrintedCamera::get().configure(host, text_of(m_data, "code"), text_of(m_data, "cam_pin"), [this, host](const std::string& pin) {
+        on_gui([this, host, pin] {
+            if (text_of(m_data, "host") != host)
+                return;
             m_data["cam_pin"] = pin;
             save();
         });
-    });
-    m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
+    }, text_of(m_data, "model") != "x2d");
+}
+
+// ---- more than one printer: one is live, the others are parked -------------------------
+
+std::string PrintedHub::printer_name() const
+{
+    const auto store = m_data.find("store");
+    const json settings = store != m_data.end() ? json::parse(text_of(*store, "settings"), nullptr, false) : json();
+    const std::string name = settings.is_object() ? text_of(settings, "name") : std::string();
+    return name.empty() ? std::string("My printer") : name;
+}
+
+// Sets the live printer aside with everything that is its own, leaving no live printer.
+void PrintedHub::park_live()
+{
+    m_link->stop();
+    m_started = false;
+    PrintedCamera::get().configure("", "", "", nullptr);
+    if (configured()) {
+        json other = json::object();
+        other["id"]   = text_of(m_data, "id").empty() ? std::to_string(wxGetUTCTimeMillis().GetValue()) : text_of(m_data, "id");
+        other["name"] = printer_name();
+        for (const char* key : PRINTER_KEYS)
+            if (m_data.contains(key))
+                other[key] = m_data[key];
+        other["store"] = json::object();
+        for (const char* key : PRINTER_STORE)
+            if (m_data["store"].contains(key))
+                other["store"][key] = m_data["store"][key];
+        m_data["parked"].push_back(std::move(other));
+    }
+    for (const char* key : PRINTER_KEYS)
+        m_data.erase(key);
+    m_data.erase("id");
+    for (const char* key : PRINTER_STORE)
+        m_data["store"].erase(key);
+    m_state = "idle";
+    m_error.clear();
+}
+
+// Makes a parked printer the live one. False when there is no such printer.
+bool PrintedHub::make_live(const std::string& id)
+{
+    json& parked = m_data["parked"];
+    for (size_t i = 0; i < parked.size(); ++i) {
+        if (text_of(parked[i], "id") != id)
+            continue;
+        const json other = parked[i];
+        parked.erase(i);
+        park_live();
+        for (const char* key : PRINTER_KEYS)
+            if (other.contains(key))
+                m_data[key] = other[key];
+        m_data["id"] = id;
+        if (other.contains("store") && other["store"].is_object())
+            for (const char* key : PRINTER_STORE)
+                if (other["store"].contains(key))
+                    m_data["store"][key] = other["store"][key];
+        // Its code now lives under the live printer's entry in the password store.
+        printed_secret_forget(secret_name(id));
+        m_parked_codes.erase(id);
+        save();
+        if (configured()) {
+            m_state = "connecting";
+            connect();
+        }
+        return true;
+    }
+    return false;
+}
+
+json PrintedHub::others_json() const
+{
+    json out = json::array();
+    const auto parked = m_data.find("parked");
+    if (parked == m_data.end() || !parked->is_array())
+        return out;
+    for (const json& other : *parked)
+        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name")}, {"model", text_of(other, "model")}, {"host", text_of(other, "host")}});
+    return out;
+}
+
+// Every page starts again from the saved data: the live printer has changed under them.
+void PrintedHub::restart_pages()
+{
+    // A page may still be saving the old printer's numbers as it goes: those are not this printer's.
+    m_no_saves_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+    broadcast({{"type", "reload"}});
 }
 
 void PrintedHub::start_if_configured()
@@ -212,6 +343,8 @@ json PrintedHub::info_json() const
             {"ams", m_data.value("ams", true)},
             {"host", text_of(m_data, "host")},
             {"camera", PrintedApi::get().camera_url()},
+            {"name", printer_name()},
+            {"others", others_json()},
             {"configured", configured()}};
 }
 
@@ -288,18 +421,61 @@ void PrintedHub::on_message(const std::string& text)
             m_data["model"] = data["model"].get<std::string>().substr(0, 24);
         if (data.contains("ams") && data["ams"].is_boolean())
             m_data["ams"] = data["ams"];
+        if (text_of(m_data, "id").empty())
+            m_data["id"] = std::to_string(wxGetUTCTimeMillis().GetValue());
         save();
+        watch_camera();
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
     } else if (command == "printed_forget") {
+        // Forgets the live printer, or a parked one when its id is given. With the live one
+        // gone, the first parked printer takes its place.
+        const std::string id = text_of(data, "id");
+        if (!id.empty() && id != text_of(m_data, "id")) {
+            json& parked = m_data["parked"];
+            for (size_t i = 0; i < parked.size(); ++i)
+                if (text_of(parked[i], "id") == id) {
+                    printed_secret_forget(secret_name(id));
+                    m_parked_codes.erase(id);
+                    parked.erase(i);
+                    break;
+                }
+            save();
+            broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+            return;
+        }
         m_link->stop();
         m_started = false;
         PrintedCamera::get().configure("", "", "", nullptr);
-        for (const char* key : {"host", "code", "serial", "pin", "cam_pin", "model", "ams"})
+        for (const char* key : PRINTER_KEYS)
             m_data.erase(key);
-        save();
+        m_data.erase("id");
+        for (const char* key : PRINTER_STORE)
+            m_data["store"].erase(key);
         m_state = "idle";
         m_error.clear();
-        broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
+        if (!m_data["parked"].empty())
+            make_live(text_of(m_data["parked"][0], "id"));
+        else
+            save();
+        restart_pages();
+    } else if (command == "printed_add_printer") {
+        // Sets the live printer aside so the Printer page shows its connect screen for a new one.
+        park_live();
+        save();
+        restart_pages();
+        call_app("printed_open_tab", {{"id", "printer"}});
+    } else if (command == "printed_switch") {
+        // Makes another saved printer the live one. A new printer half set up is dropped.
+        const std::string id = text_of(data, "id");
+        if (!id.empty() && id != text_of(m_data, "id") && !has_job()) {
+            if (!text_of(m_data, "host").empty() && text_of(m_data, "model").empty()) {
+                for (const char* key : PRINTER_KEYS)
+                    m_data.erase(key);
+                m_data.erase("id");
+            }
+            if (make_live(id))
+                restart_pages();
+        }
     } else if (command == "printed_ai_copy") {
         // Any AI app that runs local tools (MCP) can use printed's connector: hand the user the
         // few lines such an app asks for, on the clipboard.
@@ -350,7 +526,7 @@ void PrintedHub::on_message(const std::string& text)
         broadcast({{"type", "ai"}, {"ai", PrintedApi::get().ai_status()}, {"error", error}, {"changed", command != "printed_ai_status"}});
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
-        if (!key.empty() && data.contains("value") && data["value"].is_string()) {
+        if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {
             m_data["store"][key] = data["value"];
             save();
             // Every page keeps its own copy of the saved data; tell the others it changed.

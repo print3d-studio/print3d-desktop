@@ -135,11 +135,12 @@ public:
 
     void run() { m_io.run(); }
 
-    void configure(std::string host, std::string code, std::string pin, std::function<void(const std::string&)> on_pin)
+    void configure(std::string host, std::string code, std::string pin, std::function<void(const std::string&)> on_pin, bool pictures)
     {
         asio::post(m_io, [self = shared_from_this(), host = std::move(host), code = std::move(code), pin = std::move(pin),
-                          on_pin = std::move(on_pin)]() mutable {
+                          on_pin = std::move(on_pin), pictures]() mutable {
             self->stop(false);
+            self->m_pictures = pictures;
             self->m_host   = std::move(host);
             self->m_code   = std::move(code);
             self->m_pin    = std::move(pin);
@@ -239,7 +240,7 @@ private:
         m_resolver    = std::make_shared<tcp::resolver>(m_io);
         auto stream   = m_stream;
         auto resolver = m_resolver;
-        resolver->async_resolve(m_host, "322",
+        resolver->async_resolve(m_host, m_pictures ? "6000" : "322",
             [self = shared_from_this(), gen, stream, resolver](const boost::system::error_code& ec, tcp::resolver::results_type results) {
                 if (gen != self->m_generation)
                     return;
@@ -264,7 +265,10 @@ private:
                                     std::string("Can't reach the printer's camera.") + LIVEVIEW);
                                 return;
                             }
-                            self->request("DESCRIBE", self->url(), "Accept: application/sdp\r\n");
+                            if (self->m_pictures)
+                                self->sign_in_for_pictures();
+                            else
+                                self->request("DESCRIBE", self->url(), "Accept: application/sdp\r\n");
                             self->read();
                         });
                     });
@@ -288,7 +292,7 @@ private:
                 self->fail(std::string("The camera did not answer.") + LIVEVIEW);
                 return;
             }
-            if (self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
+            if (!self->m_pictures && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
                 self->m_last_keep_alive = now;
                 self->request("GET_PARAMETER", self->url(), "");
             }
@@ -298,7 +302,7 @@ private:
 
     void stop(bool keep_note)
     {
-        if (m_step == Step::Streaming)
+        if (m_step == Step::Streaming && !m_pictures)
             request("TEARDOWN", url(), "");
         ++m_generation;
         m_watch.cancel();
@@ -402,8 +406,59 @@ private:
         write_next();
     }
 
+    // ---- the smaller printers (A1, A1 mini, P1): a run of JPEG pictures on port 6000 ----
+    // Sign-in is one fixed 80-byte message: two numbers, then the user name and the access
+    // code, each in a 32-byte field.
+    void sign_in_for_pictures()
+    {
+        std::string text(80, '\0');
+        text[0] = 0x40;
+        text[5] = 0x30;
+        const std::string user = "bblp";
+        std::copy(user.begin(), user.end(), text.begin() + 16);
+        std::copy(m_code.begin(), m_code.begin() + std::min<size_t>(m_code.size(), 32), text.begin() + 48);
+        m_step = Step::Play;
+        m_out.push_back(std::move(text));
+        write_next();
+    }
+
+    // Each picture arrives behind a 16-byte header whose first four bytes are its length.
+    void drain_pictures()
+    {
+        size_t at = 0;
+        while (m_buf.size() - at >= 16) {
+            const size_t len = static_cast<size_t>(m_buf[at]) | (static_cast<size_t>(m_buf[at + 1]) << 8) |
+                               (static_cast<size_t>(m_buf[at + 2]) << 16) | (static_cast<size_t>(m_buf[at + 3]) << 24);
+            if (len < 4 || len > 6000000) {
+                fail("The camera sent something printed could not read.");
+                return;
+            }
+            if (m_buf.size() - at < 16 + len)
+                break;
+            const unsigned char* data = m_buf.data() + at + 16;
+            if (data[0] == 0xFF && data[1] == 0xD8) {
+                if (m_step != Step::Streaming) {
+                    m_step = Step::Streaming;
+                    if (m_pin.empty() && !m_seen_pin.empty()) {
+                        m_pin = m_seen_pin;
+                        if (m_on_pin)
+                            m_on_pin(m_pin);
+                    }
+                }
+                publish(std::string(reinterpret_cast<const char*>(data), len));
+            }
+            at += 16 + len;
+        }
+        if (at > 0)
+            m_buf.erase(m_buf.begin(), m_buf.begin() + at);
+    }
+
     void drain()
     {
+        if (m_pictures) {
+            drain_pictures();
+            return;
+        }
         size_t    at  = 0;
         const int gen = m_generation;
         while (at < m_buf.size()) {
@@ -769,6 +824,7 @@ private:
     int               m_generation{0};
     int               m_cseq{0};
     bool              m_tried_auth{false}, m_stranger{false}, m_saw_keyframe{false};
+    bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
     Bytes             m_sps, m_pps, m_fragment;
     std::vector<Bytes> m_unit;
@@ -793,9 +849,9 @@ PrintedCamera& PrintedCamera::get()
     return *camera;
 }
 
-void PrintedCamera::configure(const std::string& host, const std::string& code, const std::string& pin, std::function<void(const std::string&)> on_pin)
+void PrintedCamera::configure(const std::string& host, const std::string& code, const std::string& pin, std::function<void(const std::string&)> on_pin, bool pictures)
 {
-    m_impl->configure(host, code, pin, std::move(on_pin));
+    m_impl->configure(host, code, pin, std::move(on_pin), pictures);
 }
 
 PrintedCamera::Frame PrintedCamera::frame() { return m_impl->frame(); }
