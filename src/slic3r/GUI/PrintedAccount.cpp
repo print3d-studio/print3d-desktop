@@ -67,6 +67,14 @@ void PrintedAccount::start()
         refresh();
     else
         m_account = json::object();
+    // An app left open for days must still hear that a plan was renewed, cancelled or ended,
+    // and must drop Pro when its paid-to date passes: ask again every hour.
+    m_hourly = std::make_shared<wxTimer>();
+    m_hourly->Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+        refresh();
+        changed();
+    });
+    m_hourly->Start(60 * 60 * 1000);
 }
 
 bool PrintedAccount::pro() const

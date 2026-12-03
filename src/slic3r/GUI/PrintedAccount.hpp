@@ -63,6 +63,7 @@ private:
     bool           m_busy{false};
     int            m_watch{0}; // refreshes left while a checkout is open in the browser
     std::shared_ptr<wxTimer> m_timer;
+    std::shared_ptr<wxTimer> m_hourly; // asks the relay again while the app stays open
     bool           m_started{false};
 };
 

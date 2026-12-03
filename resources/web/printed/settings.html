@@ -63,7 +63,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .ni.nipro:active{transform:scale(.96)}
 .ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}
 .pro{display:flex;align-items:center;justify-content:space-between;gap:34px;padding:22px 24px}
-.pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px}
+.pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px;position:relative;padding-bottom:96px}
+.plus{display:none;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);align-items:center;gap:10px;height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);font-size:12.5px;color:var(--mu);white-space:nowrap}
+.pro.need .plus{display:flex}.plus img{height:11px}.plus b{font-family:Michroma,sans-serif;font-weight:400;font-size:13px;color:#6EF09A;margin-left:-6px}
 .pro-m{min-width:0;display:flex;flex-direction:column;gap:16px}
 .pro-r{flex:none;display:flex;flex-direction:column;gap:12px;align-items:center}
 .pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
@@ -145,17 +147,20 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="pro-r" id="pro-offer">
           <div class="trial" id="pro-trial">7-Day Free Trial</div>
           <div class="price cut" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
-          <div class="signin hide" id="si-email"><div class="d">Your email. No password: we send you a code.</div>
+          <div class="signin hide" id="si-email"><div class="d" id="si-hint">Your email. No password: we send you a code.</div>
             <input id="si-e" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-            <div role="button" tabindex="0" class="btn green" data-act="si-send">Send Code</div></div>
+            <div role="button" tabindex="0" class="btn green" data-act="si-send">Send Code</div>
+            <div role="button" tabindex="0" class="lnk" data-act="si-cancel">Back</div></div>
           <div class="signin hide" id="si-code"><div class="d" id="si-sent">Enter the 6-digit code we emailed you.</div>
             <input id="si-c" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" spellcheck="false">
             <div role="button" tabindex="0" class="btn green" data-act="si-go">Continue</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-back">Use a different email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
+          <div role="button" tabindex="0" class="lnk" id="pro-have" data-act="si-open">Already have PRINT3D Pro? Sign In</div>
           <div class="d hide" id="pro-msg"></div>
         </div>
+        <div class="plus"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span><span>5+ printers, print scheduling, print farm tools and farm software integration.</span></div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
       <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
@@ -280,6 +285,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("pro-get").classList.toggle("hide", !!step); $("pro-get").classList.toggle("off", !!(ac.busy || ac.waiting));
     $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
     $("pro-after").classList.toggle("hide", !!step || !trial);
+    $("pro-have").classList.toggle("hide", !!step || !!ac.signed_in);
+    $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Sign in with your email. We send you a code. Nothing is charged.";
     $("pro-after").textContent = "After the 7-day free trial, you'll be billed " + price + "/month.";
     $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
     // The plan as Stripe has it, or the plain line when Pro was turned on before billing opened.
@@ -360,6 +367,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "si-send") { var em = $("si-e").value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { proMsg = "Enter your email address."; proOk = false; showAi(); return; } siEmail = em; proMsg = ""; P3DBridge.post("printed_account_code", {email: em}); }
     else if (act === "si-go") { var cd = $("si-c").value.replace(/\D/g, ""); if (cd.length !== 6) { proMsg = "Enter the 6 digits from the email."; proOk = false; showAi(); return; } proMsg = ""; P3DBridge.post("printed_account_signin", {email: siEmail, code: cd}); }
     else if (act === "si-back") { step = "email"; proMsg = ""; showAi(); }
+    else if (act === "si-open") { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); }
+    else if (act === "si-cancel") { wantPlan = false; proMsg = ""; step = ""; showAi(); }
     else if (act === "acct-manage") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_manage", {}); }
     else if (act === "acct-cancel") { var ai0 = (P3DBridge.ai && P3DBridge.ai()) || {}; if (acctNow().signed_in && !(ai0.plan && ai0.plan.local)) P3DBridge.post("printed_account_manage", {}); else P3DBridge.post("printed_plan_stop", {}); }
     else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }

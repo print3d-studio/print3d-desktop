@@ -661,7 +661,7 @@ void PrintedHub::on_message(const std::string& text)
         if (have >= printer_limit()) {
             if (!PrintedApi::get().plan_allowed()) {
                 call_app("printed_open_tab", {{"id", "settings"}, {"then", "pro"}});
-                account_changed("The free plan includes one printer. Get PRINT3D Pro to add a second.");
+                account_changed("Get PRINT3D Pro to add a second printer.");
             }
             return;
         }
