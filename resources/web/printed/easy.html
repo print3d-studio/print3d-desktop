@@ -24,9 +24,14 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .st{font-size:12.5px;margin-top:5px;display:flex;align-items:center;gap:6px;color:#D0D4D7}
 .st i{width:7px;height:7px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr)}.st.off i{background:var(--dim);box-shadow:none}
 .pick{margin-top:12px}
-.pick .q{font-size:13px;color:#D0D4D7;margin-bottom:7px}
+.pick{position:relative}.pick .q{font-size:13px;color:#D0D4D7;margin-bottom:7px;display:flex;align-items:center;gap:7px}
+.why{width:17px;height:17px;border-radius:50%;border:1px solid var(--hl2);background:rgba(255,255,255,0.05);color:var(--mu);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.why:hover,.why.on{border-color:rgba(91,227,138,0.7);color:#6EF09A}
+.pop{position:absolute;left:0;right:0;top:24px;z-index:20;padding:13px 14px;border-radius:15px;background:#15181A;border:1px solid var(--hl2);box-shadow:0 14px 34px rgba(0,0,0,0.6);display:none}
+.why:hover + .pop,.pop.on{display:block}
+.pop p{font-size:12.5px;line-height:1.45;color:#D0D4D7;text-wrap:pretty}.pop p + p{margin-top:9px}.pop b{color:#F4F5F5;font-weight:600}.pop .g{color:var(--gr);font-weight:600}.pop .o{color:#F5B94A;font-weight:600}
 .seg{display:grid;gap:8px}.seg.c2{grid-template-columns:1fr 1fr}.seg.c3{grid-template-columns:1fr 1fr 1fr}
-.opt{height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:500;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer;white-space:nowrap}
+.opt{height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer;white-space:nowrap}
 .opt:hover{border-color:rgba(255,255,255,0.3)}
 .opt.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.7);color:#F4F5F5}
 /* filament */
@@ -117,16 +122,15 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   </div>
 
   <div class="glass card grow">
-    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Auto</div><div role="button" tabindex="0" data-mode="expert">Advanced</div></div>
-    <div class="pick" style="margin-top:14px"><div class="q">How should it look?</div>
-      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="test">Test print</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="perfect">Perfect</div></div></div>
-    <div class="pick"><div class="q">How fast do you need it?</div>
-      <div class="seg c3" data-group="speed"><div role="button" tabindex="0" class="opt" data-v="fast">Fast</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="norush">No rush</div></div></div>
-    <div class="pick"><div class="q">How strong does it need to be?</div>
-      <div class="seg c3" data-group="strong"><div role="button" tabindex="0" class="opt" data-v="display">Display</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="extra">Extra strong</div></div></div>
-    <div class="pick"><div class="q">Does any part hang in mid-air?</div>
-      <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes, add supports</div></div></div>
-    <div class="tip" id="tip"></div>
+    <div class="mode"><div role="button" tabindex="0" class="on" data-mode="easy">Simple</div><div role="button" tabindex="0" data-mode="expert">Advanced</div></div>
+    <div class="pick" style="margin-top:14px"><div class="q">How should it look?<span role="button" tabindex="0" class="why" data-why="look" aria-label="What the choices mean">?</span><div class="pop" id="why-look"><p><b>Prototype:</b> Thicker layers you can see. Good for checking size and fit. <span class="g">Faster.</span></p><p><b>Balanced:</b> Clean and sharp for most prints.</p><p><b>Perfect Detail:</b> Very thin layers for small details and smooth curves. <span class="o">Takes longer.</span></p></div></div>
+      <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="test">Prototype</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="perfect">Perfect Detail</div></div></div>
+    <div class="pick"><div class="q">How fast do you need it?<span role="button" tabindex="0" class="why" data-why="speed" aria-label="What the choices mean">?</span><div class="pop" id="why-speed"><p><b>ASAP:</b> Prints in Sport mode. Best for quick tests and simple shapes. <span class="g">Faster.</span></p><p><b>Balanced:</b> A steady pace for everyday prints.</p><p><b>Take Your Time:</b> Slower moves for cleaner walls and crisp small features. <span class="o">Takes longer.</span></p></div></div>
+      <div class="seg c3" data-group="speed"><div role="button" tabindex="0" class="opt" data-v="fast">ASAP</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="norush">Take Your Time</div></div></div>
+    <div class="pick"><div class="q">How strong does it need to be?<span role="button" tabindex="0" class="why" data-why="strong" aria-label="What the choices mean">?</span><div class="pop" id="why-strong"><p><b>Light Use:</b> Thin walls and a light inside. Fine for decor, art and small hooks. <span class="g">Uses less filament.</span></p><p><b>Balanced:</b> Solid enough for everyday parts.</p><p><b>Heavy Duty:</b> Thick walls and a dense inside for parts that hold weight. <span class="o">Uses more filament.</span></p></div></div>
+      <div class="seg c3" data-group="strong"><div role="button" tabindex="0" class="opt" data-v="display">Light Use</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="extra">Heavy Duty</div></div></div>
+    <div class="pick"><div class="q">Does any part hang in mid-air?<span role="button" tabindex="0" class="why" data-why="supports" aria-label="What the choices mean">?</span><div class="pop" id="why-supports"><p><b>No:</b> Prints the model as it is.</p><p><b>Yes:</b> Adds supports under anything sticking out over air. Snap them off after. <span class="o">Takes longer.</span></p></div></div>
+      <div class="seg c2" data-group="supports"><div role="button" tabindex="0" class="opt on" data-v="off">No</div><div role="button" tabindex="0" class="opt" data-v="auto">Yes</div></div></div>
     <div class="sl hide" id="sliced"></div>
   </div>
   </div>
@@ -160,12 +164,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"Bambu Lab X2D", a1mini:"Bambu Lab A1 mini"};
-  var TIPS = {
-    look: { test: "Test print: rough and quick, to check the size and fit before you print the real one.", balanced: "Balanced: clean enough for almost anything. The everyday choice.", perfect: "Perfect: show quality. Thin layers you can barely see, for gifts and things on display." },
-    speed: { fast: "Fast: done sooner, with a little less polish.", balanced: "Balanced: a sensible pace for the look you picked.", norush: "No rush: slower and more careful, for the cleanest result. A test print is quick either way." },
-    strong: { display: "Display: light and quick, for things that sit on a shelf.", balanced: "Balanced: strong enough for everyday use.", extra: "Extra strong: thicker walls and more inside, for hooks, brackets and anything that carries weight." },
-    supports: { auto: "Supports hold up anything that would print in mid-air. They snap off afterwards.", off: "No supports. Right for shapes that sit flat with nothing overhanging." }
-  };
   var GROUPS = ["look","speed","strong","supports"];
   var choice = { look: "balanced", speed: "balanced", strong: "balanced", supports: "off", plate: "", slot: null }, last = "", lastSet = 0, lastColourFix = 0;
   function safe(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#3a3d40"; }
@@ -281,7 +279,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     }
     showChoice();
     // Any other plate was chosen in Advanced or by the AI: say which, so no button lies.
-    if (!tipSet && m.look && TIPS.look[m.look]) { $("tip").textContent = TIPS.look[m.look]; tipSet = true; }
     showSync();
     lists = {printers: m.printers || [], printer: m.printer || "", plates: m.plates || [], plate: m.plate || ""};
     drawLists();
@@ -352,8 +349,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       }, 900);
       return;
     }
+    // the "?" beside a question: opens on hover (CSS) and stays open on a click, until the next click
+    var w = e.target.closest("[data-why]"), pops = document.querySelectorAll(".pop.on, .why.on"), pi, wasOn = w && w.classList.contains("on");
+    for (pi = 0; pi < pops.length; pi++) pops[pi].classList.remove("on");
+    if (w) { if (!wasOn) { w.classList.add("on"); $("why-" + w.getAttribute("data-why")).classList.add("on"); } return; }
     var o = e.target.closest("[data-group] .opt");
-    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; lastSet = Date.now(); showChoice(); tipSet = true; $("tip").textContent = TIPS[g][v]; P3DBridge.post("printed_easy", {set: g, value: v}); return; }
+    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: g, value: v}); return; }
     var p = e.target.closest("[data-plate]");
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");
@@ -364,7 +365,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (m && m.getAttribute("data-mode") === "expert") P3DBridge.post("printed_easy", {set: "mode", value: "expert"});
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-  $("tip").textContent = TIPS.look.balanced;
   P3DBridge.watch(function(){ last = ""; draw(); P3DBridge.post("printed_easy", {get: true}); });
   setInterval(function(){ draw(); P3DBridge.post("printed_easy", {get: true}); }, 2000);
   showChoice();

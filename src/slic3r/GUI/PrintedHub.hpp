@@ -4,6 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -122,6 +123,10 @@ private:
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;
     bool                         m_next_job_auto{false};
+    // A print was just started with Simple's ASAP answer: until this time, the first report of
+    // a printed layer is answered by asking the printer for its Sport speed (once).
+    std::chrono::steady_clock::time_point m_sport_until{};
+    void                         sport_when_printing(const std::string& report);
     nlohmann::json               m_next_job_picks;
     nlohmann::json               m_last_send;
     std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer

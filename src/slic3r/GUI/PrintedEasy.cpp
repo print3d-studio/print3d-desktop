@@ -265,6 +265,8 @@ void printed_easy_after_switch(bool keep_quality)
     tell_panel();
 }
 
+bool printed_easy_sport() { return printed_easy_on() && answer_to("speed", "fast", "norush") == "fast"; }
+
 int printed_easy_spool()
 {
     const std::string v = wxGetApp().app_config->get("printed_easy_spool");

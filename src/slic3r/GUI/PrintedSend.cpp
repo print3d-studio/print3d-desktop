@@ -173,6 +173,7 @@ json printed_plate_json(Plater* plater)
     const bool             two_nozzles = nozzle_opt != nullptr && nozzle_opt->values.size() > 1;
     const std::vector<int> nozzle_of = plate != nullptr && two_nozzles ? plate->get_real_filament_maps(bundle.project_config) : std::vector<int>();
     job["nozzles"]       = two_nozzles ? 2 : 1;
+    job["sport"]         = printed_easy_sport();
     job["seconds"]       = 0;
     job["grams"]         = 0.0;
     job["filaments"]     = json::array();

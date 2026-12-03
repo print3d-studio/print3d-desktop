@@ -3662,14 +3662,14 @@ Sidebar::Sidebar(Plater *parent)
     auto *sizer = new wxBoxSizer(wxVERTICAL);
     // printed: Easy mode. The beginner's panel takes the sidebar's place; in Expert the
     // settings are back, under a button that returns to Easy.
-    m_easy_switch = new Button(this, _L("Back to Auto"), "", wxNO_BORDER, 16);
+    m_easy_switch = new Button(this, _L("Back to Simple"), "", wxNO_BORDER, 16);
     m_easy_switch->SetCornerRadius(FromDIP(14));
     m_easy_switch->SetMinSize(wxSize(-1, FromDIP(32)));
     m_easy_switch->SetBackgroundColor(StateColor(
         std::pair{wxColour(44, 48, 51), (int) StateColor::Hovered},
         std::pair{wxColour(30, 33, 35), (int) StateColor::Normal}));
     m_easy_switch->SetTextColor(StateColor(std::pair{wxColour(110, 240, 154), (int) StateColor::Normal}));
-    m_easy_switch->SetToolTip(_L("Back to Auto: a few plain questions instead of every setting"));
+    m_easy_switch->SetToolTip(_L("Back to Simple: a few plain questions instead of every setting"));
     m_easy_switch->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { printed_set_easy(true); });
     sizer->Add(m_easy_switch, 0, wxEXPAND | wxALL, FromDIP(8));
     sizer->Add(p->scrolled, 1, wxEXPAND);

@@ -98,7 +98,10 @@ PrintedHub::PrintedHub()
         });
     };
     cb.on_report = [this](const std::string& text) {
-        on_gui([this, text] { broadcast({{"type", "report"}, {"text", text}}); });
+        on_gui([this, text] {
+            broadcast({{"type", "report"}, {"text", text}});
+            sport_when_printing(text);
+        });
     };
     cb.on_serial = [this](const std::string& serial) {
         on_gui([this, serial] {
@@ -310,6 +313,10 @@ void PrintedHub::on_message(const std::string& text)
         const std::string payload = text_of(data, "json");
         if (!payload.empty())
             m_link->send(payload);
+    } else if (command == "printed_sport") {
+        // The printer goes back to its standard speed for every new print, and takes a speed only
+        // once it is printing: wait for the first layer (an hour covers heating and levelling).
+        m_sport_until = std::chrono::steady_clock::now() + std::chrono::minutes(60);
     } else if (command == "printed_send_upload") {
         start_upload();
     } else if (command == "printed_send_cancel") {
@@ -359,6 +366,32 @@ void PrintedHub::on_message(const std::string& text)
         }
     } else {
         call_app(command, data);
+    }
+}
+
+void PrintedHub::sport_when_printing(const std::string& report)
+{
+    if (m_sport_until == std::chrono::steady_clock::time_point{})
+        return;
+    if (std::chrono::steady_clock::now() > m_sport_until) {
+        m_sport_until = {};
+        return;
+    }
+    if (report.find("\"layer_num\"") == std::string::npos && report.find("\"gcode_state\"") == std::string::npos)
+        return;
+    const json msg = json::parse(report, nullptr, false);
+    if (!msg.is_object() || !msg.contains("print") || !msg["print"].is_object())
+        return;
+    const json&       print = msg["print"];
+    const std::string state = print.value("gcode_state", std::string());
+    if (state == "FAILED" || state == "FINISH") {
+        m_sport_until = {};
+        return;
+    }
+    if (print.contains("layer_num") && print["layer_num"].is_number_integer() && print["layer_num"].get<int>() >= 1) {
+        m_sport_until = {};
+        // 3 is Sport. Never 4 (Ludicrous).
+        m_link->send("{\"print\":{\"sequence_id\":\"0\",\"command\":\"print_speed\",\"param\":\"3\"}}");
     }
 }
 
