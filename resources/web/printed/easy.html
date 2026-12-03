@@ -246,7 +246,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("nozq").classList.toggle("hide", sizes.length < 2);
     $("noz").className = "seg c" + Math.min(4, Math.max(2, sizes.length));
     $("noz").innerHTML = sizes.map(function(z){ return '<div role="button" tabindex="0" class="opt' + (z === nozzleOf(lists.printer) ? " on" : "") + '" data-nozzle="' + esc(z) + '" aria-label="' + esc(z) + ' millimetre nozzle">' + esc(z) + '</div>'; }).join("");
-    $("plname").textContent = lists.plate.replace(/ Plate$/, "") || "Build plate";
+    // Short enough for one line on the tile ("Cool Plate SuperTack" left one word on its own).
+    $("plname").textContent = lists.plate.replace(/^Cool Plate SuperTack$/, "SuperTack").replace(/ Plate$/, "") || "Build plate";
     $("plimg").src = plateImg(lists.plate);
     $("pmenu").innerHTML = machines.map(function(k){ return '<div role="option" tabindex="0" class="mi' + (k === cur ? " on" : "") + '" data-machine="' + esc(k) + '">' + esc(shortPrinter(k)) + CK + '</div>'; }).join("");
     $("plmenu").innerHTML = lists.plates.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.plate ? " on" : "") + '" data-plate2="' + esc(n) + '"><img alt="" src="' + plateImg(n) + '">' + esc(n) + CK + '</div>'; }).join("");
