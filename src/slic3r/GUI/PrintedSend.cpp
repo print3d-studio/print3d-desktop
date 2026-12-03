@@ -28,6 +28,8 @@
 #include <wx/sizer.h>
 #include <wx/utils.h>
 
+#include "libslic3r/Utils.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -240,6 +242,24 @@ void printed_send_plate(Plater* plater, int plate_idx)
         fs::path picture = file;
         picture.replace_extension("send.png");
         job["thumb"] = save_thumbnail(plate->thumbnail_data, picture);
+        // A copy kept for Home's Print History (the picture above is overwritten by the next
+        // send). The newest 40 are kept, as many as the history holds.
+        if (!job["thumb"].get<std::string>().empty()) {
+            boost::system::error_code ec;
+            const fs::path            dir = fs::path(data_dir()) / "printed" / "history";
+            fs::create_directories(dir, ec);
+            const fs::path kept = dir / (std::to_string(std::time(nullptr)) + ".png");
+            fs::copy_file(picture, kept, fs::copy_options::overwrite_existing, ec);
+            if (!ec)
+                job["history_thumb"] = file_url_from_path(kept).utf8_string();
+            std::vector<fs::path> old;
+            for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+                if (it->path().extension() == ".png")
+                    old.push_back(it->path());
+            std::sort(old.begin(), old.end());
+            for (size_t i = 0; i + 40 < old.size(); ++i)
+                fs::remove(old[i], ec);
+        }
 
         // One filament, and a spool picked on the Easy panel: that is the spool to print with.
         if (printed_easy_on() && printed_easy_spool() >= 0 && job["filaments"].size() == 1)
