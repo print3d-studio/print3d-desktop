@@ -1462,7 +1462,10 @@ void MainFrame::set_project_title(const wxString& title)
 
 void MainFrame::refresh_window_title()
 {
-    const bool     project = m_last_selected_tab == TAB_ID_PREPARE || m_last_selected_tab == TAB_ID_PREVIEW;
+    // The page actually showing: at start the book can be on Prepare (for the 3D view) or Home
+    // without a page-changed event, so the last selected tab is not to be trusted here.
+    const wxString page    = m_tabpanel != nullptr ? m_tabpanel->GetSelectedPageName() : wxString();
+    const bool     project = page == TAB_ID_PREPARE || page == TAB_ID_PREVIEW;
     const wxString want    = project && !m_project_title.IsEmpty() ? m_project_title : wxString("PRINT3D");
     if (GetTitle() != want) {
         SetTitle(want);
@@ -4417,6 +4420,8 @@ void MainFrame::select_prepare_for_gl_init()
 bool MainFrame::Show(bool show)
 {
     const bool changed = DPIFrame::Show(show);
+    if (show && changed)
+        CallAfter([this] { refresh_window_title(); });
     if (show && changed && m_tabpanel != nullptr)
         if (wxWindow* page = m_tabpanel->GetCurrentPage())
             page->Show(true);
@@ -4564,6 +4569,7 @@ void MainFrame::select_tab(const wxString& id/* = wxString()*/)
     };
 
     select(false);
+    refresh_window_title();
 }
 
 void MainFrame::request_select_tab(const wxString& id)
