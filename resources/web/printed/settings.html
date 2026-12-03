@@ -197,6 +197,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
       </div>
     </div>
+    <div class="pg" id="pg-signin">
+      <div><h1>SIGN IN</h1><div class="lead">Your PRINT3D account. No password: we email you a code.</div></div>
+      <div class="glass card fill" style="display:grid;place-items:center"><div class="pro-r" id="si-slot"></div></div>
+    </div>
     <div class="pg" id="pg-printers">
       <div style="display:flex;align-items:flex-end"><div><h1>PRINTER</h1><div class="lead">The printers PRINT3D knows, and the one it is connected to.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
@@ -366,7 +370,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
     $("pro-after").classList.toggle("hide", !!step || !trial);
     $("pro-have").classList.toggle("hide", !!step || !!ac.signed_in);
-    $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Sign in with your email. We send you a code. Nothing is charged.";
+    var own = !!step && !wantPlan, slot = own ? $("si-slot") : $("pro-offer"), before = own ? null : $("pro-get");
+    ["si-email", "si-code", "pro-msg"].forEach(function(id){ var el = $(id); if (el.parentNode !== slot) slot.insertBefore(el, id === "pro-msg" ? null : before); });
+    var onSign = $("pg-signin").classList.contains("on");
+    if (own && !onSign) openSection("signin"); else if (!own && onSign) openSection("pro");
+    $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Enter your email and we will send you a code.";
     $("pro-after").textContent = "After the 7-day free trial, you'll be billed " + price + "/month.";
     $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
     // The plan as Stripe has it, or the plain line when Pro was turned on before billing opened.
@@ -423,14 +431,16 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   // The section that is open is kept in the address, so the page comes back to it when it
   // starts again (changing printers reloads every page).
   function openSection(name){
-    var n = document.querySelector('.ni[data-pg="' + name + '"]'); if (!n) return;
+    var n = document.querySelector('.ni[data-pg="' + name + '"]'); if (!n && !$("pg-" + name)) return; // (the sign-in page has no entry in the menu)
     var all = document.querySelectorAll(".ni"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === n);
     var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + name);
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
   }
   if (/^#(ai|pro|printers|general|about)$/.test(location.hash)) openSection(location.hash.slice(1));
+  // Left on the sign-in page when the page started again: carry on there.
+  var resumeSignin = location.hash === "#signin";
   // Home's "Connect Your AI" opens this page on its AI section.
-  window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { openSection("pro"); if (!acctNow().signed_in) { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
+  window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { document.title = "PRINT3D Settings (sign in)"; if (acctNow().signed_in) openSection("pro"); else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
     if (n) { openSection(n.getAttribute("data-pg")); return; }
@@ -495,7 +505,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     if (k && window.__p3dEnv) { var u = {}; try { u = JSON.parse(window.__p3dEnv.load("ui") || "{}") || {}; } catch (x) {} var n = Math.round(parseFloat(e.target.value)); if (n > 0 && n <= 20000) u[k] = n; else { delete u[k]; e.target.value = ""; } window.__p3dEnv.save("ui", JSON.stringify(u)); }
   });
   document.addEventListener("change", function(e){ if (e.target && e.target.id === "g-price") { var v = parseFloat(e.target.value); if (!isNaN(v)) fetch("/api/settings", {method:"POST", body: JSON.stringify({price_per_kg: v})}); } });
-  P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
+  P3DBridge.watch(function(){ if (resumeSignin) { resumeSignin = false; if (!acctNow().signed_in) { wantPlan = false; step = "email"; } } last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(drawPrinter, 1500);
   // Claude's own settings file can change under printed: ask again while this section is open.
   setInterval(function(){ if (askedAi && $("pg-ai").classList.contains("on") && !document.hidden) P3DBridge.post("printed_ai_status"); }, 5000);
