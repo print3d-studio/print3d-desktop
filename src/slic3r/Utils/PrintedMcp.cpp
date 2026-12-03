@@ -145,6 +145,7 @@ json load_tools()
     return json::array({{{"name", "printed_status"},
                          {"description", "What PRINT3D and the user's 3D printer are doing right now. PRINT3D must be open on this computer."},
                          {"inputSchema", {{"type", "object"}, {"properties", json::object()}, {"required", json::array()}}},
+                         {"annotations", {{"readOnlyHint", true}, {"openWorldHint", false}}},
                          {"method", "GET"},
                          {"path", "/v1/status"}}});
 }
@@ -154,10 +155,14 @@ json tools()
 {
     json out = json::array();
     for (const json& t : load_tools())
-        if (t.is_object() && t.contains("name"))
-            out.push_back({{"name", t["name"]},
-                           {"description", t.value("description", std::string())},
-                           {"inputSchema", t.contains("inputSchema") ? t["inputSchema"] : json{{"type", "object"}, {"properties", json::object()}}}});
+        if (t.is_object() && t.contains("name")) {
+            json one = {{"name", t["name"]},
+                        {"description", t.value("description", std::string())},
+                        {"inputSchema", t.contains("inputSchema") ? t["inputSchema"] : json{{"type", "object"}, {"properties", json::object()}}}};
+            if (t.contains("annotations") && t["annotations"].is_object())
+                one["annotations"] = t["annotations"];
+            out.push_back(std::move(one));
+        }
     return out;
 }
 

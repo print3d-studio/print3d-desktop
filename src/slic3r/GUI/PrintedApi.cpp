@@ -267,6 +267,13 @@ json tool_list()
             t["body"] = std::move(body);
         if (image[0] != 0)
             t["image"] = image;
+        // MCP tool hints. ChatGPT treats a tool without readOnlyHint as a write action (and on some
+        // plans hides it), so every GET says it only reads. Nothing here touches anything outside PRINT3D
+        // and the user's own printer.
+        const bool reads = std::string(method) == "GET";
+        t["annotations"] = {{"readOnlyHint", reads}, {"openWorldHint", false}};
+        if (!reads)
+            t["annotations"]["destructiveHint"] = std::string(name) == "printed_stop" || std::string(name) == "printed_clear_plate";
         list.push_back(std::move(t));
     };
     const json text = {{"type", "string"}};
@@ -885,7 +892,7 @@ std::string PrintedApi::link_tools()
     json out = json::array();
     for (const json& t : tool_list())
         if (!only_here(t.value("name", std::string())))
-            out.push_back({{"name", t["name"]}, {"description", t["description"]}, {"inputSchema", t["inputSchema"]}});
+            out.push_back({{"name", t["name"]}, {"description", t["description"]}, {"inputSchema", t["inputSchema"]}, {"annotations", t["annotations"]}});
     return out.dump(-1, ' ', false, json::error_handler_t::replace);
 }
 
