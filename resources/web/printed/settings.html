@@ -143,15 +143,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div class="lab">Settings</div>
     <div role="button" tabindex="0" class="ni on" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
     <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printer</div>
-    <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
+    <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
     <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="PRINT3D Pro"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"></div>
   </div>
   <div class="main">
     <div class="pg" id="pg-ai">
-      <div><h1>YOUR AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
-      <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
-        <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect Your AI</div></div>
+      <div><h1>AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
+      <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect AI</div>
+        <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect AI</div></div>
         <div class="row lk own" data-app="Claude"><div><div class="t">Claude<span class="badge rec">Recommended</span><div role="button" tabindex="0" class="qm" data-act="help" data-app="Claude" aria-label="How to connect Claude">?</div></div><div class="d" id="ai-d">Full control through the desktop app or a private link.</div><div class="pn">*Works on any Claude plan.</div></div>
           <div class="r"><div class="grp"><span class="gl">Desktop App</span><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link."><div><div class="t">ChatGPT<div role="button" tabindex="0" class="qm" data-act="help" data-app="ChatGPT" aria-label="How to connect ChatGPT">?</div></div><div class="d"></div><div class="pn">*Requires ChatGPT Plus or higher.</div></div>
@@ -163,21 +163,14 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         </div>
         <div class="star">Keep PRINT3D open on this computer. More AI apps are coming soon.</div>
       </div>
-      <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep PRINT3D open. Your AI asks before every print.</div></div>
-        <div class="steps">
-          <div class="stp"><b>1</b><div class="t">Press Connect</div></div>
-          <div class="stp"><b>2</b><div class="t">Reopen your AI app</div></div>
-          <div class="stp"><b>3</b><div class="t">Tell it what to make</div></div>
-        </div>
-      </div>
-      <div class="glass card fill"><div class="lab">Try Saying</div>
+      <div class="glass card"><div class="lab">Try Saying</div>
         <div class="says">
           <div class="say">Make me a picture frame for a 5 x 7 photo.</div>
-          <div class="say">I need a hook to hang headphones under my desk.</div>
           <div class="say">Design a stand that holds my phone sideways.</div>
-          <div class="say">Make a clip that keeps a charging cable on my desk.</div>
-          <div class="say">Make a small tray for my keys and coins.</div>
-          <div class="say">It looks good. Print it in black.</div>
+          <div class="say">Help my kid design a dinosaur toy and print it in purple.</div>
+          <div class="say">Print a name tag that says Mia in pink.</div>
+          <div class="say">I need a hook for my headphones under my desk, in black.</div>
+          <div class="say">Make a small tray for my keys. What colors do I have loaded?</div>
         </div>
       </div>
     </div>
@@ -186,7 +179,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="pro-m">
           <img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro">
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Add up to 5 printers</div><div class="d">Keep them all in one app and switch in one click.</div></div></div>
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
         </div>

@@ -256,7 +256,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     // Asked for by the user's AI, after the user told it to print: send once the printer's
     // state is known and nothing at all is in the way. Anything in the way leaves it to the user.
     if (job.auto && !autoDone) {
-      if (!block && !warn) { autoTicks += 1; bed = "Your AI asked for this print. Sending in a moment."; if (autoTicks >= 3) { autoDone = true; send(); return; } }
+      if (!block && !warn) { autoTicks += 1; bed = "The AI asked for this print. Sending in a moment."; if (autoTicks >= 3) { autoDone = true; send(); return; } }
       else if (!/^(Connecting|Checking)/.test(block)) { autoDone = true; note("blocked", block || warn); }
     }
     var m = $("msg");

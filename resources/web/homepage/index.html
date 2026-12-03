@@ -51,7 +51,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pr .pct{margin-left:auto;font-family:Michroma,sans-serif;font-size:16px;color:var(--gr)}
 .mini{height:4px;border-radius:9px;background:rgba(255,255,255,0.08);margin-top:7px;width:170px}.mini i{display:block;height:100%;background:var(--gr);border-radius:9px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--gr);display:inline-block;margin-right:6px;box-shadow:0 0 8px var(--gr)}
-.pr.ai{padding:8px 0;justify-content:space-between}.pr.ai .s{margin-top:0}
+#ailist{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+.pr.ai{padding:9px 0;justify-content:space-between}.pr.ai+.pr.ai{border-top:1px solid rgba(255,255,255,0.07)}
+.aipill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7}
+.aipill .dot{margin-right:7px}
 .dot.off{background:var(--dim);box-shadow:none}
 .pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .pill.main{background:linear-gradient(180deg,#74F2A2 0%,#4FDB82 100%);color:#03140A;box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),inset 0 -1px 0 rgba(0,0,0,0.12),0 0 0 1px rgba(91,227,138,0.9),0 8px 26px rgba(91,227,138,0.28)}
@@ -84,7 +87,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <b>Add your first printer</b><span>It takes about a minute.</span>
       <div class="pill" style="margin-top:6px;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14)" data-tab="printer"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div>
     </div>
-    <div class="glass pc"><div class="lab">Your AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
+    <div class="glass pc"><div class="lab">AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
     <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14)">Sign In</span></div>
     <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
       <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow rate</div><div class="s">Makes walls the right thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -212,7 +215,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (window.__aiShown === key) return;
     window.__aiShown = key;
     document.getElementById("ailist").innerHTML = rows.map(function(r){
-      return '<div role="button" class="pr ai" data-tab="settings" data-then="ai"><div class="n">' + r[0] + '</div><div class="s"><span class="dot' + (r[1] ? '' : ' off') + '"></span>' + (r[1] ? 'Connected' : 'Not Connected') + '</div></div>';
+      return '<div role="button" class="pr ai" data-tab="settings" data-then="ai"><div class="n">' + r[0] + '</div><div class="aipill"><span class="dot' + (r[1] ? '' : ' off') + '"></span>' + (r[1] ? 'Connected' : 'Not Connected') + '</div></div>';
     }).join("");
   };
   var askedAi = false;
