@@ -397,7 +397,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (m.changed) aiNote = m.ai && m.ai.claude_connected ? "Connected. Quit Claude and open it again to finish." : "";
     else if (m.ai && m.ai.claude_restored) aiNote = "Connected again. Quit Claude and open it again to finish.";
     // What the account just did (PrintedAccount's note): a step forward, or a line to show.
-    if (m.account_note !== undefined) {
+    if (m.account_note !== undefined && m.account_note !== "line") {
       var n = m.account_note || "";
       // A link being made or revoked speaks on its own row, not on the Pro page.
       if (linkWait) { linkErr = n && n !== "link_made" ? {app: linkWait, text: n} : null; linkWait = ""; n = ""; }

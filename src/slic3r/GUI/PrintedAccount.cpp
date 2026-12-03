@@ -115,6 +115,8 @@ json PrintedAccount::shown() const
     return out;
 }
 
+// "line" is news about the line home or the links: the pages draw again and leave whatever
+// they were saying on screen.
 void PrintedAccount::changed(const std::string& note)
 {
     hold_line();
@@ -185,7 +187,7 @@ void PrintedAccount::line_said(PrintedRelay::State state, const std::string& key
     if (state == PrintedRelay::State::Up)
         links();
     else if (was_up || state != PrintedRelay::State::Dialling)
-        changed(m_note);
+        changed("line");
 }
 
 void PrintedAccount::link_printed(const std::string& link_id)
@@ -197,7 +199,7 @@ void PrintedAccount::link_printed(const std::string& link_id)
         prints = json::object();
     prints[link_id] = static_cast<long long>(std::time(nullptr));
     wxGetApp().app_config->set(PRINTS, prints.dump());
-    changed(m_note);
+    changed("line");
 }
 
 void PrintedAccount::links()
@@ -209,7 +211,7 @@ void PrintedAccount::links()
             return;
         m_links     = body["links"];
         m_links_max = body.value("max", 5);
-        changed(m_note);
+        changed("line");
     });
 }
 
