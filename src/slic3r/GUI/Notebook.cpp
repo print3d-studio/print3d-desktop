@@ -117,6 +117,17 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     });
 }
 
+// printed: with printed Pro on, the wordmark carries a green PRO.
+void ButtonsListCtrl::SetPro(bool pro)
+{
+    if (pro == m_pro)
+        return;
+    m_pro  = pro;
+    m_logo = ScalableBitmap(this, pro ? "p3d_wordmark_pro" : "p3d_wordmark", P3D_LOGO_HEIGHT);
+    UpdateLayout();
+    Refresh();
+}
+
 void ButtonsListCtrl::SetGearActive(bool active)
 {
     if (m_gear == nullptr)

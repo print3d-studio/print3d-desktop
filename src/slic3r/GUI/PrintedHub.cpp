@@ -661,7 +661,10 @@ void PrintedHub::on_message(const std::string& text)
             error = PrintedApi::get().connect_claude();
         else if (command == "printed_ai_disconnect")
             error = PrintedApi::get().disconnect_claude();
-        broadcast({{"type", "ai"}, {"ai", PrintedApi::get().ai_status()}, {"error", error}, {"changed", command == "printed_ai_connect" || command == "printed_ai_disconnect"}});
+        const json status = PrintedApi::get().ai_status();
+        broadcast({{"type", "ai"}, {"ai", status}, {"error", error}, {"changed", command == "printed_ai_connect" || command == "printed_ai_disconnect"}});
+        // The top bar's wordmark shows PRO while printed Pro is on.
+        call_app("printed_pro_state", {{"on", status["plan"].value("gate", false) && status["plan"].value("allowed", false)}});
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {

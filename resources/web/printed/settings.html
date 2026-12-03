@@ -54,7 +54,12 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 #pothers:empty{display:none}
 .pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
 .away{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-size:12.5px;color:var(--mu);text-align:center}
-.wm{display:flex;align-items:center;gap:12px}.wm img{height:17px;display:block}.wm span{color:var(--gr)}
+.pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
+.pro .trial{font-family:Michroma,sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
+.ni.nipro{margin-top:10px;justify-content:center;background:linear-gradient(180deg,#74F2A2,#4FDB82);border-color:rgba(91,227,138,.9)}
+.ni.nipro img{height:11px;display:block;filter:brightness(0)}
+.ni.nipro:hover{background:linear-gradient(180deg,#82F6AD,#5BE38A)}
+.ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}.ni.nipro.on img{filter:none}
 .pro{display:flex;align-items:center;gap:34px;padding:22px 24px}
 .pro.need{border-color:rgba(91,227,138,0.45)}
 .pro-m{min-width:0;flex:1;display:flex;flex-direction:column;gap:16px}
@@ -82,9 +87,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     <div class="lab">Settings</div>
     <div role="button" tabindex="0" class="ni on" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
-    <div role="button" tabindex="0" class="ni" data-pg="pro"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg>printed Pro</div>
     <div role="button" tabindex="0" class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
     <div role="button" tabindex="0" class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
+    <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="printed Pro"><img src="logo-wordmark-pro.svg" alt="printed Pro"></div>
   </div>
   <div class="main">
     <div class="pg" id="pg-ai">
@@ -117,22 +122,23 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       </div>
     </div>
     <div class="pg" id="pg-pro">
-      <div><h1 class="wm"><img src="logo-wordmark.svg" alt="printed"><span>PRO</span></h1><div class="lead">printed is free. Pro is for the extras.</div></div>
       <div class="glass card pro" id="pro">
         <div class="pro-m">
+          <img class="wm" src="logo-wordmark-pro.svg" alt="printed Pro">
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Tell the AI app you already use what to make. It designs it, slices it and prints it.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
         </div>
         <div class="pro-r">
-          <div class="price"><b id="pro-price">$9.99</b><span>a month</span></div>
-          <div role="button" tabindex="0" class="btn green hide" id="pro-get" data-act="plan-start">Get printed Pro</div>
+          <div class="trial" id="pro-trial">Free 7-Day Trial</div>
+          <div class="price"><span id="pro-then">Then</span><b id="pro-price">$9.99</b><span>a month</span></div>
+          <div role="button" tabindex="0" class="btn green hide" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d hide" id="pro-note">Sign-up is not open yet. Nothing is charged.</div>
           <span class="badge hide" id="pro-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span>
         </div>
       </div>
       <div class="glass card fill hide" id="acct"><div class="lab" style="margin-bottom:4px">Your Plan</div>
-        <div class="row"><div><div class="t">printed Pro</div><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
+        <div class="row"><div><div class="t">printed Pro</div><div class="d" id="acct-price">$9.99 a month after a free 7-day trial</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
         <div class="row"><div><div class="t">Account</div><div class="d">Sign-up is not open yet. Your email, card and receipts will be here.</div></div></div>
         <div class="row"><div><div class="t">Billing</div><div class="d">Nothing is charged yet.</div></div><div class="r"><div role="button" tabindex="0" class="btn" data-act="plan-stop">Turn Off Pro</div></div></div>
       </div>
@@ -228,10 +234,11 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
     document.querySelector('.ni[data-pg="pro"]').classList.toggle("hide", !gate);
+    $("pro-trial").classList.toggle("hide", !lock); $("pro-then").classList.toggle("hide", !lock);
     $("pro").classList.toggle("need", lock);
     $("pro-get").classList.toggle("hide", !lock); $("pro-note").classList.toggle("hide", !lock);
     $("pro-on").classList.toggle("hide", lock); $("acct").classList.toggle("hide", lock); $("pro").classList.toggle("fill", lock);
-    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month"; }
+    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month after a free 7-day trial"; }
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);

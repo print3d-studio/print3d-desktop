@@ -58,6 +58,7 @@ public:
     Button* GetGearButton() const { return m_gear; }
     // printed: the gear is lit while the Settings page is showing.
     void SetGearActive(bool active);
+    void SetPro(bool pro);
     wxString GetPageText(size_t n) const;
     // ORCA: the full page label, unaffected by SetCompact() blanking the button text.
     wxString GetPageLabel(size_t n) const;
@@ -91,6 +92,7 @@ private:
     Button*                         m_gear{nullptr};
     wxSizer*                        m_side_tools{nullptr};
     bool                            m_in_layout{false};
+    bool                            m_pro{false};
 };
 
 class Notebook : public wxBookCtrlBase

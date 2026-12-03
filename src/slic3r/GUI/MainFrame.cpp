@@ -1702,6 +1702,8 @@ void MainFrame::init_tabpanel() {
                 PrintedHub::get().action("live");
             if (tab != nullptr && id == "settings" && (data.value("then", std::string()) == "ai" || data.value("then", std::string()) == "pro"))
                 PrintedHub::get().action("settings_" + data.value("then", std::string()));
+        } else if (command == "printed_pro_state") {
+            m_tabpanel->GetBtnsListCtrl()->SetPro(data.value("on", false));
         } else if (command == "printed_easy")
             printed_easy_message(data);
         else if (command == "printed_open_prefs")
