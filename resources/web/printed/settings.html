@@ -206,6 +206,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"X2D", a1mini:"A1 mini"}, MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var mode = "", last = "", lastOthers = "", editing = "";
+  // Every printer the plan allows is already saved: the Add button dims. With Pro it names the
+  // limit; on the free plan a press shows one plain grey line under it. (Drawn again when the
+  // plan is heard, which can be after the printers are.)
+  function showLimit(){
+    var link = P3DBridge.link(), info = P3DBridge.info() || {};
+    var lim = info.printer_limit || 1000, over = (link.configured ? 1 : 0) + (info.others || []).length >= lim, full = over && !locked();
+    $("addbtn").classList.toggle("off", over); $("addlbl").textContent = full ? "Up To " + lim + " Printers With PRINT3D Pro" : "Add Another Printer";
+    if (!over || full) $("addnote").classList.add("hide");
+  }
   function drawPrinter(){
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state(), st = s.stats || {};
     $("pcard").classList.toggle("hide", !link.configured); $("pnone").classList.toggle("hide", !!link.configured); $("addprinter").classList.toggle("hide", !!link.configured);
@@ -220,11 +229,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       }).join("");
     }
     $("addmore").classList.toggle("hide", !link.configured);
-    // Every printer the plan allows is already saved: the button dims. With Pro it names the
-    // limit; on the free plan a press shows one plain grey line under it.
-    var lim = info.printer_limit || 1000, over = (link.configured ? 1 : 0) + (info.others || []).length >= lim, full = over && !locked();
-    $("addbtn").classList.toggle("off", over); $("addlbl").textContent = full ? "Up To " + lim + " Printers With PRINT3D Pro" : "Add Another Printer";
-    if (!over || full) $("addnote").classList.add("hide");
+    showLimit();
     if (!link.configured || mode) return;
     var status = !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : s.state === "RUNNING" ? "Printing" : s.state === "PAUSE" ? "Paused" : s.state === "FINISH" ? "Finished" : "Ready";
     var since = st.since ? new Date(st.since * 1000) : null;
@@ -331,7 +336,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       else if (n === "signed_in") { step = ""; if (wantPlan && locked()) { wantPlan = false; P3DBridge.post("printed_account_checkout", {}); } }
       else if (n) { proMsg = n; proOk = /browser/.test(n); }
     }
-    showAi();
+    showAi(); showLimit();
   };
   function copySetup(){ P3DBridge.post("printed_ai_copy", {}); var cb = $("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
   function showPrefs(local){
