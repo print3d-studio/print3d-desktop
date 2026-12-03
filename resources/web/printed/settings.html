@@ -58,19 +58,22 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pro .trial{font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
 .pro .price.cut b{color:var(--dim);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#A3A9AD}.pro .price.cut span{color:var(--dim)}
 .pro-r .d{text-align:center;line-height:1.55}
-.ni.nipro{margin-top:auto;height:34px;align-self:center;padding:0 14px;border-radius:999px;background:linear-gradient(180deg,#74F2A2,#4FDB82);border-color:rgba(91,227,138,.9)}
-.ni.nipro img{height:9px;display:block;filter:brightness(0)}
-.ni.nipro:hover{background:linear-gradient(180deg,#82F6AD,#5BE38A)}
-.ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}.ni.nipro.on img{filter:none}
-.pro{display:flex;align-items:center;gap:34px;padding:22px 24px}
-.pro.need{border-color:rgba(91,227,138,0.45)}
-.pro-m{min-width:0;flex:1;display:flex;flex-direction:column;gap:16px}
-.pro-r{flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;min-width:230px}
-.pro .price{display:flex;align-items:baseline;gap:8px}.pro .price b{font-family:Michroma,sans-serif;font-weight:400;font-size:26px;line-height:1}.pro .price span{font-size:13px;color:var(--mu)}
-.pro .d{font-size:12.5px;color:var(--mu);margin-top:3px}.pro-r .d{margin-top:0;font-size:12px}
+.ni.nipro{margin-top:auto;height:36px;align-self:center;padding:0 16px;border-radius:999px;transition:background .18s,border-color .18s,transform .18s}
+.ni.nipro img{height:9px;display:block}
+.ni.nipro:active{transform:scale(.96)}
+.ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}
+.pro{display:flex;align-items:center;justify-content:space-between;gap:34px;padding:22px 24px}
+.pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px}
+.pro-m{min-width:0;display:flex;flex-direction:column;gap:16px}
+.pro-r{flex:none;display:flex;flex-direction:column;gap:12px;align-items:center}
+.pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
+img.wmi{height:11px;display:block;margin:3px 0 5px}
+.pro .trial{font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
+.pro .price{display:flex;align-items:baseline;gap:8px}.pro .price b{font-family:Michroma,sans-serif;font-weight:400;font-size:24px;line-height:1}.pro .price span{font-size:13px;color:var(--mu)}
+.pro .price.cut b{color:var(--dim);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#A3A9AD}.pro .price.cut span{color:var(--dim)}
+.pro .d{font-size:12.5px;color:var(--mu);margin-top:3px}.pro-r .d{margin-top:0;font-size:12px;text-align:center;max-width:210px;line-height:1.5;text-wrap:balance}
 .pro .inc{display:flex;align-items:flex-start;gap:12px}.pro .inc svg{color:var(--gr);flex:none;margin-top:2px}.pro .inc .t{font-size:14.5px;font-weight:600}
 .pro #pro-get{height:42px;padding:0 24px;font-size:14.5px}
-.tight .row{padding:10px 0}
 .btn.off{opacity:.4;cursor:default}
 .star{font-size:12px;line-height:1.6;color:var(--dim);padding-top:11px;border-top:1px solid rgba(255,255,255,0.07)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -127,21 +130,29 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div class="glass card pro" id="pro">
         <div class="pro-m">
           <img class="wm" src="logo-wordmark-pro.svg" alt="printed Pro">
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect your popular AI model.</div></div></div>
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
         </div>
-        <div class="pro-r">
-          <div class="trial" id="pro-trial">7-Day Free Trial</div>
-          <div class="price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
-          <div role="button" tabindex="0" class="btn green hide" id="pro-get" data-act="plan-start">Start Free Trial</div>
-          <span class="badge hide" id="pro-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span>
+        <div class="pro-r" id="pro-offer">
+          <div class="trial">7-Day Free Trial</div>
+          <div class="price cut"><b id="pro-price">$9.99</b><span>a month</span></div>
+          <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
+          <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
         </div>
+        <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
-      <div class="glass card fill hide" id="acct"><div class="lab" style="margin-bottom:4px">Your Plan</div>
-        <div class="row"><div><div class="t">printed Pro</div><div class="d" id="acct-price">$9.99 a month after a 7-day free trial</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
-        <div class="row"><div><div class="t">Account</div><div class="d">Sign-up is not open yet. Your email, card and receipts will be here.</div></div></div>
-        <div class="row"><div><div class="t">Billing</div><div class="d">Nothing is charged yet.</div></div><div class="r"><div role="button" tabindex="0" class="btn" data-act="plan-stop">Turn Off Pro</div></div></div>
+      <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
+        <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="printed Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
+        <div class="row"><div><div class="t">Next Bill</div><div class="d">&ndash;</div></div></div>
+        <div class="row"><div><div class="t">Card</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Update Card</div></div></div>
+        <div class="row"><div><div class="t">Receipts</div><div class="d">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="plan-stop">Cancel Subscription</div></div></div>
+      </div>
+      <div class="glass card tight fill hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge" style="margin-left:auto">Sign-In Is Not Open Yet</span></div>
+        <div class="row"><div><div class="t">Name</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Edit</div></div></div>
+        <div class="row"><div><div class="t">Email</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Change Email</div></div></div>
+        <div class="row"><div><div class="t">Password</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Change Password</div></div></div>
+        <div class="row"><div><div class="t">This Computer</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Sign Out</div></div></div>
       </div>
     </div>
     <div class="pg on" id="pg-printers">
@@ -235,11 +246,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
     document.querySelector('.ni[data-pg="pro"]').classList.toggle("hide", !gate);
-    $("pro-trial").classList.toggle("hide", !lock);
-    $("pro").classList.toggle("need", lock);
-    $("pro-get").classList.toggle("hide", !lock);
-    $("pro-on").classList.toggle("hide", lock); $("acct").classList.toggle("hide", lock); $("pro").classList.toggle("fill", lock);
-    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month after a 7-day free trial"; }
+    $("pro").classList.toggle("need", lock); $("pro").classList.toggle("fill", lock);
+    $("pro-offer").classList.toggle("hide", !lock); $("pro-on").classList.toggle("hide", lock);
+    $("acct").classList.toggle("hide", lock); $("acct2").classList.toggle("hide", lock);
+    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month"; $("pro-after").textContent = "After the 7-day free trial, you'll be billed $" + a.plan.price + "/month."; }
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
