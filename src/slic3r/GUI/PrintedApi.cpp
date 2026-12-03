@@ -133,6 +133,15 @@ json short_printer(const json& st)
                                      {"color", a.contains("color") ? a["color"] : json()},
                                      {"percent_left", a.contains("remain") ? a["remain"] : json()},
                                      {"in_use", a.value("active", false)}});
+    // The external spool positions: EXT on a printer with one nozzle, EXT L and EXT R with two.
+    out["external_spools"] = json::array();
+    if (st.contains("exts") && st["exts"].is_array()) {
+        const bool two = st["exts"].size() > 1;
+        for (const json& e : st["exts"])
+            out["external_spools"].push_back({{"slot", two ? (e.value("unit", 255) == 255 ? "EXT R" : "EXT L") : "EXT"},
+                                              {"type", e.value("type", std::string())},
+                                              {"color", e.contains("color") ? e["color"] : json()}});
+    }
     out["alerts"] = json::array();
     if (st.contains("alerts") && st["alerts"].is_array())
         for (const json& a : st["alerts"])
@@ -324,7 +333,7 @@ json tool_list()
         "'v x y z' for corners and 'f a b c' for triangles) or ASCII STL. Units are millimetres, Z is up, and the model should sit "
         "on Z = 0. Make it one closed solid: every edge shared by exactly two triangles, corners listed anticlockwise seen from "
         "outside. Keep shapes simple and printable (flat base, walls at least 1.2 mm thick). Afterwards call printed_look to check "
-        "how it sits on the plate, then slice.",
+        "how it sits on the plate, then choose the spool (printed_choose_spool), then slice.",
         {{"name", described("string", "A short name for the part, such as picture-hook.")},
          {"format", {{"type", "string"}, {"enum", json::array({"obj", "stl"})}, {"description", "obj (preferred) or stl (ASCII)."}}},
          {"content", described("string", "The whole model as text in that format.")}},
@@ -355,9 +364,16 @@ json tool_list()
         "Turns supports on or off for the plate. Use them for overhangs that would print in mid-air. Slice again afterwards.",
         {{"on", {{"type", "boolean"}}}, {"kind", {{"type", "string"}, {"enum", json::array({"tree", "normal"})}, {"description", "Optional. tree is the usual choice."}}}},
         json::array({"on"}));
+    add("printed_choose_spool", "POST", "/v1/spool",
+        "Chooses the loaded spool a one-colour print will use, before slicing: the plate is then sliced for that spool's material, "
+        "shown in its colour, and printed from it. Call it before printed_slice for every print. If the user named a colour, find it "
+        "in printed_status (spools A1 to A4 and external_spools). If no loaded spool matches, or they named none, list the loaded "
+        "colours with their slots and ask which to use. Never slice in one colour and print from another.",
+        {{"slot", described("string", "A1 to A4, or EXT (one nozzle), or EXT L / EXT R (two nozzles), as printed_status lists it.")}},
+        json::array({"slot"}));
     add("printed_slice", "POST", "/v1/slice",
-        "Slices the current plate with the printer, filament and quality chosen in PRINT3D. Slicing takes from seconds to minutes: call "
-        "printed_status until it says the plate is sliced.");
+        "Slices the current plate with the printer, filament and quality chosen in PRINT3D. Choose the spool with printed_choose_spool "
+        "first. Slicing takes from seconds to minutes: call printed_status until it says the plate is sliced.");
     add("printed_print", "POST", "/v1/print",
         "Sends the sliced plate to the printer and starts the print. Before calling it, tell the user the build plate, the print "
         "time, and which spool each filament will print from (planned_spools in printed_status: slot, material, colour), say whether "
@@ -646,6 +662,47 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             // Prepare tab cannot lead back to the model.
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREVIEW));
             return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Slicing has started. Check the status until the plate is sliced."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/spool") {
+        std::string name = boost::algorithm::to_upper_copy(data.value("slot", std::string()));
+        boost::algorithm::erase_all(name, " ");
+        if (!PrintedHub::get().has_printer())
+            return fail(409, "No printer is set up in PRINT3D yet. The user adds one on the Printer tab.");
+        const Answer p  = ask_page("GET", "/api/state", "");
+        const json   st = p.status == 200 ? json::parse(p.body, nullptr, false) : json();
+        if (!st.is_object())
+            return fail(503, "The printer's state is not known yet. Try again in a few seconds.");
+        int n = -1;
+        json spool;
+        if (name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4') {
+            n = name[1] - '1';
+            if (st.contains("ams") && st["ams"].is_array())
+                for (const json& a : st["ams"])
+                    if (boost::algorithm::to_upper_copy(a.value("slot", std::string())) == name)
+                        spool = a;
+        } else if (name == "EXT" || name == "EXTL" || name == "EXTR") {
+            const json exts = st.contains("exts") && st["exts"].is_array() ? st["exts"] : json::array();
+            for (const json& e : exts)
+                if (name == "EXT" ? exts.size() == 1 : e.value("unit", 255) == (name == "EXTR" ? 255 : 254)) {
+                    spool = e;
+                    n     = e.value("unit", 255);
+                }
+            if (n < 0)
+                return fail(400, exts.size() > 1 ? "This printer has two external spools: name EXT L or EXT R." : "This printer has one external spool: name it EXT.");
+        } else
+            return fail(400, "Name the slot as printed_status lists it: A1 to A4, EXT, or EXT L / EXT R.");
+        const std::string type = spool.is_object() ? spool.value("type", std::string()) : std::string();
+        if (type.empty())
+            return fail(409, "Nothing is loaded in " + data.value("slot", std::string()) + ". Pick a slot that has a spool in printed_status.");
+        const json set = {{"set", "spool"}, {"value", n}, {"type", type}, {"color", spool.contains("color") && spool["color"].is_string() ? spool["color"] : json("")}};
+        const bool ok = on_gui_wait([set, type] {
+            // Exactly what picking this spool in Simple does: the nozzle, the material and the colour.
+            printed_easy_message(set);
+            return answer(200, {{"ok", true}, {"spool", set}, {"project", printed_plate_json(plater())},
+                                {"message", "The plate will print from this spool (" + type + "). Slice the plate now."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
     }
