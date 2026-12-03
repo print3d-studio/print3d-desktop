@@ -182,11 +182,13 @@
     var one = (s.nozzles || []).length === 1 || (!(s.nozzles || []).length && info && info.model && info.model !== "x2d");
     if (document.body.getAttribute("data-one-nozzle") === (one ? "1" : "0")) return;
     document.body.setAttribute("data-one-nozzle", one ? "1" : "0");
+    // Marked once, hidden by a style rule: the page's own inline styles are never touched.
     var r = document.getElementById("tc-right-nozzle"), l = document.getElementById("tc-left-nozzle");
     var br = document.getElementById("bv-right"), bl = document.getElementById("bv-left");
-    if (r && r.parentNode && r.parentNode.parentNode) r.parentNode.parentNode.style.display = one ? "none" : "";
+    if (r && r.parentNode && r.parentNode.parentNode) r.parentNode.parentNode.setAttribute("data-two-only", "");
+    if (br && br.parentNode) br.parentNode.setAttribute("data-two-only", "");
+    if (!document.getElementById("p3-one-style")) { var st = document.createElement("style"); st.id = "p3-one-style"; st.textContent = 'body[data-one-nozzle="1"] [data-two-only]{display:none!important}'; document.head.appendChild(st); }
     if (l && l.previousElementSibling) l.previousElementSibling.textContent = one ? "Nozzle" : "Left Nozzle";
-    if (br && br.parentNode) br.parentNode.style.display = one ? "none" : "";
     if (bl && bl.previousElementSibling) bl.previousElementSibling.textContent = one ? "Nozzle" : "Left";
   }
   // The printer's name on the page opens the menu of saved printers.

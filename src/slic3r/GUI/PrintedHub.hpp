@@ -107,6 +107,8 @@ private:
     bool           make_live(const std::string& id);
     nlohmann::json others_json() const;
     void           restart_pages();
+    void           remember(const nlohmann::json& printer, const nlohmann::json& store);
+    bool           recall();
     std::chrono::steady_clock::time_point m_no_saves_until{};
     mutable std::map<std::string, std::string> m_parked_codes; // parked printers' codes as last put in the password store
     void broadcast(const nlohmann::json& message);

@@ -84,6 +84,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .menu{margin-top:8px;border-radius:15px;background:rgba(0,0,0,0.34);border:1px solid var(--hl);padding:5px;display:flex;flex-direction:column;gap:2px}
 .mi{display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 10px;border-radius:11px;font-size:13.5px;color:#D0D4D7;cursor:pointer}
 .mi:hover{background:rgba(255,255,255,0.07)}
+.mi .mm{margin-left:auto;font-size:12px;color:var(--mu)}.mi.on .mm{margin-left:auto}
+.mh{font-family:Michroma,sans-serif;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:8px 10px 4px}
 .mi.on{background:rgba(132,225,148,0.10);color:var(--gr)}
 .mi img{width:28px;height:28px;border-radius:7px;border:1px solid var(--hl);flex:none}
 .mi .ck{margin-left:auto;opacity:0}.mi.on .ck{opacity:1}
@@ -252,14 +254,21 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     var machines = [], seen = {};
     lists.printers.forEach(function(n){ var k = machineOf(n); if (!seen[k]) { seen[k] = 1; machines.push(k); } });
     var cur = machineOf(lists.printer), sizes = lists.printers.filter(function(n){ return machineOf(n) === cur; }).map(nozzleOf).filter(Boolean);
-    $("ptile").classList.toggle("one", machines.length < 2);
+    // The user's saved printers come first in the list: picking one makes it the live printer,
+    // and Prepare follows it. Under them, the models the slicer can prepare for.
+    var inf = P3DBridge.info() || {}, others = inf.others || [], MOD = {x2d:"X2D", a1mini:"A1 mini"};
+    $("ptile").classList.toggle("one", machines.length < 2 && !others.length);
     $("nozq").classList.toggle("hide", sizes.length < 2);
     $("noz").className = "seg c" + Math.min(4, Math.max(2, sizes.length));
     $("noz").innerHTML = sizes.map(function(z){ return '<div role="button" tabindex="0" class="opt' + (z === nozzleOf(lists.printer) ? " on" : "") + '" data-nozzle="' + esc(z) + '" aria-label="' + esc(z) + ' millimetre nozzle">' + esc(z) + '</div>'; }).join("");
     // Short enough for one line on the tile ("Cool Plate SuperTack" left one word on its own).
     $("plname").textContent = lists.plate.replace(/^Cool Plate SuperTack$/, "SuperTack").replace(/ Plate$/, "") || "Build plate";
     $("plimg").src = plateImg(lists.plate);
-    $("pmenu").innerHTML = machines.map(function(k){ return '<div role="option" tabindex="0" class="mi' + (k === cur ? " on" : "") + '" data-machine="' + esc(k) + '">' + esc(shortPrinter(k)) + CK + '</div>'; }).join("");
+    var saved = !others.length ? "" : '<div class="mh">Your printers</div>' +
+      (P3DBridge.link().configured ? '<div role="option" class="mi on" data-live="1">' + esc(inf.name || "My printer") + '<span class="mm">' + esc(MOD[inf.model] || "") + '</span>' + CK + '</div>' : "") +
+      others.map(function(o){ return '<div role="option" tabindex="0" class="mi" data-switch="' + esc(o.id) + '">' + esc(o.name || "My printer") + '<span class="mm">' + esc(MOD[o.model] || "") + '</span></div>'; }).join("") +
+      (machines.length > 1 ? '<div class="mh">Prepare for</div>' : "");
+    $("pmenu").innerHTML = saved + (others.length && machines.length < 2 ? [] : machines).map(function(k){ return '<div role="option" tabindex="0" class="mi' + (k === cur ? " on" : "") + '" data-machine="' + esc(k) + '">' + esc(shortPrinter(k)) + CK + '</div>'; }).join("");
     $("plmenu").innerHTML = lists.plates.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.plate ? " on" : "") + '" data-plate2="' + esc(n) + '"><img alt="" src="' + plateImg(n) + '">' + esc(n) + CK + '</div>'; }).join("");
   }
   function openMenu(which){
@@ -330,6 +339,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   };
   document.addEventListener("click", function(e){
     function pickPrinter(name){ if (!name || name === lists.printer) return; lists.printer = name; lastSet = 0; drawLists(); lastSet = Date.now(); P3DBridge.post("printed_easy", {set: "printer", value: name}); }
+    var sw = e.target.closest("[data-switch]");
+    if (sw) { openMenu(""); P3DBridge.post("printed_switch", {id: sw.getAttribute("data-switch")}); return; }
     var mm = e.target.closest("[data-machine]");
     if (mm) { var k2 = mm.getAttribute("data-machine"), same = lists.printers.filter(function(n){ return machineOf(n) === k2; });
       openMenu(""); pickPrinter(same.filter(function(n){ return nozzleOf(n) === nozzleOf(lists.printer); })[0] || same.filter(function(n){ return nozzleOf(n) === "0.4"; })[0] || same[0]); return; }

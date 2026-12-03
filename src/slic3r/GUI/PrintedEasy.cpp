@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
+#include <set>
 #include <cstdlib>
 #include <exception>
 #include <vector>
@@ -445,12 +447,56 @@ void printed_easy_message(const json& data)
             };
             if (tab != nullptr && p != nullptr && !value.empty() && !p->is_background_process_slicing() &&
                 model_of(bundle.printers.get_edited_preset()).find(value) == std::string::npos) {
-                std::string pick;
-                for (size_t i = 0; i < bundle.printers.size() && pick.empty(); ++i) {
-                    const Preset& preset = bundle.printers.preset(i);
-                    if (preset.is_system && !preset.is_default && preset.name.find("0.4 nozzle") != std::string::npos &&
-                        model_of(preset).find(value) != std::string::npos)
-                        pick = preset.name;
+                auto find_pick = [&bundle, &model_of, &value](bool visible_only) {
+                    for (size_t i = 0; i < bundle.printers.size(); ++i) {
+                        const Preset& preset = bundle.printers.preset(i);
+                        if (preset.is_system && !preset.is_default && (preset.is_visible || !visible_only) &&
+                            preset.name.find("0.4 nozzle") != std::string::npos && model_of(preset).find(value) != std::string::npos)
+                            return preset.name;
+                    }
+                    return std::string();
+                };
+                std::string pick = find_pick(true);
+                if (pick.empty() && !find_pick(false).empty()) {
+                    // The slicer knows this model but it was never switched on (only the first
+                    // printer's model is, at setup): switch it on with every nozzle size, and
+                    // the same kinds of filament that are on for the printers already here.
+                    AppConfig* cfg     = wxGetApp().app_config;
+                    auto       vendors = cfg->vendors();
+                    std::string vendor_id, model_id;
+                    for (const auto& [id, vendor] : bundle.vendors)
+                        for (const auto& model : vendor.models) {
+                            std::string n;
+                            for (const char c : model.name)
+                                if (c != ' ')
+                                    n += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                            if (model_id.empty() && n.find(value) != std::string::npos) {
+                                vendor_id = id;
+                                model_id  = model.id;
+                                for (const auto& variant : model.variants)
+                                    vendors[id][model.id].insert(variant.name);
+                            }
+                        }
+                    if (!model_id.empty()) {
+                        std::map<std::string, std::string> filaments = cfg->has_section(AppConfig::SECTION_FILAMENTS) ?
+                            cfg->get_section(AppConfig::SECTION_FILAMENTS) : std::map<std::string, std::string>();
+                        std::set<std::string> kinds;
+                        for (const auto& [name, on] : filaments)
+                            if (const Preset* f = bundle.filaments.find_preset(name, false); f != nullptr && !f->alias.empty())
+                                kinds.insert(f->alias);
+                        const std::string tag = value == "a1mini" ? "@BBL A1M" : std::string();
+                        if (!tag.empty())
+                            for (size_t i = 0; i < bundle.filaments.size(); ++i) {
+                                const Preset& f = bundle.filaments.preset(i);
+                                if (f.is_system && kinds.count(f.alias) > 0 && f.name.find(tag) != std::string::npos)
+                                    filaments[f.name] = "true";
+                            }
+                        printed_easy_before_switch();
+                        if (bundle.apply_vendor_config(vendors, filaments, cfg, true, model_id, "0.4"))
+                            wxGetApp().load_current_presets();
+                        printed_easy_after_switch();
+                        pick.clear();
+                    }
                 }
                 if (!pick.empty()) {
                     printed_easy_before_switch();

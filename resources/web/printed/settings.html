@@ -44,7 +44,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pcard .n{font-size:15.5px;font-weight:600}.pcard .s{font-size:12.5px;color:var(--mu);margin-top:3px}
 .nums{display:flex;gap:30px;margin-top:12px}
 .nums .v{font-family:Michroma,sans-serif;font-size:17px;margin-top:7px}
-.pcard .acts{margin-left:auto;display:flex;flex-direction:column;gap:8px;flex:none;align-items:stretch}
+.pcard .acts{margin-left:auto;display:flex;flex-direction:row;gap:8px;flex:none;align-items:center}
+.nums .edit{align-self:flex-end;margin-bottom:2px;font-size:12.5px;color:#6EF09A;cursor:pointer}
 .pcard input{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;font-weight:600;padding:0 10px;outline:none;width:260px;-webkit-user-select:text;user-select:text}
 .note{font-size:13.5px;color:var(--mu);line-height:1.5}
 .fill{flex:1}
@@ -84,7 +85,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div id="pothers"></div>
-      <div class="hide" id="addmore"><div role="button" tabindex="0" class="btn green" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
+      <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn green" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
       <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
@@ -111,9 +112,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var others = info.others || [], ok = JSON.stringify(others);
     if (ok !== lastOthers) { lastOthers = ok;
       $("pothers").innerHTML = others.map(function(o){
-        return '<div class="glass pcard" style="margin-bottom:12px"><div class="pic" style="width:56px;height:56px">' + ((window.P3D_PRINTERS || {})[o.model] || "").replace("<svg ", '<svg style="width:48px;height:48px" ') + '</div>' +
-          '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", o.host].filter(Boolean).join(" \u00b7 ")) + '</div></div>' +
-          '<div class="acts" style="flex-direction:row"><div role="button" class="btn" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
+        return '<div class="glass pcard" style="margin-bottom:12px"><div class="pic">' + ((window.P3D_PRINTERS || {})[o.model] || "") + '</div>' +
+          '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", "Saved", o.host].filter(Boolean).join(" \u00b7 ")) + '</div>' +
+          '<div class="nums">' + nums(o.hours, o.prints, o.lifetime ? 0 : o.since) + '</div></div>' +
+          '<div class="acts"><div role="button" class="btn" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
       }).join("");
     }
     $("addmore").classList.toggle("hide", !link.configured);
@@ -124,10 +126,15 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (key === last) return; last = key;
     $("pcard").innerHTML = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
       '<div style="min-width:0"><div class="n" id="pn">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
-      '<div class="nums"><div><div class="lab">Hours run</div><div class="v">' + (Math.round((st.hours || 0) * 10) / 10) + '</div></div>' +
-      '<div><div class="lab">Prints</div><div class="v">' + (st.prints || 0) + '</div></div>' +
-      (st.lifetime ? "" : '<div><div class="lab">Since</div><div class="v">' + (since ? MONTHS[since.getMonth()] + " " + since.getDate() : "") + '</div></div>') + '</div></div>' +
-      '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn" data-act="totals">Set Totals</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
+      '<div class="nums">' + nums(st.hours, st.prints, st.lifetime ? 0 : st.since) + '<div role="button" tabindex="0" class="edit" data-act="totals">Edit</div></div></div>' +
+      '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
+  }
+  // Hours run, prints and (when printed has been counting them itself) since when.
+  function nums(hours, prints, since){
+    var d = since ? new Date(since * 1000) : null;
+    return '<div><div class="lab">Hours Run</div><div class="v">' + (Math.round((hours || 0) * 10) / 10) + '</div></div>' +
+      '<div><div class="lab">Prints</div><div class="v">' + (prints || 0) + '</div></div>' +
+      (d ? '<div><div class="lab">Since</div><div class="v">' + MONTHS[d.getMonth()] + " " + d.getDate() + '</div></div>' : "");
   }
   function rename(){
     mode = "rename";

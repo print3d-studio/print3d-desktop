@@ -33,6 +33,7 @@
 #include <wx/webview.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <exception>
 #include <utility>
@@ -117,6 +118,9 @@ PrintedHub::PrintedHub()
             if (text_of(m_data, "serial") != serial) {
                 m_data["serial"] = serial;
                 save();
+                // A printer printed has known before: its hours, prints and name come back.
+                if (recall())
+                    restart_pages();
             }
         });
     };
@@ -314,9 +318,49 @@ json PrintedHub::others_json() const
     const auto parked = m_data.find("parked");
     if (parked == m_data.end() || !parked->is_array())
         return out;
-    for (const json& other : *parked)
-        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name")}, {"model", text_of(other, "model")}, {"host", text_of(other, "host")}});
+    for (const json& other : *parked) {
+        json row = {{"id", text_of(other, "id")}, {"name", text_of(other, "name")}, {"model", text_of(other, "model")}, {"host", text_of(other, "host")}};
+        // Its hours and prints as they stood when it was last the live printer.
+        const auto store = other.find("store");
+        const json stats = store != other.end() && store->is_object() ? json::parse(text_of(*store, "stats"), nullptr, false) : json();
+        if (stats.is_object()) {
+            row["hours"]    = stats.contains("run") && stats["run"].is_number() ? std::round(stats["run"].get<double>() / 360.0) / 10.0 : 0.0;
+            row["prints"]   = stats.contains("prints") && stats["prints"].is_number() ? stats["prints"].get<double>() : 0.0;
+            row["since"]    = stats.contains("since") && stats["since"].is_number() ? stats["since"].get<double>() : 0.0;
+            row["lifetime"] = stats.value("manual", false);
+        }
+        out.push_back(std::move(row));
+    }
     return out;
+}
+
+// A forgotten printer's hours, prints and name are kept by its serial number, and given back
+// if that same printer is ever added again.
+void PrintedHub::remember(const json& printer, const json& store)
+{
+    const std::string serial = text_of(printer, "serial");
+    if (serial.empty() || !store.is_object())
+        return;
+    json kept = json::object();
+    for (const char* key : {"settings", "stats"})
+        if (store.contains(key))
+            kept[key] = store[key];
+    if (!kept.empty())
+        m_data["known"][serial] = std::move(kept);
+}
+
+bool PrintedHub::recall()
+{
+    const std::string serial = text_of(m_data, "serial");
+    if (serial.empty() || !m_data.contains("known") || !m_data["known"].is_object() || !m_data["known"].contains(serial))
+        return false;
+    const json kept = m_data["known"][serial];
+    m_data["known"].erase(serial);
+    for (const char* key : {"settings", "stats"})
+        if (kept.contains(key))
+            m_data["store"][key] = kept[key];
+    save();
+    return true;
 }
 
 // Every page starts again from the saved data: the live printer has changed under them.
@@ -436,6 +480,7 @@ void PrintedHub::on_message(const std::string& text)
             json& parked = m_data["parked"];
             for (size_t i = 0; i < parked.size(); ++i)
                 if (text_of(parked[i], "id") == id) {
+                    remember(parked[i], parked[i].value("store", json::object()));
                     printed_secret_forget(secret_name(id));
                     m_parked_codes.erase(id);
                     parked.erase(i);
@@ -448,6 +493,7 @@ void PrintedHub::on_message(const std::string& text)
         m_link->stop();
         m_started = false;
         PrintedCamera::get().configure("", "", "", nullptr);
+        remember(m_data, m_data["store"]);
         for (const char* key : PRINTER_KEYS)
             m_data.erase(key);
         m_data.erase("id");
