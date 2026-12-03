@@ -66,15 +66,22 @@
       return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain, nozzle: two ? 1 : 0 };
     });
     // Only an external spool that is really in a nozzle: the printer keeps describing a
-    // position long after its spool has gone. Shown as plain "EXT" when there is just one.
+    // position long after its spool has gone.
     var live = two ? s.exts.filter(function (e) {
       return (e.unit === 254 || e.unit === 255) && e.type && (s.nozzles || []).some(function (n) { return n.feed && n.feed.name === "Ext" && n.feed.unit === e.unit; });
     }) : [];
     live.forEach(function (e) {
       var name = e.unit === 254 ? "EXT L" : "EXT R";
-      out.push({ n: e.unit, slot: name, label: live.length > 1 ? name : "EXT", ext: true, type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });
+      out.push({ n: e.unit, slot: name, ext: true, type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });
     });
     return out;
+  }
+  // The external positions with no spool in the nozzle (a two-nozzle printer): shown, not usable.
+  function emptyExts(s) {
+    if (((s && s.exts) || []).length < 2) return [];
+    var live = boxSlots(s);
+    return [254, 255].filter(function (u) { return !live.some(function (x) { return x.n === u; }); })
+      .map(function (u) { return { n: u, slot: u === 254 ? "EXT L" : "EXT R", ext: true, empty: true }; });
   }
   // The slots a filament can print from: the ones on the nozzle it was sliced for.
   function reach(f, slots) {
@@ -135,7 +142,7 @@
     ai: function () { return ai; },
     // A newer printed that is out ({version, url, notes}), or null.
     update: function () { return update; },
-    spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot, reach: reach },
+    spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot, reach: reach, empties: emptyExts },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
   };

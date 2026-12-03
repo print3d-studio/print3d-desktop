@@ -42,6 +42,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .slot .sw{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.22)}
 .slot .a{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.08em}.slot.on .a{color:var(--gr)}
 .slot .t{font-size:11px;color:var(--mu)}
+.slot.none{opacity:.4;cursor:default}.slot.none:hover{border-color:var(--hl)}.slot.none .sw{background:transparent;border-style:dashed}
 .slots.ext{display:flex;justify-content:center}#eslots{margin-top:8px}.slots.ext .slot{width:calc((100% - 24px) / 4)}
 .opt.off{opacity:.38;cursor:default;position:relative}.opt.off:hover{opacity:1;color:var(--dim);border-color:var(--hl)}
 .opt.off:hover::after{content:attr(data-tip);position:absolute;right:0;bottom:46px;width:230px;padding:10px 12px;border-radius:13px;background:#15181A;border:1px solid var(--hl2);box-shadow:0 14px 34px rgba(0,0,0,0.6);font-size:12.5px;font-weight:400;line-height:1.45;color:#D0D4D7;white-space:normal;text-align:left;text-wrap:balance;z-index:21}
@@ -58,10 +59,10 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .hd{display:flex;align-items:center;justify-content:space-between}
 .ok{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,0.07);font-size:12px;color:#D0D4D7}
 .ok i{width:7px;height:7px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr)}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
 .tile{padding:11px 12px;border-radius:13px;background:rgba(0,0,0,0.28);border:1px solid var(--hl)}
 .tile .k{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
-.tile .v{font-family:Michroma,sans-serif;font-size:17px;margin-top:6px;white-space:nowrap}
+.tile .v{font-family:Michroma,sans-serif;font-size:15px;margin-top:6px;white-space:nowrap}
 .use{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px}
 .use .sw{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);flex:none}
 .use .g{margin-left:auto;color:var(--mu);white-space:nowrap}
@@ -143,7 +144,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       <div class="hd"><div class="lab">Sliced</div><div class="ok"><i></i>Ready to print</div></div>
       <div class="tiles">
         <div class="tile"><div class="k">Time</div><div class="v" id="d-time"></div></div>
-        <div class="tile"><div class="k">Filament</div><div class="v" id="d-grams"></div></div>
         <div class="tile"><div class="k">Layers</div><div class="v" id="d-layers"></div></div>
         <div class="tile"><div class="k">Cost</div><div class="v" id="d-cost"></div></div>
       </div>
@@ -153,12 +153,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       <div class="note" id="d-cnote">A calibration test: each colour is a different setting being tried.</div>
     </div>
     <div class="glass card">
-      <div class="lab">Before you print</div>
-      <div class="checks" id="checks"></div>
+      <div class="lab">Filament used</div>
+      <div class="use"><span class="sw" id="d-sw"></span><div class="n" id="d-spool"></div><div class="g" id="d-use"></div></div>
     </div>
     <div class="glass card">
-      <div class="lab">Filament use</div>
-      <div class="use"><span class="sw" id="d-sw"></span><div class="n" id="d-spool"></div><div class="g" id="d-use"></div></div>
+      <div class="lab">Before you print</div>
+      <div class="checks" id="checks"></div>
     </div>
   </div>
 </div>
@@ -180,15 +180,16 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     var busy = ["RUNNING","PAUSE","PREPARE"].indexOf(s.state) >= 0;
     $("st").className = "st" + (s.connected ? "" : " off");
     $("stt").textContent = !link.configured ? "Not set up yet" : !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : busy ? (s.state === "PAUSE" ? "Paused" : "Printing") : "Ready";
-    var slots = P3DBridge.spools.slots(s), key = JSON.stringify([slots, choice.slot, s.ext, s.connected]);
+    var slots = P3DBridge.spools.slots(s), key = JSON.stringify([slots, P3DBridge.spools.empties(s), choice.slot, s.ext, s.connected]);
     if (key === last) return; last = key;
     if (choice.slot === null && slots.length) choice.slot = slots[0].n;
     function tile(x){
       var nm = x.label || x.slot;
+      if (x.empty) return '<div class="slot none" aria-label="' + nm + ' has no spool loaded"><span class="sw"></span><span class="a">' + nm + '</span><span class="t">Empty</span></div>';
       return '<div role="button" tabindex="0" class="slot' + (x.n === choice.slot ? " on" : "") + '" data-slot="' + x.n + '" aria-label="Print with slot ' + nm + " " + esc(x.type) + '"><span class="sw" style="background:' + safe(x.color) + '"></span><span class="a">' + nm + '</span><span class="t">' + esc(x.type) + '</span></div>';
     }
     // The filament box's slots in a row of four; external spools centred on a row of their own.
-    var box = slots.filter(function(x){ return !x.ext; }), out = slots.filter(function(x){ return x.ext; });
+    var box = slots.filter(function(x){ return !x.ext; }), out = slots.filter(function(x){ return x.ext; }).concat(P3DBridge.spools.empties(s)).sort(function(a, b){ return a.n - b.n; });
     $("slots").innerHTML = (box.length ? box : out).map(tile).join("");
     $("slots").classList.toggle("ext", !box.length);
     $("eslots").innerHTML = box.length ? out.map(tile).join("") : "";
@@ -302,7 +303,6 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     $("done").classList.toggle("hide", !done);
     if (done) {
       $("d-time").textContent = clock(m.seconds);
-      $("d-grams").textContent = (Math.round(m.grams * 10) / 10) + " g";
       $("d-layers").textContent = m.layers > 0 ? String(m.layers) : "-";
       // Cost at the price on the picked spool's own card in the filament library; the slicer's
       // price for that kind of filament only when the spool is not in the library.
