@@ -60,7 +60,7 @@
   // The name on the card: what the printer says is connected, or just "Filament".
   var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
   // Load and Unload: the slot picked on the card, and what was last asked of the printer.
-  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxState = null, boxWired = false;
+  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxSaid = false, boxState = null, boxWired = false;
   function isBusy(s) { return s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"; }
   // The slot whose filament is in a nozzle now, or "".
   function loadedSlot(s) {
@@ -82,8 +82,9 @@
     var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0" } };
     if (slot === "EXT") {
-      // The external spool: the printer's own position number, slot 0. Its filament is fed by hand.
-      var unit = extLoaded(s) || (s.ext && s.ext.unit) || 255, mid = midTemp(s.ext);
+      // The external spool: always sent as position 255, slot 0, as the maker's software and
+      // OrcaSlicer send it, whichever nozzle it feeds (the X2D ignored its reported number, 254).
+      var unit = 255, mid = midTemp(s.ext);
       msg.print.ams_id = unit;
       if (load) { msg.print.curr_temp = -1; msg.print.tar_temp = mid; msg.print.target = unit; msg.print.slot_id = 0; }
       else { msg.print.curr_temp = mid > 0 ? mid : 210; msg.print.tar_temp = mid > 0 ? mid : 210; msg.print.target = 255; msg.print.slot_id = 255; }
@@ -137,6 +138,9 @@
       var there = boxWant === "EXT" ? !!extIn : loaded === boxWant, gone = boxFrom === "EXT" ? !extIn : !loaded;
       var over = boxWant === "none" ? (gone && since > 15000) : ((boxHot && !heating && there) || (!boxHot && since > 45000 && there));
       if (over || Date.now() > boxNoteUntil) { boxNote = ""; boxWant = ""; boxPick = ""; }
+      // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
+      else if (!boxHot && since > 30000) { boxNote = "The printer did not start. Nothing was changed."; boxNoteUntil = Date.now() + 15000; boxWant = ""; boxSaid = true; }
+    } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false;
     }
     var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, extIn, busy]);
     if (key === lastBox) return;
