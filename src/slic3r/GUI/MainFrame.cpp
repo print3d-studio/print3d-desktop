@@ -1260,6 +1260,12 @@ void MainFrame::update_layout()
 #endif
         m_tabpanel->InsertPage(prepare_pos, TAB_ID_PREPARE, m_plater, _L("Prepare"), "p3d_tab_prepare");
         m_tabpanel->InsertPage(prepare_pos + 1, TAB_ID_PREVIEW, m_plater, _L("Preview"), "tab_preview_active");
+        // printed: the bar reads Home, Printer, Filament, Prepare (Ian, 2026-12-02). Prepare
+        // keeps its place in the book, where the rest of the app expects it.
+        if (const int prepare_page = m_tabpanel->FindPageByName(TAB_ID_PREPARE); prepare_page != wxNOT_FOUND)
+            m_tabpanel->GetBtnsListCtrl()->ShowPageLast(static_cast<size_t>(prepare_page));
+        if (const int preview_page = m_tabpanel->FindPageByName(TAB_ID_PREVIEW); preview_page != wxNOT_FOUND)
+            m_tabpanel->GetBtnsListCtrl()->ShowPageLast(static_cast<size_t>(preview_page)); // beside Prepare when it has a tab
         m_main_sizer->Add(m_tabpanel, 1, wxEXPAND | wxTOP, 0);
 
         m_tabpanel->Bind(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED, [this](wxCommandEvent& evt)
@@ -1672,11 +1678,6 @@ void MainFrame::init_tabpanel() {
     // printed: the Filament tab, the spool library (the phone app's library data, laid out
     // for the desktop).
     m_tabpanel->AddPage(TAB_ID_FILAMENT, new PrintedWebPage(m_tabpanel, "filament.html"), _L("Filament"), "p3d_tab_filament");
-
-    // printed: the bar reads Home, Printer, Filament, Prepare (Ian, 2026-12-02). Prepare keeps
-    // its place in the book, where the rest of the app expects it.
-    if (const int prepare_page = m_tabpanel->FindPageByName(TAB_ID_PREPARE); prepare_page != wxNOT_FOUND)
-        m_tabpanel->GetBtnsListCtrl()->ShowPageLast(static_cast<size_t>(prepare_page));
 
     // printed: Settings is a page of its own with no tab; the gear opens it.
     m_tabpanel->AddPage(TAB_ID_PRINTED_SETTINGS, new PrintedWebPage(m_tabpanel, "settings.html"), _L("Settings"), "");
