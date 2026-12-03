@@ -629,6 +629,10 @@
         });
       }
     });
+    // Where the nozzles say what is in them, a slot is "in use" only if a nozzle holds its
+    // filament (the printer keeps naming the last slot after it has been pulled back).
+    if (out.nozzles.some(function (n) { return n.has_filament === true || n.has_filament === false; }))
+      out.ams.forEach(function (a) { a.active = out.nozzles.some(function (n) { return n.feed && n.feed.name === a.slot; }); });
     out.stats = {
       since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: false,
       prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse()
