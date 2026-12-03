@@ -24,6 +24,7 @@
 
 #include <thread>
 #include <boost/algorithm/string/case_conv.hpp>
+#include <boost/algorithm/string/erase.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/log/trivial.hpp>
@@ -274,7 +275,7 @@ json tool_list()
         "how it went.",
         {{"spools",
           {{"type", "object"},
-           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}."},
+           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}. On a printer with two nozzles, EXT L or EXT R names an external spool; it must be on the nozzle the filament was sliced for (nozzle in planned_spools)."},
            {"additionalProperties", text}}}});
     add("printed_pause", "POST", "/v1/printer/control", "Pauses the print that is running.", json::object(), json::array(), {{"action", "pause"}});
     add("printed_resume", "POST", "/v1/printer/control", "Resumes a paused print.", json::object(), json::array(), {{"action", "resume"}});
@@ -500,12 +501,15 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         json picks = json::object();
         if (data.contains("spools") && data["spools"].is_object())
             for (const auto& [filament, slot] : data["spools"].items()) {
-                const std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(slot.get<std::string>()) : std::string();
-                const bool        ok   = name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4' && !filament.empty() &&
-                                         filament.find_first_not_of("0123456789") == std::string::npos && filament.size() <= 2;
-                if (!ok)
-                    return fail(400, "Name spools like {\"0\": \"A3\"}: the filament's number from the status, and a slot from A1 to A4.");
-                picks[filament] = name[1] - '1';
+                std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(slot.get<std::string>()) : std::string();
+                boost::algorithm::erase_all(name, " ");
+                const bool ext   = name == "EXTL" || name == "EXTR";
+                const bool box   = name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4';
+                const bool known = !filament.empty() && filament.find_first_not_of("0123456789") == std::string::npos && filament.size() <= 2;
+                if (!known || (!ext && !box))
+                    return fail(400, "Name spools like {\"0\": \"A3\"}: the filament's number from the status, and a slot from A1 "
+                                     "to A4, or EXT L / EXT R for an external spool on a printer with two nozzles.");
+                picks[filament] = ext ? (name == "EXTL" ? 254 : 255) : name[1] - '1';
             }
         const bool ok = on_gui_wait([picks] {
             Plater* p = plater();

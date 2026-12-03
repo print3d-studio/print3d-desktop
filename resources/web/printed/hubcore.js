@@ -708,14 +708,17 @@
       if (working) return reply(409, { error: "The printer is already busy" });
       var remote = String(d.remote || ""), plate = parseInt(d.plate, 10) || 1;
       if (!/^[A-Za-z0-9_.-]{1,80}\.gcode\.3mf$/.test(remote)) return reply(400, { error: "bad file name" });
-      var map = Array.isArray(d.mapping) ? d.mapping.map(function (m) { m = parseInt(m, 10); return m >= 0 && m <= 3 ? m : -1; }) : [];
-      var useAms = d.use_ams !== false && map.some(function (m) { return m >= 0; });
+      // One entry per filament: an AMS slot (0 to 3), an external spool by the printer's own
+      // number (254 left nozzle, 255 right), or -1 for a filament the print does not use.
+      var map = Array.isArray(d.mapping) ? d.mapping.map(function (m) { m = parseInt(m, 10); return (m >= 0 && m <= 3) || m === 254 || m === 255 ? m : -1; }) : [];
+      var useAms = d.use_ams !== false && map.some(function (m) { return m >= 0 && m <= 3; });
+      var named = d.use_ams !== false && map.some(function (m) { return m >= 0; });
       publish({ print: {
         sequence_id: "0", command: "project_file", param: "Metadata/plate_" + plate + ".gcode",
         project_id: "0", profile_id: "0", task_id: "0", subtask_id: "0", subtask_name: String(d.name || remote.replace(/\.gcode\.3mf$/, "")).slice(0, 80),
         file: "", url: "ftp:///" + remote, md5: "", timelapse: false, bed_type: "auto", bed_levelling: true,
-        flow_cali: false, vibration_cali: false, layer_inspect: false, use_ams: useAms, ams_mapping: useAms ? map : [],
-        ams_mapping2: useAms ? map.map(function (m) { return m >= 0 ? { ams_id: 0, slot_id: m } : { ams_id: 255, slot_id: 255 }; }) : [] } });
+        flow_cali: false, vibration_cali: false, layer_inspect: false, use_ams: useAms, ams_mapping: named ? map.map(function (m) { return m <= 3 ? m : -1; }) : [],
+        ams_mapping2: named ? map.map(function (m) { return m > 3 ? { ams_id: m, slot_id: 0 } : m >= 0 ? { ams_id: 0, slot_id: m } : { ams_id: 255, slot_id: 255 }; }) : [] } });
       return reply(200, { ok: true });
     }
     if (path === "/api/light") {

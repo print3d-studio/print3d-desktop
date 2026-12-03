@@ -156,13 +156,15 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     return h ? h + "h " + m + "m" : Math.max(1, m) + "m";
   }
   function grams(g){ g = Number(g) || 0; return (g >= 100 ? Math.round(g) : Math.round(g * 10) / 10) + " g"; }
-  var SP = P3DBridge.spools, rgb = SP.rgb, kind = SP.kind, boxSlots = SP.slots, best = SP.best;
+  var SP = P3DBridge.spools, rgb = SP.rgb, kind = SP.kind, boxSlots = SP.slots, best = SP.best, reach = SP.reach;
+  function slotName(n){ return n === 254 ? "EXT L" : n === 255 ? "EXT R" : "A" + (n + 1); }
+  function side(n){ return n === 2 ? "right" : "left"; }
   function css(c){ var v = rgb(c); return v ? "rgb(" + v.join(",") + ")" : "#888"; }
   // Spools named by the user's AI (job.picks: filament index -> slot number): kept as chosen.
   var asked = {};
 
   function drawJob(){
-    Object.keys(job.picks || {}).forEach(function(k){ var f = parseInt(k, 10), n = parseInt(job.picks[k], 10); if (n >= 0 && n <= 3) { picks[f] = n; touched[f] = true; asked[f] = n; } });
+    Object.keys(job.picks || {}).forEach(function(k){ var f = parseInt(k, 10), n = parseInt(job.picks[k], 10); if ((n >= 0 && n <= 3) || n === 254 || n === 255) { picks[f] = n; touched[f] = true; asked[f] = n; } });
     $("jn").textContent = job.name || "Untitled";
     $("n-time").textContent = clock(job.seconds);
     $("n-grams").textContent = grams(job.grams);
@@ -198,9 +200,9 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       lastRows = key;
       fils.forEach(function(f){
         var cur = picks[f.index];
-        var still = slots.some(function(x){ return x.n === cur; });
+        var mine = reach(f, slots), still = mine.some(function(x){ return x.n === cur; });
         if (asked[f.index] !== undefined && slots.length) picks[f.index] = asked[f.index];
-        else if ((!touched[f.index] || !still) && slots.length) { var b = best(f, slots); picks[f.index] = b ? b.n : undefined; }
+        else if ((!touched[f.index] || !still) && slots.length) { var b = best(f, mine); picks[f.index] = b ? b.n : undefined; }
         if (!slots.length) delete picks[f.index];
       });
       var html = "";
@@ -211,7 +213,8 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
         html += '<div class="row"><span class="sw" title="Spool" style="background:radial-gradient(circle,#0c0d0e 0 4.5px,rgba(255,255,255,0.4) 4.5px 5.5px,' + css(sel ? sel.color : f.color) + ' 6px)"></span><div style="min-width:0"><div class="t">' + esc(f.type || "Filament") + '</div><div class="' + cls + '">' + esc(sub) + '</div></div>';
         if (slots.length) {
           html += '<div class="slots">';
-          slots.forEach(function(x){
+          // only the spools on the nozzle this filament was sliced for
+          reach(f, slots).forEach(function(x){
             html += '<div role="button" tabindex="0" class="slot' + (x.n === picks[f.index] ? " on" : "") + '" data-f="' + f.index + '" data-s="' + x.n + '" aria-label="Use slot ' + x.slot + " " + esc(x.type) + '"><i style="background:' + css(x.color) + '"></i>' + x.slot + '</div>';
           });
           html += '</div>';
@@ -232,7 +235,12 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else if (busy) block = "Your printer is busy. Send this when it has finished.";
     else if (!fils.length) block = "This plate has nothing to print.";
     else if (!slots.length && fils.length > 1) block = "This print uses " + fils.length + " filaments, and no AMS was found on your printer.";
-    else if (slots.length && fils.some(function(f){ return asked[f.index] !== undefined && picks[f.index] === asked[f.index] && !slots.some(function(x){ return x.n === asked[f.index]; }); })) block = "Slot A" + (asked[fils.filter(function(f){ return asked[f.index] !== undefined && !slots.some(function(x){ return x.n === asked[f.index]; }); })[0].index] + 1) + " has no spool in it. Pick another.";
+    else if (slots.length && fils.some(function(f){ return asked[f.index] !== undefined && picks[f.index] === asked[f.index] && !slots.some(function(x){ return x.n === asked[f.index]; }); })) block = slotName(asked[fils.filter(function(f){ return asked[f.index] !== undefined && !slots.some(function(x){ return x.n === asked[f.index]; }); })[0].index]) + " has no spool in it. Pick another.";
+    else if (fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return f.nozzle && sel && sel.nozzle && sel.nozzle !== f.nozzle; })) {
+      var wf = fils.filter(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return f.nozzle && sel && sel.nozzle && sel.nozzle !== f.nozzle; })[0];
+      block = "This was sliced for the " + side(wf.nozzle) + " nozzle, and " + slotName(picks[wf.index]) + " feeds the " + side(wf.nozzle === 2 ? 1 : 2) + " one. Pick that spool in Prepare and slice again.";
+    }
+    else if (slots.length && fils.some(function(f){ return f.nozzle && !reach(f, slots).length; })) block = "This was sliced for the " + side(fils.filter(function(f){ return f.nozzle && !reach(f, slots).length; })[0].nozzle) + " nozzle, and no spool is loaded on it.";
     else if (slots.length && fils.some(function(f){ return picks[f.index] === undefined; })) block = "Pick a spool for each filament.";
     if (!block && slots.length && fils.some(function(f){ var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0]; return sel && kind(sel.type) !== kind(f.type); }))
       warn = "A spool does not match the material this was sliced for.";
@@ -272,7 +280,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       .then(function(r){
         if (r.ok) { show("sent"); note("sent", "The file is on the printer and the print has been started.");
           // Tell the filament library what this print will take from which spool; it comes off when the print ends.
-          var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: "A" + (picks[f.index] + 1), grams: f.grams }; });
+          var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: picks[f.index] > 3 ? "Ext" : "A" + (picks[f.index] + 1), grams: f.grams }; });
           fetch("/api/library", { method: "POST", body: JSON.stringify({ action: uses.length ? "usage" : "skip", uses: uses }) }).catch(function(){}); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
         else fail((r.d && r.d.error ? String(r.d.error).replace(/^the printer/, "The printer") + ". " : "") + "The file is on the printer, but the print was not started.", "The Print Did Not Start");
       })

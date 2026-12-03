@@ -268,6 +268,8 @@ void printed_easy_after_switch(bool keep_quality)
 int printed_easy_spool()
 {
     const std::string v = wxGetApp().app_config->get("printed_easy_spool");
+    if (v == "254" || v == "255")
+        return std::stoi(v);
     return v.size() == 1 && v[0] >= '0' && v[0] <= '3' ? v[0] - '0' : -1;
 }
 
@@ -325,6 +327,43 @@ std::string printed_set_filament(int number, const std::string& preset_name)
 }
 
 namespace {
+// On a printer with two nozzles, slices a filament for the nozzle its spool feeds (1 left,
+// 2 right). What "Filament grouping > Custom" does in Prepare, for every plate.
+void print_from_nozzle(size_t number, int nozzle)
+{
+    Plater* p = plater();
+    if (p == nullptr)
+        return;
+    const PresetBundle& bundle  = *wxGetApp().preset_bundle;
+    const auto*         nozzles = bundle.printers.get_edited_preset().config.option<ConfigOptionFloats>("nozzle_diameter");
+    if (nozzles == nullptr || nozzles->values.size() < 2)
+        return;
+    const size_t   count  = bundle.filament_presets.size();
+    PartPlateList& plates = p->get_partplate_list();
+    bool           changed = false;
+    for (int i = 0; i < plates.get_plate_count(); ++i) {
+        PartPlate* plate = plates.get_plate(i);
+        if (plate == nullptr)
+            continue;
+        std::vector<int> maps = plate->get_real_filament_maps(bundle.project_config);
+        const bool       was_manual = plate->get_filament_map_mode() == fmmManual;
+        std::vector<int> wanted = maps;
+        wanted.resize(count, 1);
+        if (number < wanted.size())
+            wanted[number] = nozzle;
+        if (was_manual && wanted == maps)
+            continue;
+        plate->set_filament_map_mode(fmmManual);
+        plate->set_filament_maps(wanted);
+        plate->update_slice_result_valid_state(false);
+        changed = true;
+    }
+    if (changed) {
+        p->set_plater_dirty(true);
+        p->update();
+    }
+}
+
 // Shows a filament in the colour of the spool it will print from: the model, the sliced view
 // and the plate picture all draw from this. What the colour box beside a filament does.
 void set_filament_colour(size_t number, std::string colour)
@@ -421,8 +460,10 @@ void printed_easy_message(const json& data)
             apply();
         } else if (set == "spool" && data.contains("value") && data["value"].is_number_integer()) {
             const int n = data["value"].get<int>();
-            if (n >= 0 && n <= 3) {
+            if ((n >= 0 && n <= 3) || n == 254 || n == 255) {
                 keep("spool", std::to_string(n));
+                // The right external spool (255) feeds the right nozzle; everything else the left.
+                print_from_nozzle(0, n == 255 ? 2 : 1);
                 // Slice for the material on that spool.
                 const std::string preset = filament_for(data.value("type", std::string()));
                 if (!preset.empty())

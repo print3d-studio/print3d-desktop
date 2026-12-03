@@ -56,11 +56,23 @@
   function far(a, b) { a = rgb(a); b = rgb(b); if (!a || !b) return 1e9; return Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2); }
   // "PLA Basic" and "PLA" are the same material as far as matching a spool goes.
   function kind(t) { return String(t || "").toUpperCase().split(/[\s-]/)[0]; }
-  // The first filament box's slots (A1 to A4): the ones a print can be told to use.
+  // The spools a print can be told to use: the first filament box's slots (A1 to A4) and, on a
+  // printer with two nozzles, the external spool on each (n 254 left, 255 right: the printer's
+  // own numbers). nozzle: the one that spool feeds (1 left, 2 right, as the slicer counts);
+  // the filament box feeds the left.
   function boxSlots(s) {
-    return ((s && s.ams) || []).filter(function (a) { return /^A[1-4]$/.test(a.slot); }).map(function (a) {
-      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain };
+    var two = ((s && s.exts) || []).length > 1;
+    var out = ((s && s.ams) || []).filter(function (a) { return /^A[1-4]$/.test(a.slot); }).map(function (a) {
+      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain, nozzle: two ? 1 : 0 };
     });
+    if (two) s.exts.forEach(function (e) {
+      if ((e.unit === 254 || e.unit === 255) && e.type) out.push({ n: e.unit, slot: e.unit === 254 ? "EXT L" : "EXT R", type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });
+    });
+    return out;
+  }
+  // The slots a filament can print from: the ones on the nozzle it was sliced for.
+  function reach(f, slots) {
+    return f && f.nozzle ? slots.filter(function (x) { return !x.nozzle || x.nozzle === f.nozzle; }) : slots;
   }
   // Best spool for a filament: same material first, then the closest colour.
   function bestSlot(f, slots) {
@@ -75,8 +87,8 @@
   function plan(filaments) {
     var slots = boxSlots(hub() ? hub().state() : null);
     return (filaments || []).map(function (f) {
-      var b = slots.length ? bestSlot(f, slots) : null;
-      return { filament: f.index, type: f.type, color: f.color, grams: f.grams, spool: b ? b.slot : null,
+      var b = slots.length ? bestSlot(f, reach(f, slots)) : null;
+      return { filament: f.index, type: f.type, color: f.color, grams: f.grams, nozzle: f.nozzle === 2 ? "right" : f.nozzle === 1 ? "left" : undefined, spool: b ? b.slot : null,
         spool_type: b ? b.type : null, spool_color: b ? b.color : null, same_material: b ? kind(b.type) === kind(f.type) : null };
     });
   }
@@ -117,7 +129,7 @@
     ai: function () { return ai; },
     // A newer printed that is out ({version, url, notes}), or null.
     update: function () { return update; },
-    spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot },
+    spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot, reach: reach },
     // fn(link, info) is called now (once ready) and every time the connection changes.
     watch: function (fn) { listeners.push(fn); if (ready) fn(link, info); }
   };

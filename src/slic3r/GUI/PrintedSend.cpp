@@ -168,6 +168,11 @@ json printed_plate_json(Plater* plater)
     job["slots"]         = static_cast<int>(bundle.filament_presets.size());
     job["slicing"]       = plater->is_background_process_slicing();
     job["sliced"]        = plate != nullptr && plate->is_slice_result_valid();
+    // Two nozzles: which one each filament is sliced for (1 left, 2 right).
+    const auto*            nozzle_opt = cfg.option<ConfigOptionFloats>("nozzle_diameter");
+    const bool             two_nozzles = nozzle_opt != nullptr && nozzle_opt->values.size() > 1;
+    const std::vector<int> nozzle_of = plate != nullptr && two_nozzles ? plate->get_real_filament_maps(bundle.project_config) : std::vector<int>();
+    job["nozzles"]       = two_nozzles ? 2 : 1;
     job["seconds"]       = 0;
     job["grams"]         = 0.0;
     job["filaments"]     = json::array();
@@ -186,6 +191,8 @@ json printed_plate_json(Plater* plater)
                                         {"type", text_at(cfg, "filament_type", idx)},
                                         {"color", text_at(cfg, "filament_colour", idx)},
                                         {"grams", std::round(grams * 10.0) / 10.0}});
+            if (idx < nozzle_of.size() && (nozzle_of[idx] == 1 || nozzle_of[idx] == 2))
+                job["filaments"].back()["nozzle"] = nozzle_of[idx];
         }
         job["grams"] = std::round(total * 10.0) / 10.0;
     }
