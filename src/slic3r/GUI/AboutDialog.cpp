@@ -261,7 +261,8 @@ AboutDialog::AboutDialog()
     line(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, and SuperSlicer extended it with community-driven enhancements. Each project carried the work of its predecessors forward, crediting those who came before."), Label::Body_12, soft, 24);
     line(_L("OrcaSlicer, by SoftFever and its contributors, grew out of that same tradition and added advanced calibration tools, precise wall and seam control and hundreds of other features."), Label::Body_12, soft, 12);
     line(_L("PRINT3D is built on OrcaSlicer. The slicing engine, 3D view and painting tools are theirs, and PRINT3D adds printer control, a filament library and a connection for your AI. PRINT3D is not affiliated with OrcaSlicer or Bambu Lab. Its source code is published under the GNU AGPL v3."), Label::Body_12, body, 12);
-    line(_L("PRINT3D is free software under the GNU AGPL v3. Based on OrcaSlicer, Copyright (C) OrcaSlicer contributors."), Label::Body_12, soft, 24);
+    // Small print, on one line, sitting just above the link.
+    line(_L("PRINT3D is free software under the GNU AGPL v3. Based on OrcaSlicer, Copyright (C) OrcaSlicer contributors."), Label::Body_10, soft, 24);
 
     m_html = new wxHtmlWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxHW_SCROLLBAR_NEVER);
     {
