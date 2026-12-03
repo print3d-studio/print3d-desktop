@@ -289,6 +289,15 @@ json tool_list()
         "Looks for 3D printers on the user's home network (takes about six seconds) and lists the ones heard: name, model code, "
         "address, and whether LAN Only Mode is on. It only listens; it connects to nothing. Connecting a printer is done by the "
         "user in printed, who types the printer's access code themselves.");
+    add("printed_switch_printer", "POST", "/v1/printer/switch",
+        "Changes which of the user's saved printers printed is connected to (the live one). printed_status lists them under "
+        "printers. Everything after this, status, camera, slicing and printing, is about that printer; printed also sets the slicer "
+        "for its model. Use this to print on a second printer after starting a print on the first. If printed says a Sport-speed "
+        "request would be lost, wait and call printed_status until the first printer shows a layer above 0, then try again; pass "
+        "force only if the user says the speed does not matter.",
+        {{"printer", described("string", "The printer's name as printed_status lists it.")},
+         {"force", described("boolean", "true to change even if a pending Sport-speed request would be lost.")}},
+        json::array({"printer"}));
     add("printed_choices", "GET", "/v1/choices",
         "The printers, filament types and print qualities that can be chosen in printed right now, by name. Read this before "
         "printed_set_printer, printed_set_filament or printed_set_quality.");
@@ -344,7 +353,7 @@ json tool_list()
         "how it went.",
         {{"spools",
           {{"type", "object"},
-           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}. On a printer with two nozzles, EXT L or EXT R names an external spool; it must be on the nozzle the filament was sliced for (nozzle in planned_spools)."},
+           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}. EXT names the external spool of a printer with one nozzle. On a printer with two nozzles, EXT L or EXT R names an external spool; it must be on the nozzle the filament was sliced for (nozzle in planned_spools)."},
            {"additionalProperties", text}}}});
     add("printed_pause", "POST", "/v1/printer/control", "Pauses the print that is running.", json::object(), json::array(), {{"action", "pause"}});
     add("printed_resume", "POST", "/v1/printer/control", "Resumes a paused print.", json::object(), json::array(), {{"action", "resume"}});
@@ -476,6 +485,10 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     if (method == "GET" && path == "/v1/status") {
         const bool ok = on_gui_wait([] {
             json j = {{"app", "printed"}, {"printer_set_up", PrintedHub::get().has_printer()}, {"send_window_open", PrintedHub::get().has_job()}};
+            // Every saved printer by name; the live one is the one this status describes.
+            j["printers"] = json::array();
+            for (const json& saved : PrintedHub::get().saved_printers())
+                j["printers"].push_back({{"name", saved.value("name", std::string())}, {"model", saved.value("model", std::string())}, {"live", saved.value("live", false)}});
             j["project"] = printed_plate_json(plater());
             j["settings"] = settings_json();
             if (!PrintedHub::get().last_send().is_null())
@@ -621,13 +634,14 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             for (const auto& [filament, slot] : data["spools"].items()) {
                 std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(slot.get<std::string>()) : std::string();
                 boost::algorithm::erase_all(name, " ");
-                const bool ext   = name == "EXTL" || name == "EXTR";
+                const bool ext   = name == "EXTL" || name == "EXTR" || name == "EXT";
                 const bool box   = name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4';
                 const bool known = !filament.empty() && filament.find_first_not_of("0123456789") == std::string::npos && filament.size() <= 2;
                 if (!known || (!ext && !box))
                     return fail(400, "Name spools like {\"0\": \"A3\"}: the filament's number from the status, and a slot from A1 "
-                                     "to A4, or EXT L / EXT R for an external spool on a printer with two nozzles.");
-                picks[filament] = ext ? (name == "EXTL" ? 254 : 255) : name[1] - '1';
+                                     "to A4, or EXT for the external spool (EXT L / EXT R on a printer with two nozzles).");
+                // On a one-nozzle printer the Send window takes any of the three for its one external spool.
+                picks[filament] = ext ? (name == "EXTR" ? 255 : 254) : name[1] - '1';
             }
         const bool ok = on_gui_wait([picks] {
             Plater* p = plater();
@@ -660,6 +674,35 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (!error.empty())
                 return fail(400, error);
             return answer(200, {{"ok", true}, {"project", printed_plate_json(plater())}, {"message", "The build plate is set. Slice the plate again before printing."}});
+        }, out, 20);
+        return ok ? out : fail(503, BUSY);
+    }
+
+    if (method == "POST" && path == "/v1/printer/switch") {
+        const std::string wanted = boost::algorithm::to_lower_copy(data.value("printer", std::string()));
+        const bool        force  = data.value("force", false);
+        const bool ok = on_gui_wait([wanted, force] {
+            std::string id, names;
+            int         matches = 0;
+            for (const json& saved : PrintedHub::get().saved_printers()) {
+                const std::string name = saved.value("name", std::string());
+                names += (names.empty() ? "" : ", ") + name;
+                if (boost::algorithm::to_lower_copy(name) == wanted) {
+                    id = saved.value("id", std::string());
+                    ++matches;
+                    if (saved.value("live", false))
+                        return answer(200, {{"ok", true}, {"message", name + " is already the printer printed is connected to."}});
+                }
+            }
+            if (matches == 0)
+                return fail(404, "No saved printer has that name. The saved printers are: " + names + ".");
+            if (matches > 1)
+                return fail(409, "More than one saved printer has that name. The user can rename one in Settings.");
+            const std::string error = PrintedHub::get().switch_printer(id, force);
+            if (!error.empty())
+                return fail(409, error);
+            return answer(200, {{"ok", true}, {"message", "printed is connecting to that printer now. Call printed_status in a few seconds, "
+                                                         "and slice again before printing: the plate was sliced for the other printer."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
     }

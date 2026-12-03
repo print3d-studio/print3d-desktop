@@ -66,6 +66,12 @@ public:
 
     // True once a printer has been set up (connected or not).
     bool has_printer() const { return configured(); }
+    // Every saved printer, the live one first: [{id, name, model, live}].
+    nlohmann::json saved_printers() const;
+    // Makes a saved printer the live one. Returns what is in the way, or an empty string.
+    // A print sent with ASAP that has not reached its first layer loses its Sport request
+    // when the live printer changes (only the live printer can be told): refused unless forced.
+    std::string switch_printer(const std::string& id, bool force);
     // "x2d", "a1mini" or empty: the printer that was set up.
     std::string printer_model() const;
 

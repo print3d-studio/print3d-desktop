@@ -278,6 +278,8 @@ int printed_easy_spool()
     return v.size() == 1 && v[0] >= '0' && v[0] <= '3' ? v[0] - '0' : -1;
 }
 
+void printed_easy_forget_spool() { keep("spool", ""); }
+
 std::string printed_set_build_plate(const std::string& wanted)
 {
     const std::string want     = boost::algorithm::to_lower_copy(wanted);

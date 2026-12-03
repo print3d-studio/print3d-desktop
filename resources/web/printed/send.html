@@ -195,6 +195,13 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else { chip.className = "chip ok"; chip.innerHTML = CHECK + "Ready"; }
 
     var fils = job.filaments || [], slots = boxSlots(s), block = "", warn = "";
+    // A printer with one nozzle has one external spool: "EXT", "EXT L" and "EXT R" all mean it.
+    var only = slots.filter(function(x){ return x.ext && x.slot === "EXT"; })[0];
+    Object.keys(asked).forEach(function(f){
+      if (only && (asked[f] === 254 || asked[f] === 255)) asked[f] = only.n;
+      // Simple's remembered spool that this printer does not have: forget it, pick the best one.
+      if (job.picks_soft && slots.length && !slots.some(function(x){ return x.n === asked[f]; })) { delete asked[f]; delete touched[f]; }
+    });
     var key = JSON.stringify([fils, slots, picks, s.ext, s.connected]);
     if (key !== lastRows) {
       lastRows = key;

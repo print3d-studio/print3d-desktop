@@ -4,6 +4,7 @@
 
 #include "GUI.hpp"
 #include "PrintedApi.hpp"
+#include "PrintedEasy.hpp"
 #include "slic3r/Utils/Http.hpp"
 #include "PrintedPolicy.hpp"
 #include "Widgets/WebView.hpp"
@@ -335,6 +336,42 @@ bool PrintedHub::make_live(const std::string& id)
     return false;
 }
 
+json PrintedHub::saved_printers() const
+{
+    json out = json::array();
+    if (configured())
+        out.push_back({{"id", text_of(m_data, "id")}, {"name", printer_name()}, {"model", text_of(m_data, "model")}, {"live", true}});
+    for (const json& other : others_json())
+        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name").empty() ? std::string("My printer") : text_of(other, "name")},
+                       {"model", text_of(other, "model")}, {"live", false}});
+    return out;
+}
+
+std::string PrintedHub::switch_printer(const std::string& id, bool force)
+{
+    if (id.empty() || id == text_of(m_data, "id"))
+        return {};
+    if (has_job())
+        return "The Send To Printer window is open. Close it or let it finish first.";
+    const bool waiting = m_sport_until != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() < m_sport_until;
+    if (waiting && !force)
+        return "The print just sent was asked to run in Sport speed, and that is set when its first layer starts. Changing printer "
+               "now loses it and the print runs at standard speed. Wait until it is printing, or change anyway.";
+    // A new printer half set up is dropped.
+    if (!text_of(m_data, "host").empty() && text_of(m_data, "model").empty()) {
+        for (const char* key : PRINTER_KEYS)
+            m_data.erase(key);
+        m_data.erase("id");
+    }
+    if (!make_live(id))
+        return "That printer is not saved here.";
+    m_sport_until = {};
+    // Simple's chosen spool belonged to the other printer's slots.
+    printed_easy_forget_spool();
+    restart_pages();
+    return {};
+}
+
 json PrintedHub::others_json() const
 {
     json out = json::array();
@@ -602,16 +639,7 @@ void PrintedHub::on_message(const std::string& text)
         call_app("printed_open_tab", {{"id", "printer"}});
     } else if (command == "printed_switch") {
         // Makes another saved printer the live one. A new printer half set up is dropped.
-        const std::string id = text_of(data, "id");
-        if (!id.empty() && id != text_of(m_data, "id") && !has_job()) {
-            if (!text_of(m_data, "host").empty() && text_of(m_data, "model").empty()) {
-                for (const char* key : PRINTER_KEYS)
-                    m_data.erase(key);
-                m_data.erase("id");
-            }
-            if (make_live(id))
-                restart_pages();
-        }
+        switch_printer(text_of(data, "id"), true);
     } else if (command == "printed_ai_copy" && PrintedApi::get().plan_allowed()) {
         // Any AI app that runs local tools (MCP) can use printed's connector: hand the user the
         // few lines such an app asks for, on the clipboard.

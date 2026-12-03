@@ -29,6 +29,8 @@ void printed_easy_before_switch();
 void printed_easy_after_switch(bool keep_quality = false);
 
 int printed_easy_spool();
+// The spool chosen on the Simple panel belongs to one printer's slots: forgotten when the live printer changes.
+void printed_easy_forget_spool();
 // True when Simple is on and its speed answer is ASAP: the print then runs at the printer's
 // Sport speed.
 bool printed_easy_sport();

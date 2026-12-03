@@ -243,7 +243,12 @@ void printed_send_plate(Plater* plater, int plate_idx)
 
         // One filament, and a spool picked on the Easy panel: that is the spool to print with.
         if (printed_easy_on() && printed_easy_spool() >= 0 && job["filaments"].size() == 1)
+        {
             job["picks"] = {{std::to_string(job["filaments"][0].value("index", 0)), printed_easy_spool()}};
+            // Simple's own choice, not one the user's AI named: if that slot is not on this
+            // printer the window picks the best spool that is.
+            job["picks_soft"] = true;
+        }
 
         rows = static_cast<int>(job["filaments"].size());
         hub.set_job(job, file.string());
