@@ -5685,8 +5685,8 @@ std::string GUI_App::handle_web_request(std::string cmd)
                         CallAfter([this, tab, id, then] {
                             if (mainframe != nullptr)
                                 mainframe->select_tab(wxString(tab));
-                            if (id == "settings" && then == "ai")
-                                PrintedHub::get().action("settings_ai");
+                            if (id == "settings" && (then == "ai" || then == "pro"))
+                                PrintedHub::get().action("settings_" + then);
                             else if (id == "printer" && then == "live")
                                 PrintedHub::get().action("live");
                         });
