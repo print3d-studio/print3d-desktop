@@ -63,8 +63,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .ni.nipro:active{transform:scale(.96)}
 .ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}
 .pro{display:flex;align-items:center;justify-content:space-between;gap:34px;padding:22px 24px}
-.pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px;position:relative;padding-bottom:150px}
-.plus{display:none;position:absolute;left:50%;bottom:24px;transform:translateX(-50%);flex-direction:column;align-items:center;gap:11px;padding:15px 30px 17px;border-radius:24px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);white-space:nowrap}
+.pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px;position:relative;padding-bottom:128px}
+.plus{display:none;position:absolute;left:22px;right:22px;bottom:22px;align-items:center;justify-content:space-between;gap:28px;padding:18px 26px;border-radius:20px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);white-space:nowrap}
+.plus .lf{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pro.need .plus{display:flex}
 .plus .hd{display:flex;align-items:center;gap:12px}.plus .hd img{height:13px}
 .plus .hd b{font-family:Michroma,sans-serif;font-weight:400;font-size:10px;line-height:1;color:#6EF09A;margin-left:-9px;transform:translateY(2px)}
@@ -164,8 +165,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div role="button" tabindex="0" class="lnk" id="pro-have" data-act="si-open">Already have PRINT3D Pro? Sign In</div>
           <div class="d hide" id="pro-msg"></div>
         </div>
-        <div class="plus"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
-          <div class="all">Everything in PRINT3D Pro, and:</div>
+        <div class="plus"><div class="lf"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
+          <div class="all">Everything in PRINT3D Pro, and more for print farms.</div></div>
           <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>5+ printers</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print scheduling</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print farm tools</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software integration</span></div></div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
