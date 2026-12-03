@@ -61,32 +61,50 @@
   var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
   // Load and Unload: the slot picked on the card, and what was last asked of the printer.
   var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxSaid = false, boxReply = null, boxAsk = null, boxState = null, boxWired = false;
+  // A question the printer is asking mid-load (its print_error), and the one just answered.
+  var boxErrDone = 0, boxErrDoneAt = 0;
   function isBusy(s) { return s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"; }
-  // The slot whose filament is in a nozzle now, or "".
+  // External spool positions are named "EXT" plus the printer's own number for them: one on a
+  // one-nozzle printer; on a two-nozzle printer 254 feeds the left nozzle and 255 the right.
+  function isExt(slot) { return /^EXT\d+$/.test(slot || ""); }
+  function unitOf(slot) { return parseInt(String(slot).slice(3), 10) || 255; }
+  function exts(s) {
+    var raw = (s.exts && s.exts.length) ? s.exts : (s.ext ? [{ unit: s.ext.unit || 255, type: s.ext.type, color: s.ext.color, tmin: s.ext.tmin, tmax: s.ext.tmax }] : []);
+    var list = raw.slice().sort(function (x, y) { return x.unit - y.unit; }), two = list.length > 1;
+    return list.map(function (e) {
+      return { slot: "EXT" + e.unit, unit: e.unit, type: e.type || "", color: e.color, tmin: e.tmin, tmax: e.tmax,
+        label: two ? (e.unit === 254 ? "EXT L" : "EXT R") : "EXT",
+        name: two ? (e.unit === 254 ? "the left external spool" : "the right external spool") : "the external spool" };
+    });
+  }
+  function extBy(s, slot) { return exts(s).filter(function (e) { return e.slot === slot; })[0] || null; }
+  // The filament unit's slot whose filament is in a nozzle now, or "".
   function loadedSlot(s) {
     var hit = "";
     (s.ams || []).forEach(function (a) { if (a.active) hit = a.slot; });
     (s.nozzles || []).forEach(function (n) { if (!hit && n.feed && /^[A-D][1-4]$/.test(n.feed.name || "")) hit = n.feed.name; });
     return hit;
   }
-  // The external spool's position number when its filament is in a nozzle, else 0.
-  function extLoaded(s) {
-    var unit = 0;
-    (s.nozzles || []).forEach(function (n) { if (n.feed && n.feed.name === "Ext") unit = n.feed.unit || 255; });
-    return unit;
+  // Whether an external position's filament is in its nozzle: the nozzle names it as its
+  // source and (where the printer says) feels filament there.
+  function extIn(s, unit) {
+    return (s.nozzles || []).some(function (n) { return n.feed && n.feed.name === "Ext" && (n.feed.unit || 255) === unit && n.has_filament !== false; });
   }
+  function inPrinter(s, slot) { return isExt(slot) ? extIn(s, unitOf(slot)) : (!!slot && loadedSlot(s) === slot); }
+  function sayName(s, slot) { var e = isExt(slot) ? extBy(s, slot) : null; return e ? e.name : slot; }
   function midTemp(a) { return a && typeof a.tmin === "number" && typeof a.tmax === "number" && a.tmax > 0 ? Math.round((a.tmin + a.tmax) / 2) : -1; }
   function slotBy(s, name) { return (s.ams || []).filter(function (a) { return a.slot === name; })[0] || null; }
+  function publish(obj) { if (window.__p3dEnv) window.__p3dEnv.publish(JSON.stringify(obj)); }
   // The printer's own load and unload command, as the maker's software sends it.
   function changeFilament(load, slot) {
     var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0" } };
-    if (slot === "EXT") {
-      // The external spool, exactly as the maker's own software sends it: the position's own
-      // number (254 or 255), slot 0 to load, 255 to unload, 210 degrees for an unload.
-      var unit = extLoaded(s) || (s.ext && s.ext.unit) || 255, mid = midTemp(s.ext);
+    if (isExt(slot)) {
+      // An external spool: its position's own number, slot 0 to load at the middle of its
+      // temperature range, target and slot 255 at 210 degrees to unload.
+      var unit = unitOf(slot), mid = midTemp(extBy(s, slot));
       msg.print.ams_id = unit;
-      if (load) { msg.print.curr_temp = -1; msg.print.tar_temp = mid; msg.print.target = unit; msg.print.slot_id = 0; }
+      if (load) { msg.print.curr_temp = mid; msg.print.tar_temp = mid; msg.print.target = unit; msg.print.slot_id = 0; }
       else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
     } else {
       var box = slot.charCodeAt(0) - 65, tray = parseInt(slot.slice(1), 10) - 1, n = box * 4 + tray;
@@ -96,19 +114,39 @@
         msg.print.target = n === 0 ? box : n; msg.print.slot_id = tray;
       } else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
     }
-    window.__p3dEnv.publish(JSON.stringify(msg));
-    var what = slot === "EXT" ? "the external spool" : slot;
-    boxNote = load ? (slot === "EXT" ? "Loading the external spool. Push the filament into the printer until it grips." : "Loading " + slot + ". This takes about two minutes.") : "Unloading " + what + ".";
-    boxReply = null; boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxHot = false;
+    publish(msg);
+    var what = sayName(s, slot);
+    boxNote = load ? (isExt(slot) ? "Loading " + what + ". Push the filament in at the printer until it grips." : "Loading " + slot + ". This takes about two minutes.") : "Unloading " + what + ".";
+    boxReply = null; boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxFrom = load ? "" : slot; boxHot = false;
     lastBox = ""; showBox(s);
+  }
+  // What Unload would take out: the picked one when it is in a nozzle, otherwise whichever is.
+  function unloadTarget(s) {
+    if (boxPick && inPrinter(s, boxPick)) return boxPick;
+    var slot = loadedSlot(s); if (slot) return slot;
+    var e = exts(s).filter(function (x) { return extIn(s, x.unit); })[0];
+    return e ? e.slot : "";
+  }
+  // The question the printer is asking in the middle of a filament change, if any: its
+  // print_error in the filament family (07xx) while it is not printing. Two answers each, sent
+  // as the maker's software sends them (ams_control resume, done or abort).
+  function printerQuestion(s) {
+    var pe = (Number(s.print_error) || 0) >>> 0;
+    if (!pe || isBusy(s) || (pe >>> 24) !== 0x07) return null;
+    if (pe === boxErrDone && Date.now() - boxErrDoneAt < 12000) return null;
+    var side = ((pe >>> 16) & 0xFF) === 0xFE ? "left " : ((pe >>> 16) & 0xFF) === 0xFF ? "right " : "";
+    if ((s.nozzles || []).length < 2) side = "";
+    if ((pe & 0xFFFF) === 0x8007)
+      return { code: pe, text: "Look at the " + side + "nozzle. Has filament come out of it?", no: ["Not Yet, Retry", "resume"], yes: ["Yes, It Has", "done"] };
+    return { code: pe, text: "The printer is waiting for the filament. Push it into the " + side + "inlet until it grips, then try again.", no: ["Stop Loading", "abort"], yes: ["Try Again", "resume"] };
   }
   function wireBox(card) {
     if (boxWired) return; boxWired = true;
     card.addEventListener("click", function (e) {
-      var t = e.target.closest("[data-slot]"), act = e.target.closest("[data-fil]");
+      var t = e.target.closest("[data-slot]"), act = e.target.closest("[data-fil]"), what = act ? act.getAttribute("data-fil") : "";
       if (t) { boxPick = boxPick === t.getAttribute("data-slot") ? "" : t.getAttribute("data-slot"); lastBox = ""; if (boxState) showBox(boxState); return; }
-      if (act && act.getAttribute("data-fil") === "ask-no") { boxAsk = null; lastBox = ""; if (boxState) showBox(boxState); return; }
-      if (act && act.getAttribute("data-fil") === "ask-yes" && boxAsk && boxState && !isBusy(boxState) && window.__p3dEnv) {
+      if (what === "ask-no") { boxAsk = null; lastBox = ""; if (boxState) showBox(boxState); return; }
+      if (what === "ask-yes" && boxAsk && boxState && !isBusy(boxState) && window.__p3dEnv) {
         // The yes, as the maker's software sends it: the printer's answer handed back with the
         // warning marked as read.
         var back = JSON.parse(JSON.stringify(boxAsk.reply)), idx = back.err_index;
@@ -117,21 +155,23 @@
         back.err_ignored.push(idx);
         back.rm_idx = back.err_ignored.map(function (i) { return { idx: i, mode: 0 }; });
         back.sequence_id = "0";
-        window.__p3dEnv.publish(JSON.stringify({ print: back }));
+        publish({ print: back });
         boxFrom = boxAsk.slot; boxAsk = null; boxReply = null;
         boxNote = "Unloading. Wind the filament back onto the spool as it comes out.";
         boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = "none"; boxHot = false;
         lastBox = ""; showBox(boxState); return;
       }
-      if (act && !act.classList.contains("off")) {
-        if (act.getAttribute("data-fil") === "load" && boxPick) changeFilament(true, boxPick);
-        else if (act.getAttribute("data-fil") === "unload" && boxState) {
-          // Unload takes the picked one when it is in a nozzle, otherwise whichever is.
-          var st = boxState, inSlot = loadedSlot(st), inExt = extLoaded(st);
-          var which = boxPick === "EXT" && inExt ? "EXT" : boxPick && boxPick === inSlot ? inSlot : inSlot || (inExt ? "EXT" : "");
-          boxFrom = which;
-          if (which) changeFilament(false, which);
-        }
+      if ((what === "q-no" || what === "q-yes") && boxState && window.__p3dEnv) {
+        var q = printerQuestion(boxState); if (!q) return;
+        var param = (what === "q-yes" ? q.yes : q.no)[1];
+        publish({ print: { command: "ams_control", sequence_id: "0", param: param } });
+        boxErrDone = q.code; boxErrDoneAt = Date.now();
+        if (param === "abort") { boxWant = ""; boxNote = ""; }
+        lastBox = ""; showBox(boxState); return;
+      }
+      if (act && !act.classList.contains("off") && boxState) {
+        if (what === "load" && boxPick) changeFilament(true, boxPick);
+        else if (what === "unload") { var which = unloadTarget(boxState); if (which) changeFilament(false, which); }
       }
     });
   }
@@ -140,22 +180,23 @@
     var card = document.getElementById("recent-card");
     if (!card) return;
     boxState = s;
-    var slots = (s && s.connected && Array.isArray(s.ams)) ? s.ams : [], ext = s && s.connected ? s.ext : null;
-    if (!slots.length && !ext) { if (lastBox !== "none") { card.style.display = "none"; lastBox = "none"; } return; }
-    var loaded = loadedSlot(s), extIn = extLoaded(s), busy = isBusy(s);
-    if (boxPick && !(boxPick === "EXT" ? ext && ext.type : slotBy(s, boxPick))) boxPick = "";
+    var slots = (s && s.connected && Array.isArray(s.ams)) ? s.ams : [], outs = s && s.connected ? exts(s) : [];
+    if (!slots.length && !outs.length) { if (lastBox !== "none") { card.style.display = "none"; lastBox = "none"; } return; }
+    var loaded = loadedSlot(s), busy = isBusy(s), extsIn = outs.filter(function (e) { return extIn(s, e.unit); });
+    if (boxPick && !(isExt(boxPick) ? extBy(s, boxPick) : slotBy(s, boxPick))) boxPick = "";
+    var question = printerQuestion(s);
     // A load is over when the nozzle the printer heated for it is switched off again (the
     // printer names the slot as soon as it starts, minutes before the filament is through).
-    // An unload is over when no slot is in a nozzle. Either way, give up waiting after a while.
+    // An unload is over when that filament is no longer in a nozzle. Either way, give up
+    // waiting after a while.
     var heating = (s.nozzles || []).some(function (n) { return n.target > 0; });
     if (boxWant) {
       if (heating) boxHot = true;
       var since = Date.now() - boxSent;
-      var there = boxWant === "EXT" ? !!extIn : loaded === boxWant, gone = boxFrom === "EXT" ? !extIn : !loaded;
+      var there = boxWant !== "none" && inPrinter(s, boxWant), gone = !boxFrom || !inPrinter(s, boxFrom);
       var over = boxWant === "none" ? (gone && since > 15000) : ((boxHot && !heating && there) || (!boxHot && since > 45000 && there));
       if (over || Date.now() > boxNoteUntil) { boxNote = ""; boxWant = ""; boxPick = ""; }
-      // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
-      // The printer wants a yes first. One case is known: pushing the external spool's filament
+      // The printer wants a yes first. One case is known: pushing an external spool's filament
       // back out, which someone has to wind up by hand (its code 0502-C033). The printer's own
       // answer is kept, to send back with the yes.
       else if (boxReply && /fail/i.test(boxReply.result) && Number(boxReply.full.err_code) === 0x0502C033 && boxReply.full.err_index !== undefined) {
@@ -164,10 +205,11 @@
       }
       // The printer said no: pass on its reason.
       else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) + "." : boxReply.raw && boxReply.raw !== "{}" ? " (" + boxReply.raw + ")." : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
-      else if (!boxHot && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 60000; boxWant = ""; boxSaid = true; }
-    } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false;
-    }
-    var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, extIn, busy, !!boxAsk]);
+      // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
+      else if (!boxHot && !question && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 60000; boxWant = ""; boxSaid = true; }
+    } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false; }
+    if (boxAsk && (busy || !inPrinter(s, boxAsk.slot))) boxAsk = null;
+    var key = JSON.stringify([slots, outs, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, extsIn.map(function (e) { return e.unit; }), busy, !!boxAsk, question ? question.code : 0]);
     if (key === lastBox) return;
     lastBox = key;
     wireBox(card);
@@ -180,39 +222,42 @@
         '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.slot) + '</span>' +
         '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
     });
-    var extPick = boxPick === "EXT";
-    tiles += '<div ' + (ext && ext.type ? 'role="button" tabindex="0" data-slot="EXT" aria-label="External spool" ' : "") + 'style="flex:1;min-width:0;' + (ext && ext.type ? "cursor:pointer;" : "") + 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (extIn ? "rgba(91,227,138,0.07)" : extPick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px ' + (extIn ? "solid rgba(91,227,138,0.7)" : extPick ? "solid rgba(255,255,255,0.45)" : "dashed rgba(255,255,255,0.18)") + '">' +
-      (ext && ext.type ? '<span style="' + DOT + 'background:' + safeColor(ext.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>' :
-        '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>') +
-      '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (extIn ? "#5BE38A" : "#F4F5F5") + '">EXT</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (ext && ext.type ? esc(ext.type) : "Spool<br>holder") + '</span></div>';
+    // One tile per external position; with none reported, a plain placeholder as before.
+    (outs.length ? outs : [{ slot: "", label: "EXT", type: "" }]).forEach(function (e) {
+      var on = e.slot && extIn(s, e.unit), pick = e.slot && e.slot === boxPick;
+      tiles += '<div ' + (e.slot ? 'role="button" tabindex="0" data-slot="' + e.slot + '" aria-label="' + esc(e.name) + '" ' : "") + 'style="flex:1;min-width:0;' + (e.slot ? "cursor:pointer;" : "") + 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px ' + (on ? "solid rgba(91,227,138,0.7)" : pick ? "solid rgba(255,255,255,0.45)" : "dashed rgba(255,255,255,0.18)") + '">' +
+        (e.type ? '<span style="' + DOT + 'background:' + safeColor(e.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>' :
+          '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>') +
+        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;white-space:nowrap;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(e.label) + '</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (e.type ? esc(e.type) : "Spool<br>holder") + '</span></div>';
+    });
     var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:#5BE38A">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
     var title = (slots.length && s.ams_env && BOXES[s.ams_env.kind]) || "Filament";
-    // Load takes the picked slot; Unload takes whatever is in the nozzle. Neither while printing.
-    var pickSlot = slotBy(s, boxPick), free = !busy && !boxWant && !boxAsk;
-    if (boxAsk && (busy || (boxAsk.slot === "EXT" ? !extIn : !loaded))) boxAsk = null;
-    var canLoad = free && (extPick ? !extIn : pickSlot && pickSlot.type && boxPick !== loaded);
-    // Unload takes the picked one when it is in a nozzle, otherwise whichever is.
-    var out = extPick && extIn ? "EXT" : boxPick && boxPick === loaded ? loaded : loaded || (extIn ? "EXT" : "");
-    var canUnload = free && !!out;
+    // Load takes the picked one; Unload takes what unloadTarget says. Neither while printing,
+    // while one is under way, or while a question is open.
+    var free = !busy && !boxWant && !boxAsk && !question, pickExt = isExt(boxPick) ? extBy(s, boxPick) : null, pickSlot = slotBy(s, boxPick);
+    var canLoad = free && !!boxPick && !inPrinter(s, boxPick) && (pickExt ? true : !!(pickSlot && pickSlot.type));
+    var out = unloadTarget(s), canUnload = free && !!out;
+    var tag = function (slot) { var e = isExt(slot) ? extBy(s, slot) : null; return e ? e.label : slot; };
     var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
-    var OFF = "opacity:.4;cursor:default;";
-    var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : (loaded || extIn) ? "In the printer now: " + [loaded ? loaded + " · " + ((slotBy(s, loaded) || {}).type || "") : "", extIn ? "EXT · " + ((ext || {}).type || "") : ""].filter(Boolean).join(" and ") : boxPick ? "" : "Pick a slot to load it.";
+    var GO = BTN + "color:#03140A;background:#5BE38A;border-color:#5BE38A;font-weight:600;", OFF = "opacity:.4;cursor:default;";
+    var inNow = [loaded ? loaded + " · " + ((slotBy(s, loaded) || {}).type || "") : ""].concat(extsIn.map(function (e) { return e.label + (e.type ? " · " + e.type : ""); })).filter(Boolean);
+    var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : inNow.length ? "In the printer now: " + inNow.join(" and ") : boxPick ? "" : "Pick a slot to load it.";
+    var buttons = '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(tag(boxPick)) : "Load") + '</div>' +
+      '<div role="button" tabindex="0" data-fil="unload" class="' + (canUnload ? "" : "off") + '" style="' + BTN + (canUnload ? "" : OFF) + '">' + (canUnload ? "Unload " + esc(tag(out)) : "Unload") + '</div>';
+    var lineHtml = line ? '<div style="font-size:12.5px;color:#A3A9AD;line-height:1.4">' + esc(line) + '</div>' : "";
+    // A question swaps the two buttons and the line: the printer's own mid-load question
+    // first, then the yes it wants before an external unload.
+    var AMBER = '<div style="font-size:12.5px;color:#F5B759;line-height:1.4;text-wrap:balance">';
+    if (question) {
+      buttons = '<div role="button" tabindex="0" data-fil="q-no" style="' + BTN + '">' + esc(question.no[0]) + '</div><div role="button" tabindex="0" data-fil="q-yes" style="' + GO + '">' + esc(question.yes[0]) + '</div>';
+      lineHtml = AMBER + esc(question.text) + '</div>';
+    } else if (boxAsk) {
+      buttons = '<div role="button" tabindex="0" data-fil="ask-no" style="' + BTN + '">Cancel</div><div role="button" tabindex="0" data-fil="ask-yes" style="' + GO + '">Unload Now</div>';
+      lineHtml = AMBER + esc(boxAsk.text) + '</div>';
+    }
     card.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><span style="' + LAB + '">' + esc(title) + '</span>' + hum + '</div>' +
       '<div style="display:flex;gap:8px">' + tiles + '</div>' +
-      ((slots.length || (ext && ext.type)) ? '<div style="display:flex;gap:8px">' +
-        '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(boxPick) : "Load") + '</div>' +
-        '<div role="button" tabindex="0" data-fil="unload" class="' + (canUnload ? "" : "off") + '" style="' + BTN + (canUnload ? "" : OFF) + '">' + (canUnload ? "Unload " + esc(out) : "Unload") + '</div></div>' : "") +
-      (line ? '<div style="font-size:12.5px;color:#A3A9AD;line-height:1.4">' + esc(line) + '</div>' : "");
-    if (boxAsk) {
-      // Swap the two buttons and the line for the question.
-      var rows = card.children;
-      if (rows.length >= 3) {
-        rows[2].innerHTML = '<div role="button" tabindex="0" data-fil="ask-no" style="' + BTN + '">Cancel</div>' +
-          '<div role="button" tabindex="0" data-fil="ask-yes" style="' + BTN + 'color:#03140A;background:#5BE38A;border-color:#5BE38A;font-weight:600">Unload Now</div>';
-        if (rows[3]) rows[3].remove();
-        card.insertAdjacentHTML("beforeend", '<div style="font-size:12.5px;color:#F5B759;line-height:1.4;text-wrap:balance">' + esc(boxAsk.text) + '</div>');
-      }
-    }
+      '<div style="display:flex;gap:8px">' + buttons + '</div>' + lineHtml;
     card.style.display = "flex";
     card.style.flex = "none";
     card.style.gap = "12px";

@@ -18,6 +18,8 @@
   "use strict";
   // What the filament unit on the printer is called in alerts: its own name once the printer has said which it is.
   var boxName = "AMS";
+  // Whether the printer has two nozzles, each with its own external spool position.
+  var twoNozzles = false;
 
   var env = root.__p3dEnv || {};
   var now = function () { return env.now ? env.now() : Date.now() / 1000; };
@@ -129,6 +131,8 @@
     var box = "ABCD".charAt(unit) || "", slot = 0;
     if (w.length === 4 && /^2[0-3]00$/.test(w[1])) slot = parseInt(w[1].charAt(1), 10) + 1;
     var where = mod === "07" ? (slot ? "Slot " + box + slot : boxName + " " + box) : (slot ? "Slot " + slot : "The " + boxName);
+    // FE and FF are the external spool positions, not slots of a filament unit.
+    if (mod === "07" && (unit === 0xFE || unit === 0xFF)) where = "The " + (twoNozzles ? (unit === 0xFE ? "left " : "right ") : "") + "external spool";
     if (w.length === 2) {
       if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
       return { title: "Print stopped with an error", detail: "The printer could not finish the print.", clears: "Check the printer screen to clear it.", level: "serious" };
@@ -510,6 +514,8 @@
         out.nozzles.push({
           id: e.id === undefined ? null : e.id, role: e.id === 1 ? "Main" : "Aux",
           temp: t & 0xFFFF, target: t >> 16,
+          // whether the printer feels filament in this nozzle's extruder (null when it does not say)
+          has_filament: e.info === undefined ? null : ((toInt(e.info) >> 1) & 1) === 1,
           snow: (star !== null && star !== undefined && star !== 65535) ? star : (e.snow === undefined ? null : e.snow)
         });
       });
@@ -568,6 +574,14 @@
       if (u === 0 && typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) boxName = ({ 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" })[parseInt(unit.info.slice(-1), 16) & 0xF] || "AMS";
       if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp), kind: (typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) ? (parseInt(unit.info.slice(-1), 16) & 0xF) : null };
     });
+    // every external spool position the printer has: one, or one per nozzle (254 left, 255 right)
+    out.exts = [];
+    (Array.isArray(p.vir_slot) ? p.vir_slot : (isDict(p.vt_tray) ? [p.vt_tray] : [])).forEach(function (v) {
+      if (!isDict(v)) return;
+      out.exts.push({ unit: toInt(v.id === undefined ? 255 : v.id, 255), type: v.tray_type || "", color: v.tray_type ? hexcolor(v.tray_color) : null,
+        tmin: num(v.nozzle_temp_min), tmax: num(v.nozzle_temp_max) });
+    });
+    twoNozzles = (((dev.extruder || {}).info) || []).length > 1;
     var vt = p.vt_tray;
     if (!vt && Array.isArray(p.vir_slot) && p.vir_slot.length) vt = p.vir_slot[0];
     if (isDict(vt) && vt.tray_type) {
@@ -596,8 +610,9 @@
           // 254 and 255 are the two external spool positions
           (p.vir_slot || []).forEach(function (v) {
             if (isDict(v) && String(v.id) === String(unit) && v.tray_type) {
-              var e = out.ext || {};
-              n.feed = { name: "Ext", unit: unit, type: e.type || v.tray_type, color: e.color || hexcolor(v.tray_color), label: (e.lib || {}).name || null };
+              // each position has its own filament; the library name only for the one shown as "ext"
+              var e = out.ext && out.ext.unit === unit ? out.ext : {};
+              n.feed = { name: "Ext", unit: unit, type: v.tray_type, color: hexcolor(v.tray_color), label: (e.lib || {}).name || null };
             }
           });
         } else {
