@@ -37,7 +37,7 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
 .sc .ln{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
 .sc .ln b{font-family:Michroma,sans-serif;font-weight:400;font-size:13px;color:var(--tx)}
 .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.sc .bd{height:22px;display:flex;justify-content:flex-end;align-items:center}
+.sc .bd{height:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--mu);white-space:nowrap}.sc .bd .pn{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:auto}.sc .bd .lw{color:var(--am);margin-left:auto}
 .in{background:var(--gr);color:#06130b}.low{background:rgba(245,183,89,0.15);color:var(--am);border:1px solid rgba(245,183,89,0.4)}
 .emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:360px;text-wrap:balance;line-height:1.5}
@@ -148,9 +148,9 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
       // than one printer the badge says which.
       var inf = (window.P3DBridge && P3DBridge.info()) || {}, oth = inf.others || [], away = null;
       if (!slot) oth.forEach(function(o){ for (var k in (o.slots || {})) if (!away && o.slots[k] === it.id) away = [k, o.name || "My printer"]; });
-      function at(k){ return k === "Ext" ? "External" : "In " + esc(k); }
-      var badge = slot ? '<span class="badge in">' + at(slot) + (oth.length ? " \u00b7 " + esc(inf.name || "My printer") : "") + '</span>' :
-        away ? '<span class="badge in" style="opacity:.75">' + at(away[0]) + " \u00b7 " + esc(away[1]) + '</span>' : (low ? '<span class="badge low">Low</span>' : "");
+      // The slot on the left, the printer's name on the right, both faint.
+      function line(k, name){ return '<span>' + (k === "Ext" ? "External" : esc(k)) + '</span>' + (oth.length ? '<span class="pn">' + esc(name || "My printer") + '</span>' : ""); }
+      var badge = slot ? line(slot, inf.name) : away ? line(away[0], away[1]) : (low ? '<span class="lw">Low</span>' : "");
       return '<div class="glass sc" data-id="' + it.id + '"><div class="bd">' + badge + '</div><div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
         '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
         '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +
