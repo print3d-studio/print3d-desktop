@@ -9,6 +9,7 @@
 #include <cstdint>
 #include "slic3r/GUI/ImGuiWrapper.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
+#include "slic3r/GUI/PrintedPolicy.hpp"
 #include <sstream>
 #include <ios>
 #include <iomanip>
@@ -222,8 +223,13 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 	// for debug
 	//ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, m_WindowRadius / 4);
 	//m_is_dark ? push_style_color(ImGuiCol_Border, { 62 / 255.f, 62 / 255.f, 69 / 255.f, 1.f }, true, m_current_fade_opacity) : push_style_color(ImGuiCol_Border, m_CurrentColor, true, m_current_fade_opacity);
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-	push_style_color(ImGuiCol_Border, { 0, 0, 0, 0 }, true, m_current_fade_opacity);
+	// printed: a dark card with a hairline edge, like the rest of the app.
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0f * scale);
+	push_style_color(ImGuiCol_Border, { 1.f, 1.f, 1.f, 0.14f }, true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_WindowBg, { 21 / 255.f, 24 / 255.f, 26 / 255.f, 1.f }, true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_ChildBg, { 0, 0, 0, 0 }, true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_Text, { 244 / 255.f, 245 / 255.f, 245 / 255.f, 1.f }, true, m_current_fade_opacity);
 
 	Size cnv_size = canvas.get_canvas_size();
 
@@ -244,7 +250,10 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 	m_dailytips_panel->set_size(dailytips_size);
 
 	float right_gap = right_margin + (move_from_overlay ? overlay_width + m_line_height * 5 : 0);
-	m_window_height = progress_panel_height + m_dailytips_panel->get_size().y + progress_child_window_padding.y + dailytips_child_window_padding.y + bottom_padding.y;
+	// printed shows the slice's progress and result only: no tips panel under it.
+	m_window_height = printed_upstream_extras
+	                      ? progress_panel_height + m_dailytips_panel->get_size().y + progress_child_window_padding.y + dailytips_child_window_padding.y + bottom_padding.y
+	                      : progress_panel_height + progress_child_window_padding.y + bottom_padding.y;
 	m_top_y = initial_y + m_window_height;
 	m_window_pos = ImVec2((float)cnv_size.get_width() - right_gap - m_window_width, (float)cnv_size.get_height() - m_top_y);
 	imgui.set_next_window_pos(m_window_pos.x, m_window_pos.y, ImGuiCond_Always, 0.0f, 0.0f);
@@ -303,6 +312,7 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 			}
 			ImGui::EndChild();
 
+			if (printed_upstream_extras) {
 			// Separator Line
 			ImVec2 separator_min = ImVec2(ImGui::GetCursorScreenPos().x + progress_child_window_padding.x, ImGui::GetCursorScreenPos().y);
 			ImVec2 separator_max = ImVec2(ImGui::GetCursorScreenPos().x + progress_child_window_padding.x + progress_panel_width, ImGui::GetCursorScreenPos().y);
@@ -317,6 +327,7 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 				render_dailytips_panel(dailytips_pos, dailytips_size);
 			}
 			ImGui::EndChild();
+			}
 		}
 
 		if (ImGui::IsMouseHoveringRect(ImGui::GetWindowPos(), ImGui::GetWindowPos() + ImGui::GetWindowSize(), true)) {
@@ -326,8 +337,8 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 	imgui.end();
 
 
-	ImGui::PopStyleVar(2);
-	ImGui::PopStyleColor(1);
+	ImGui::PopStyleVar(3);
+	ImGui::PopStyleColor(4);
 	restore_default_theme();
 	if (fading_pop)
 		ImGui::PopStyleColor(3);
@@ -339,19 +350,16 @@ void Slic3r::GUI::NotificationManager::SlicingProgressNotification::render_progr
 	float scale = imgui.get_font_size() / 15.0f;
 	ImVec2 icon_size = ImVec2(38.f, 38.f) * scale;
 	if (m_sp_state == SlicingProgressState::SP_COMPLETED) {
-		// complete icon
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.0f, .0f, .0f, .0f));
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.0f, .0f, .0f, .0f));
-		push_style_color(ImGuiCol_Text, ImVec4(1.f, 1.f, 1.f, 1.f), m_state == EState::FadingOut, m_current_fade_opacity);
-		push_style_color(ImGuiCol_TextSelectedBg, ImVec4(0, .75f, .75f, 1.f), m_state == EState::FadingOut, m_current_fade_opacity);
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(.0f, .0f, .0f, .0f));
-
-		ImGui::SetCursorScreenPos(pos);
-		std::wstring icon_text;
-		icon_text = ImGui::CompleteIcon;
-		imgui.button(icon_text.c_str());
-
-		ImGui::PopStyleColor(5);
+		// complete icon: printed's green ring and tick
+		{
+			const ImU32  green  = ImColor(91, 227, 138, (int) (255 * m_current_fade_opacity));
+			const ImVec2 centre = pos + icon_size * 0.5f;
+			const float  r      = 10.0f * scale;
+			ImDrawList*  draw   = ImGui::GetWindowDrawList();
+			draw->AddCircle(centre, r, green, 32, 1.6f * scale);
+			const ImVec2 tick[3] = {centre + ImVec2(-0.42f, 0.02f) * r, centre + ImVec2(-0.10f, 0.34f) * r, centre + ImVec2(0.45f, -0.30f) * r};
+			draw->AddPolyline(tick, 3, green, 0, 1.8f * scale);
+		}
 
 		// complete text
 		imgui.push_bold_font();
@@ -384,8 +392,8 @@ void Slic3r::GUI::NotificationManager::SlicingProgressNotification::render_bar(c
 
 	ImGuiWrapper& imgui = *wxGetApp().imgui();
 
-	ImColor progress_color = ImColor(34, 163, 92, (int)(255 * m_current_fade_opacity));
-	ImColor bg_color = ImColor(217, 217, 217, (int)(255 * m_current_fade_opacity));
+	ImColor progress_color = ImColor(91, 227, 138, (int)(255 * m_current_fade_opacity));
+	ImColor bg_color = ImColor(255, 255, 255, (int)(36 * m_current_fade_opacity));
 
 	ImVec2 lineStart = pos;
 	ImVec2 lineEnd = lineStart + size;
