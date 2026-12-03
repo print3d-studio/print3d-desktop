@@ -338,6 +338,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       else if (have && ac.line !== "up") { line = "PRINT3D is not connected to its service right now, so this link cannot reach it."; cls = "warn"; }
       var own = row.classList.contains("own");
       if (!own || cls) { d.textContent = line; d.className = "d" + (cls ? " " + cls : ""); }
+      else d.className = "d";
       row.querySelector(".badge.on").classList.toggle("hide", !have);
       var mk = row.querySelector('[data-act="link-make"]'), rv = row.querySelector('[data-act="link-revoke"]');
       mk.classList.toggle("hide", !!have); mk.classList.toggle("off", !!ac.busy);

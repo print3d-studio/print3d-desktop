@@ -607,7 +607,11 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         // A model handed over as text: kept as a file among printed's own data, then opened as
         // any model file is.
         const std::string format  = boost::algorithm::to_lower_copy(data.value("format", std::string()));
-        const std::string content = data.contains("content") && data["content"].is_string() ? data["content"].get<std::string>() : std::string();
+        std::string content = data.contains("content") && data["content"].is_string() ? data["content"].get<std::string>() : std::string();
+        // The slicer's OBJ reader drops a last line with no line break after it, and with it the
+        // model's last triangle (seen 2026-12-03: an AI's coaster came in as 319 of 320). End it.
+        if (!content.empty() && content.back() != '\n')
+            content += '\n';
         if (format != "obj" && format != "stl")
             return fail(400, "Give the format: obj or stl.");
         if (content.size() < 40)
