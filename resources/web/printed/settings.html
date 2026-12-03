@@ -104,6 +104,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .says{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .say{border-radius:13px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);padding:9px 14px;font-size:13.5px;color:#D0D4D7}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
+.pn{font-size:11px;color:var(--dim);margin-top:3px}
 .badge.rec{margin-left:8px;vertical-align:2px;font-size:10.5px;padding:2px 8px}
 .badge.on{background:rgba(91,227,138,0.14);color:#6EF09A}
 .row .d.bad{color:#FFB4AC}.row .d.warn{color:var(--am)}
@@ -135,16 +136,16 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div><h1>YOUR AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
       <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
         <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect Your AI</div></div>
-        <div class="row"><div><div class="t">Claude<span class="badge rec">Recommended</span></div><div class="d" id="ai-d">Full control. It designs your part, slices it and prints it.</div></div>
-          <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
-        <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link. It designs your part, slices it and prints it."><div><div class="t">ChatGPT</div><div class="d"></div></div>
+        <div class="row lk own" data-app="Claude"><div><div class="t">Claude<span class="badge rec">Recommended</span></div><div class="d" id="ai-d">Full control through the desktop app or a private link.</div><div class="pn">*Works on any Claude plan.</div></div>
+          <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
+        <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link."><div><div class="t">ChatGPT</div><div class="d"></div><div class="pn">*Requires ChatGPT Plus or higher.</div></div>
           <div class="r"><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
         <div class="newlink hide" id="nl">
           <div class="lab" id="nl-t">Your Link</div>
           <div class="top"><div class="url" id="nl-url"></div><div role="button" tabindex="0" class="btn green" id="nl-copy" data-act="link-copy">Copy Link</div><div role="button" tabindex="0" class="btn" data-act="link-done">Done</div></div>
           <div class="d" id="nl-how"></div>
         </div>
-        <div class="star">Claude needs the Claude desktop app on this computer. Claude on the web or a phone will not work.<br>ChatGPT needs ChatGPT Plus or higher, used on chatgpt.com in a browser.<br>Keep PRINT3D open on this computer. More AI apps are coming soon.</div>
+        <div class="star">Keep PRINT3D open on this computer. More AI apps are coming soon.</div>
       </div>
       <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep PRINT3D open. Your AI asks before every print.</div></div>
         <div class="steps">
@@ -322,8 +323,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   }
   function done(){ mode = ""; editing = ""; last = ""; lastOthers = ""; drawPrinter(); }
   var resent = false, linkWait = "", linkErr = null, HOW = {
-    ChatGPT: "In ChatGPT, add a custom MCP server, paste this link and choose No Authentication.",
-    Grok: "In Grok, open Connectors, choose New Connector, then Custom, and paste this link." };
+    Claude: "In Claude, open Settings, then Connectors, add a custom connector, paste this link and choose No sign in.",
+    ChatGPT: "On chatgpt.com, open Settings, then Plugins, press +, choose Add custom MCP server, paste this link and choose No authentication." };
   function dayOf(t){ var d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? "today" : MON[d.getMonth()] + " " + d.getDate(); }
   // ChatGPT and Grok reach PRINT3D through a connection link: one per app, made here, shown once.
   function showLinks(ac){
@@ -335,8 +336,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       if (linkErr && linkErr.app === app) { line = linkErr.text; cls = "bad"; }
       else if (have && ac.line === "replaced") { line = "Another computer signed in to your account is answering this link."; cls = "warn"; }
       else if (have && ac.line !== "up") { line = "PRINT3D is not connected to its service right now, so this link cannot reach it."; cls = "warn"; }
-      d.textContent = line; d.className = "d" + (cls ? " " + cls : "");
-      row.querySelector(".badge").classList.toggle("hide", !have);
+      var own = row.classList.contains("own");
+      if (!own || cls) { d.textContent = line; d.className = "d" + (cls ? " " + cls : ""); }
+      row.querySelector(".badge.on").classList.toggle("hide", !have);
       var mk = row.querySelector('[data-act="link-make"]'), rv = row.querySelector('[data-act="link-revoke"]');
       mk.classList.toggle("hide", !!have); mk.classList.toggle("off", !!ac.busy);
       rv.classList.toggle("hide", !have);
@@ -403,7 +405,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
     var d = $("ai-d");
-    d.textContent = aiNote || "Full control. It designs your part, slices it and prints it.";
+    d.textContent = aiNote || "Full control through the desktop app or a private link.";
     d.style.color = /could not|not found/.test(aiNote) ? "#FFB4AC" : "";
     showLinks(ac);
     // Without PRINT3D Pro the whole list is greyed, with one button that goes to the Pro page.
