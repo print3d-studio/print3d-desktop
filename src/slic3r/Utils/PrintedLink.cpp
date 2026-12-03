@@ -354,7 +354,7 @@ private:
             if (m_in.size() < 2)
                 return;
             if (m_in.size() > MAX_PACKET) {
-                fail("The printer sent something printed could not read.");
+                fail("The printer sent something PRINT3D could not read.");
                 return;
             }
             size_t length = 0, scale = 1, used = 1;
@@ -371,7 +371,7 @@ private:
             }
             if (!complete) {
                 if (m_in.size() >= 5)
-                    fail("The printer sent something printed could not read.");
+                    fail("The printer sent something PRINT3D could not read.");
                 return;
             }
             const size_t total = used + length;

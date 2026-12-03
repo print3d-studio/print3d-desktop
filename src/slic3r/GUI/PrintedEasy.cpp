@@ -297,7 +297,7 @@ std::string printed_set_build_plate(const std::string& wanted)
         return "Name the build plate: Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.";
     Plater* p = plater();
     if (p == nullptr)
-        return "printed is busy with something on screen. Try again in a moment.";
+        return "PRINT3D is busy with something on screen. Try again in a moment.";
     // Exactly what choosing the plate beside the printer in Prepare does: pick it in that
     // list and let the list's own handler do the rest, so the choice is saved the way the
     // slicer expects to read it back.
@@ -314,7 +314,7 @@ std::string printed_set_filament(int number, const std::string& preset_name)
     Plater* p   = plater();
     Tab*    tab = wxGetApp().get_tab(Preset::TYPE_FILAMENT);
     if (p == nullptr || tab == nullptr)
-        return "printed is busy with something on screen. Try again in a moment.";
+        return "PRINT3D is busy with something on screen. Try again in a moment.";
     PresetBundle& bundle = *wxGetApp().preset_bundle;
     if (number < 0 || number >= static_cast<int>(bundle.filament_presets.size()))
         return "This project has " + std::to_string(bundle.filament_presets.size()) + " filament(s); count from 0.";

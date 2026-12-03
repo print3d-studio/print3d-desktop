@@ -560,7 +560,7 @@ void bind_python_api(pybind11::module_& m)
             g_pending_capabilities[g_active_plugin_key].push_back(std::move(plugin_cls));
             BOOST_LOG_TRIVIAL(debug) << "Registered Python plugin capability class for key " << g_active_plugin_key;
         },
-        R"pbdoc(Register a PluginCapability subclass while printed loads your module.)pbdoc");
+        R"pbdoc(Register a PluginCapability subclass while PRINT3D loads your module.)pbdoc");
 
     m.def(
         "request_permissions",

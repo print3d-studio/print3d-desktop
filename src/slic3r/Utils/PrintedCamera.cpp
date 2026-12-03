@@ -363,7 +363,7 @@ private:
             if (gen != self->m_generation)
                 return;
             if (self->m_buf.size() > 8000000) {
-                self->fail("The camera sent something printed could not read.");
+                self->fail("The camera sent something PRINT3D could not read.");
                 return;
             }
             self->read();
@@ -430,7 +430,7 @@ private:
             const size_t len = static_cast<size_t>(m_buf[at]) | (static_cast<size_t>(m_buf[at + 1]) << 8) |
                                (static_cast<size_t>(m_buf[at + 2]) << 16) | (static_cast<size_t>(m_buf[at + 3]) << 24);
             if (len < 4 || len > 6000000) {
-                fail("The camera sent something printed could not read.");
+                fail("The camera sent something PRINT3D could not read.");
                 return;
             }
             if (m_buf.size() - at < 16 + len)
@@ -533,7 +533,7 @@ private:
                 return;
             }
             if (body.find("H264") == std::string::npos) {
-                fail("This printer's camera sends a kind of video printed can't show yet.");
+                fail("This printer's camera sends a kind of video PRINT3D can't show yet.");
                 return;
             }
             // The camera let us in: this is the certificate to expect from now on.

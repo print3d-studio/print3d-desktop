@@ -97,7 +97,7 @@ void PrintedApiServer::Impl::serve(tcp::socket socket)
         const std::string given        = std::string(req[http::field::authorization]);
         if (from_browser || given != "Bearer " + token) {
             answer.status = 401;
-            answer.body   = "{\"error\":\"This request did not carry printed's key.\"}";
+            answer.body   = "{\"error\":\"This request did not carry PRINT3D's key.\"}";
         } else {
             std::string path = std::string(req.target());
             if (const size_t q = path.find('?'); q != std::string::npos)
@@ -106,7 +106,7 @@ void PrintedApiServer::Impl::serve(tcp::socket socket)
                 answer = handler(std::string(req.method_string()), path, req.body());
             } catch (const std::exception& e) {
                 answer.status = 500;
-                answer.body   = "{\"error\":\"printed could not do that.\"}";
+                answer.body   = "{\"error\":\"PRINT3D could not do that.\"}";
             }
         }
 

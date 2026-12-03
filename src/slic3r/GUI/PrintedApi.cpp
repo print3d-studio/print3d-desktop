@@ -57,7 +57,7 @@ namespace fs = boost::filesystem;
 
 namespace {
 
-const char* const BUSY = "printed is busy with something on screen. Try again in a moment.";
+const char* const BUSY = "PRINT3D is busy with something on screen. Try again in a moment.";
 
 Answer answer(int status, const json& body) { return {status, body.dump(-1, ' ', false, json::error_handler_t::replace)}; }
 Answer fail(int status, const std::string& why) { return answer(status, {{"error", why}}); }
@@ -75,7 +75,7 @@ template<class F> bool on_gui_wait(F fn, Answer& out, int seconds)
             done->set_value(fn());
         } catch (const std::exception& e) {
             BOOST_LOG_TRIVIAL(error) << "printed API: " << e.what();
-            done->set_value(fail(500, "printed could not do that."));
+            done->set_value(fail(500, "PRINT3D could not do that."));
         }
     });
     if (future.wait_for(std::chrono::seconds(seconds)) != std::future_status::ready)
@@ -273,7 +273,7 @@ json tool_list()
     auto described = [](const char* type, const char* what) { return json{{"type", type}, {"description", what}}; };
 
     add("printed_status", "GET", "/v1/status",
-        "What printed and the user's 3D printer are doing right now: the open project, whether the plate is sliced (print time, grams, "
+        "What PRINT3D and the user's 3D printer are doing right now: the open project, whether the plate is sliced (print time, grams, "
         "and planned_spools: which loaded spool each filament would print from), the settings (printer, filament, quality, supports), "
         "the printer's state, temperatures, progress of a running print, the spools loaded and any alerts. Call this first, and again "
         "to follow a slice or a print.");
@@ -281,29 +281,29 @@ json tool_list()
         "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check the bed is clear before a "
         "print, or how a running print looks.", json::object(), json::array(), json(), "jpeg_base64");
     add("printed_look", "GET", "/v1/window",
-        "A picture of printed's own window as the user sees it now: the plate with the models on it, the sliced preview, or whatever "
-        "page is open. Use it to check how a model sits on the plate before slicing, or to see what printed is showing the user.",
+        "A picture of PRINT3D's own window as the user sees it now: the plate with the models on it, the sliced preview, or whatever "
+        "page is open. Use it to check how a model sits on the plate before slicing, or to see what PRINT3D is showing the user.",
         json::object(), json::array(), json(), "jpeg_base64");
     add("printed_filament", "GET", "/v1/filament",
-        "The user's filament library in printed: every spool, its material, colour, grams left, and which spools are loaded in the printer.");
+        "The user's filament library in PRINT3D: every spool, its material, colour, grams left, and which spools are loaded in the printer.");
     add("printed_find_printers", "GET", "/v1/find",
         "Looks for 3D printers on the user's home network (takes about six seconds) and lists the ones heard: name, model code, "
         "address, and whether LAN Only Mode is on. It only listens; it connects to nothing. Connecting a printer is done by the "
-        "user in printed, who types the printer's access code themselves.");
+        "user in PRINT3D, who types the printer's access code themselves.");
     add("printed_switch_printer", "POST", "/v1/printer/switch",
-        "Changes which of the user's saved printers printed is connected to (the live one). printed_status lists them under "
-        "printers. Everything after this, status, camera, slicing and printing, is about that printer; printed also sets the slicer "
-        "for its model. Use this to print on a second printer after starting a print on the first. If printed says a Sport-speed "
+        "Changes which of the user's saved printers PRINT3D is connected to (the live one). printed_status lists them under "
+        "printers. Everything after this, status, camera, slicing and printing, is about that printer; PRINT3D also sets the slicer "
+        "for its model. Use this to print on a second printer after starting a print on the first. If PRINT3D says a Sport-speed "
         "request would be lost, wait and call printed_status until the first printer shows a layer above 0, then try again; pass "
         "force only if the user says the speed does not matter.",
         {{"printer", described("string", "The printer's name as printed_status lists it.")},
          {"force", described("boolean", "true to change even if a pending Sport-speed request would be lost.")}},
         json::array({"printer"}));
     add("printed_choices", "GET", "/v1/choices",
-        "The printers, filament types and print qualities that can be chosen in printed right now, by name. Read this before "
+        "The printers, filament types and print qualities that can be chosen in PRINT3D right now, by name. Read this before "
         "printed_set_printer, printed_set_filament or printed_set_quality.");
     add("printed_open_model", "POST", "/v1/open",
-        "Opens a 3D model file that is on this computer in printed and puts it on the plate. Takes the full path of an STL, 3MF, STEP or "
+        "Opens a 3D model file that is on this computer in PRINT3D and puts it on the plate. Takes the full path of an STL, 3MF, STEP or "
         "OBJ file. For a model you designed yourself, use printed_make_model instead: it needs no file.",
         {{"path", described("string", "Full path of the model file on this computer.")}}, json::array({"path"}));
     add("printed_make_model", "POST", "/v1/model",
@@ -321,7 +321,7 @@ json tool_list()
     add("printed_arrange", "POST", "/v1/arrange", "Arranges everything on the plate so it fits and nothing overlaps. Slice again afterwards.");
     add("printed_set_printer", "POST", "/v1/printer-preset",
         "Chooses which printer the plate is prepared for, by name from printed_choices. It must be the printer the print will be sent "
-        "to. printed switches the filament and quality to ones that fit it. Slice again afterwards.",
+        "to. PRINT3D switches the filament and quality to ones that fit it. Slice again afterwards.",
         {{"printer", described("string", "One of the printer names in printed_choices.")}}, json::array({"printer"}));
     add("printed_set_filament", "POST", "/v1/filament-preset",
         "Chooses the filament type the plate is sliced for (material and brand profile, which sets temperatures and speeds), by name "
@@ -330,7 +330,7 @@ json tool_list()
          {"number", described("integer", "Optional. Which of the project's filaments to change, counting from 0. Leave out for the first.")}},
         json::array({"filament"}));
     add("printed_set_build_plate", "POST", "/v1/plate",
-        "Chooses the build plate the print is sliced for. It must match the plate that is really on the printer: printed cannot see "
+        "Chooses the build plate the print is sliced for. It must match the plate that is really on the printer: PRINT3D cannot see "
         "the plate's kind for itself, so ask the user if you are not sure. Slice again afterwards.",
         {{"build_plate", described("string", "Textured PEI, Smooth PEI, Cool Plate, Textured Cool Plate, Engineering Plate or Cool Plate SuperTack.")}},
         json::array({"build_plate"}));
@@ -343,13 +343,13 @@ json tool_list()
         {{"on", {{"type", "boolean"}}}, {"kind", {{"type", "string"}, {"enum", json::array({"tree", "normal"})}, {"description", "Optional. tree is the usual choice."}}}},
         json::array({"on"}));
     add("printed_slice", "POST", "/v1/slice",
-        "Slices the current plate with the printer, filament and quality chosen in printed. Slicing takes from seconds to minutes: call "
+        "Slices the current plate with the printer, filament and quality chosen in PRINT3D. Slicing takes from seconds to minutes: call "
         "printed_status until it says the plate is sliced.");
     add("printed_print", "POST", "/v1/print",
         "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build plate, the print "
         "time, and which spool each filament will print from (planned_spools in printed_status: slot, material, colour), say whether "
         "the bed looks clear in printed_camera, and call this only after they say to print. To use a different spool than planned, "
-        "pass spools. printed then sends and starts it with no button to press, unless something is in the way (printer busy or "
+        "pass spools. PRINT3D then sends and starts it with no button to press, unless something is in the way (printer busy or "
         "offline, no matching spool, wrong printer model). Call printed_status a few seconds later and read last_send to tell the user "
         "how it went.",
         {{"spools",
@@ -362,9 +362,9 @@ json tool_list()
         "Stops the print that is running, for good: it cannot be resumed and the part is lost. ALWAYS ask the user first, unless they "
         "have just told you to stop it.", json::object(), json::array(), {{"action", "stop"}});
     add("printed_alerts", "POST", "/v1/printer/alerts",
-        "Clears or ignores the printer's alerts in printed (the alerts are listed in printed_status, each with an id). clear hides one "
+        "Clears or ignores the printer's alerts in PRINT3D (the alerts are listed in printed_status, each with an id). clear hides one "
         "until the printer stops reporting it; ignore hides a minor one for good; clear_all clears every one. This only tidies "
-        "printed: it fixes nothing on the printer, so tell the user what the alert said first.",
+        "PRINT3D: it fixes nothing on the printer, so tell the user what the alert said first.",
         {{"action", {{"type", "string"}, {"enum", json::array({"clear", "ignore", "clear_all"})}}},
          {"id", described("string", "The alert's id from printed_status. Not needed for clear_all.")}},
         json::array({"action"}));
@@ -372,7 +372,7 @@ json tool_list()
         {{"on", described("boolean", "true for on, false for off.")}}, json::array({"on"}));
     add("printed_set_spool_grams", "POST", "/v1/filament/grams",
         "Records how many grams are left on a spool in the user's filament library, for example after they weigh it or tell you. "
-        "Name the spool by the slot it is loaded in. printed counts prints down from this number.",
+        "Name the spool by the slot it is loaded in. PRINT3D counts prints down from this number.",
         {{"slot", described("string", "The slot the spool is loaded in: A1 to A4, or Ext for the holder.")},
          {"grams", described("number", "Grams of filament left on the spool.")}},
         json::array({"slot", "grams"}));
@@ -480,7 +480,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     // Connecting an AI is part of the paid plan: without it the connector is told so in words
     // the AI can pass on.
     if (!plan_allowed() && path.rfind("/v1/", 0) == 0)
-        return fail(402, "Connecting an AI is part of printed Pro, which is not turned on. Open printed, go to Settings, then Your AI.");
+        return fail(402, "Connecting an AI is part of PRINT3D Pro, which is not turned on. Open PRINT3D, go to Settings, then PRINT3D Pro.");
     Answer out;
 
     if (method == "GET" && path == "/v1/status") {
@@ -515,7 +515,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
 
     if (method == "GET" && path == "/v1/camera") {
         if (!PrintedHub::get().has_printer())
-            return fail(409, "No printer is set up in printed yet.");
+            return fail(409, "No printer is set up in PRINT3D yet.");
         // The camera may have been asleep: give it a few seconds to wake.
         PrintedCamera::Frame f = PrintedCamera::get().frame();
         for (int i = 0; i < 12 && !f.jpeg; ++i)
@@ -533,7 +533,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
 #endif
         const std::string jpeg = printed_window_jpeg(main_window);
         if (jpeg.empty())
-            return fail(503, "printed's window is not on screen right now (it may be minimised or on another desktop).");
+            return fail(503, "PRINT3D's window is not on screen right now (it may be minimised or on another desktop).");
         return answer(200, {{"jpeg_base64", wxBase64Encode(jpeg.data(), jpeg.size()).utf8_string()}});
     }
 
@@ -548,7 +548,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (given.empty() || !file.is_absolute())
             return fail(400, "Give the full path of the model file.");
         if (ext != ".stl" && ext != ".3mf" && ext != ".step" && ext != ".stp" && ext != ".obj")
-            return fail(400, "printed opens STL, 3MF, STEP and OBJ files.");
+            return fail(400, "PRINT3D opens STL, 3MF, STEP and OBJ files.");
         if (!fs::is_regular_file(file, ec))
             return fail(404, "There is no file at " + given + ".");
         // A file with questions to ask (an older project, a part outside the plate) holds this open.
@@ -559,10 +559,10 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
             const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
             if (added.empty())
-                return fail(422, "printed could not read that file as a 3D model.");
+                return fail(422, "PRINT3D could not read that file as a 3D model.");
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
         }, out, 90);
-        return ok ? out : fail(503, "printed is asking the user something about that file. Have them answer it in printed.");
+        return ok ? out : fail(503, "PRINT3D is asking the user something about that file. Have them answer it in PRINT3D.");
     }
 
     if (method == "POST" && path == "/v1/model") {
@@ -592,7 +592,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             boost::nowide::ofstream out_file(file.string(), std::ios::trunc | std::ios::binary);
             out_file << content;
             if (!out_file.good())
-                return fail(500, "printed could not keep the model on this computer.");
+                return fail(500, "PRINT3D could not keep the model on this computer.");
         }
         const bool ok = on_gui_wait([file] {
             Plater* p = plater();
@@ -601,11 +601,11 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
             const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
             if (added.empty())
-                return fail(422, "printed could not read that as a 3D model. Check the format: every 'f' line must name corners that exist.");
+                return fail(422, "PRINT3D could not read that as a 3D model. Check the format: every 'f' line must name corners that exist.");
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)},
                                 {"message", "The model is on the plate. Look at it with printed_look before slicing."}});
         }, out, 90);
-        return ok ? out : fail(503, "printed is asking the user something about that model. Have them answer it in printed.");
+        return ok ? out : fail(503, "PRINT3D is asking the user something about that model. Have them answer it in PRINT3D.");
     }
 
     if (method == "POST" && path == "/v1/slice") {
@@ -649,9 +649,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (p == nullptr)
                 return fail(503, BUSY);
             if (!PrintedHub::get().has_printer())
-                return fail(409, "No printer is set up in printed yet. The user adds one on the Printer tab.");
+                return fail(409, "No printer is set up in PRINT3D yet. The user adds one on the Printer tab.");
             if (PrintedHub::get().has_job())
-                return fail(409, "The Send To Printer window is already open in printed, waiting for the user.");
+                return fail(409, "The Send To Printer window is already open in PRINT3D, waiting for the user.");
             const json plate = printed_plate_json(p);
             if (!plate.value("sliced", false))
                 return fail(409, "The plate is not sliced yet. Slice it first.");
@@ -661,7 +661,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
             return answer(200, {{"ok", true},
                                 {"project", plate},
-                                {"message", "printed is sending this to the printer now and will start it, unless something is in "
+                                {"message", "PRINT3D is sending this to the printer now and will start it, unless something is in "
                                             "the way (printer busy or offline, no matching spool, wrong printer model). Check the "
                                             "status in a few seconds: last_send says how it went."}});
         }, out, 20);
@@ -692,7 +692,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                     id = saved.value("id", std::string());
                     ++matches;
                     if (saved.value("live", false))
-                        return answer(200, {{"ok", true}, {"message", name + " is already the printer printed is connected to."}});
+                        return answer(200, {{"ok", true}, {"message", name + " is already the printer PRINT3D is connected to."}});
                 }
             }
             if (matches == 0)
@@ -702,7 +702,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const std::string error = PrintedHub::get().switch_printer(id, force);
             if (!error.empty())
                 return fail(409, error);
-            return answer(200, {{"ok", true}, {"message", "printed is connecting to that printer now. Call printed_status in a few seconds, "
+            return answer(200, {{"ok", true}, {"message", "PRINT3D is connecting to that printer now. Call printed_status in a few seconds, "
                                                          "and slice again before printing: the plate was sliced for the other printer."}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
@@ -737,21 +737,21 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (p == nullptr || tab == nullptr)
                 return fail(503, BUSY);
             if (p->is_background_process_slicing())
-                return fail(409, "printed is slicing. Try again when it has finished.");
+                return fail(409, "PRINT3D is slicing. Try again when it has finished.");
             const json have = choices_json();
             if (!listed(have["printers"], name))
-                return answer(400, {{"error", "There is no printer by that name in printed. Use one of the names in printers."}, {"printers", have["printers"]}});
+                return answer(400, {{"error", "There is no printer by that name in PRINT3D. Use one of the names in printers."}, {"printers", have["printers"]}});
             printed_easy_before_switch();
             const bool switched = tab->select_preset(name);
             if (switched)
                 p->on_config_change(wxGetApp().preset_bundle->full_config());
             printed_easy_after_switch();
             if (!switched)
-                return fail(409, "printed did not switch the printer.");
+                return fail(409, "PRINT3D did not switch the printer.");
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"project", printed_plate_json(p)},
                                 {"message", "Printer set. The filament and quality were switched to ones that fit it. Slice the plate again before printing."}});
         }, out, 30);
-        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
+        return ok ? out : fail(503, "PRINT3D is asking the user something about unsaved settings. Have them answer it in PRINT3D.");
     }
 
     if (method == "POST" && path == "/v1/filament-preset") {
@@ -763,7 +763,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (p == nullptr || tab == nullptr)
                 return fail(503, BUSY);
             if (p->is_background_process_slicing())
-                return fail(409, "printed is slicing. Try again when it has finished.");
+                return fail(409, "PRINT3D is slicing. Try again when it has finished.");
             PresetBundle& bundle = *wxGetApp().preset_bundle;
             const json    have   = choices_json();
             if (!listed(have["filaments"], name))
@@ -775,7 +775,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 return fail(409, error);
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Filament set. Slice the plate again before printing."}});
         }, out, 30);
-        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
+        return ok ? out : fail(503, "PRINT3D is asking the user something about unsaved settings. Have them answer it in PRINT3D.");
     }
 
     if (method == "POST" && path == "/v1/quality") {
@@ -795,10 +795,10 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const bool switched = tab->select_preset(name);
             printed_easy_after_switch(true);
             if (!switched)
-                return fail(409, "printed did not switch the quality.");
+                return fail(409, "PRINT3D did not switch the quality.");
             return answer(200, {{"ok", true}, {"settings", settings_json()}, {"message", "Quality set. Slice the plate again before printing."}});
         }, out, 30);
-        return ok ? out : fail(503, "printed is asking the user something about unsaved settings. Have them answer it in printed.");
+        return ok ? out : fail(503, "PRINT3D is asking the user something about unsaved settings. Have them answer it in PRINT3D.");
     }
 
     if (method == "POST" && path == "/v1/supports") {
@@ -831,7 +831,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (p == nullptr)
                 return fail(503, BUSY);
             if (p->is_background_process_slicing())
-                return fail(409, "printed is slicing. Try again when it has finished.");
+                return fail(409, "PRINT3D is slicing. Try again when it has finished.");
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
             if (clear)
                 p->delete_all_objects_from_model();
@@ -868,7 +868,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     if (method == "POST" && path == "/v1/printer/light")
         return ask_page("POST", "/api/light", json{{"on", data.value("on", true)}}.dump());
 
-    return fail(404, "printed has no such request.");
+    return fail(404, "PRINT3D has no such request.");
 }
 
 std::string PrintedApi::camera_url() const
@@ -931,7 +931,7 @@ json PrintedApi::ai_status()
 std::string PrintedApi::connect_claude()
 {
     if (!plan_allowed())
-        return "Get printed Pro first, then connect.";
+        return "Get PRINT3D Pro first, then connect.";
     try {
         boost::system::error_code ec;
         const fs::path            file = claude_config();
@@ -939,7 +939,7 @@ std::string PrintedApi::connect_claude()
             return "Claude was not found on this computer. Install the Claude desktop app, open it once, then connect.";
         json config;
         if (read_claude_config(file, config) == ConfigRead::Unreadable)
-            return "Claude's settings file could not be read, so printed left it alone.";
+            return "Claude's settings file could not be read, so PRINT3D left it alone.";
         if (fs::exists(file, ec)) {
             // One copy of the file as it was before printed first touched it.
             const fs::path backup = fs::path(file.string() + ".before-printed");
@@ -968,7 +968,7 @@ std::string PrintedApi::disconnect_claude()
         json           config;
         const ConfigRead read = read_claude_config(file, config);
         if (read == ConfigRead::Unreadable)
-            return "Claude's settings file could not be read, so printed left it alone.";
+            return "Claude's settings file could not be read, so PRINT3D left it alone.";
         if (read == ConfigRead::Missing || !has_connector(config))
             return {};
         config["mcpServers"].erase("printed");

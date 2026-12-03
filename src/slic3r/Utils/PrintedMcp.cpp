@@ -59,7 +59,7 @@ struct Reply
     std::string text() const
     {
         if (!reached)
-            return "printed is not open on this computer. Ask the user to open printed, then try again.";
+            return "PRINT3D is not open on this computer. Ask the user to open PRINT3D, then try again.";
         if (body.is_object() && body.contains("error") && body["error"].is_string())
             return body["error"].get<std::string>();
         return body.dump(1);
@@ -111,7 +111,7 @@ Reply call(const std::string& method, const std::string& path, const json& body 
         reply.status  = static_cast<int>(res.result_int());
         reply.body    = json::parse(res.body(), nullptr, false);
         if (reply.body.is_discarded())
-            reply.body = json{{"error", "printed gave an answer that could not be read."}};
+            reply.body = json{{"error", "PRINT3D gave an answer that could not be read."}};
     } catch (const std::exception&) {
         reply.reached = false;
     }
@@ -143,7 +143,7 @@ json load_tools()
         return j["tools"];
     // printed has never been opened on this computer: one tool, which says so when called.
     return json::array({{{"name", "printed_status"},
-                         {"description", "What printed and the user's 3D printer are doing right now. printed must be open on this computer."},
+                         {"description", "What PRINT3D and the user's 3D printer are doing right now. PRINT3D must be open on this computer."},
                          {"inputSchema", {{"type", "object"}, {"properties", json::object()}, {"required", json::array()}}},
                          {"method", "GET"},
                          {"path", "/v1/status"}}});
@@ -186,7 +186,7 @@ json run_tool(const std::string& name, const json& args)
             return {{"content", json::array({{{"type", "image"}, {"data", r.body[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
         return text_result(r.text(), !r.ok());
     }
-    return text_result("printed has no tool called " + name + ".", true);
+    return text_result("PRINT3D has no tool called " + name + ".", true);
 }
 
 std::mutex g_out;
@@ -240,7 +240,7 @@ int printed_mcp_main()
                           {"capabilities", {{"tools", {{"listChanged", true}}}}},
                           {"serverInfo", {{"name", "printed"}, {"version", "1"}}},
                           {"instructions",
-                           "printed is the user's 3D printing app: slicer, printer control and filament library. Starting a "
+                           "PRINT3D is the user's 3D printing app: slicer, printer control and filament library. Starting a "
                            "print: ask the user in chat first, every time. Their go-ahead is the confirmation."}};
             } else if (method == "ping") {
                 result = json::object();

@@ -418,7 +418,7 @@ wxString WipingDialog::BuildTextObjStr(bool multi_language)
     const std::string extruder_name_1 = DevPrinterConfigUtil::get_toolhead_display_name(pt, MAIN_EXTRUDER_ID, ToolHeadComponent::Extruder, ToolHeadNameCase::SentenceCase);
 
     if (multi_language) {
-        auto_flush_tip = _L("printed would re-calculate your flushing volumes everytime the filaments color changed or filaments changed. You could disable the auto-calculate in printed > Preferences");
+        auto_flush_tip = _L("PRINT3D would re-calculate your flushing volumes everytime the filaments color changed or filaments changed. You could disable the auto-calculate in PRINT3D > Preferences");
         volume_desp_panel = _L("Flushing volume (mm³) for each filament pair.");
         volume_range_panel = wxString::Format(_L("Suggestion: Flushing Volume in range [%d, %d]"), 0, 700);
         multiplier_range_panel = wxString::Format(_L("The multiplier should be in range [%.2f, %.2f]."), 0., 3.);
@@ -429,7 +429,7 @@ wxString WipingDialog::BuildTextObjStr(bool multi_language)
         ok_btn_label = _L("OK");
         cancel_btn_label = _L("Cancel");
     } else {
-        auto_flush_tip = "printed would re-calculate your flushing volumes everytime the filaments color changed or filaments changed. You could disable the auto-calculate in printed > Preferences";
+        auto_flush_tip = "PRINT3D would re-calculate your flushing volumes everytime the filaments color changed or filaments changed. You could disable the auto-calculate in PRINT3D > Preferences";
         volume_desp_panel = wxString::FromUTF8("Flushing volume (mm³) for each filament pair.");
         volume_range_panel = wxString::Format("Suggestion: Flushing Volume in range [%d, %d]", 0, 700);
         multiplier_range_panel = wxString::Format("The multiplier should be in range [%.2f, %.2f].", 0., 3.);
