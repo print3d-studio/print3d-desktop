@@ -88,8 +88,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .signin #si-c{font-family:Michroma,sans-serif;font-size:18px;letter-spacing:.3em}
 .signin .btn{align-self:stretch;justify-content:center;height:42px;font-size:14.5px}
 .lnk{font-size:12px;color:#6EF09A;cursor:pointer}
-.member{align-self:stretch;margin-top:6px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.10);display:flex;flex-direction:column;align-items:center;gap:10px}
-.member>.btn{height:38px;padding:0 26px;font-size:13.5px}
+.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(3,4,5,0.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.modal .sheet{width:340px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(160deg,rgba(38,41,43,0.98),rgba(18,20,21,0.98))}
+.modal .sheet h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.08em}
+.modal .signin{width:100%}.modal .signin .d{font-size:12.5px;color:var(--mu);text-align:center;line-height:1.5;text-wrap:balance}
+.modal #pro-msg{font-size:12px;text-align:center;max-width:270px;line-height:1.5}
 #pro-msg{color:#FFB4AC}#pro-msg.ok{color:var(--mu)}
 .row input.nm{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:14px;padding:0 10px;outline:none;width:260px;margin-top:4px;-webkit-user-select:text;user-select:text}
 .btn.off{opacity:.4;cursor:default}
@@ -180,8 +183,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
             <div role="button" tabindex="0" class="lnk" data-act="si-back">Use a different email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
-          <div class="member" id="si-slot"><div class="d" id="pro-have-d">Already a member?</div>
-            <div role="button" tabindex="0" class="btn" id="pro-have" data-act="si-open">Sign In</div></div>
+          <div role="button" tabindex="0" class="lnk" id="pro-have" data-act="si-open">Already have Pro? Sign In</div>
           <div class="d hide" id="pro-msg"></div>
         </div>
         <div class="plus"><div class="lf"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
@@ -235,6 +237,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       </div>
     </div>
   </div>
+<div class="modal hide" id="si-modal"><div class="glass sheet" id="si-slot"><h2>SIGN IN</h2></div></div>
 </div>
 <script>
 (function(){
@@ -367,14 +370,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("si-email").classList.toggle("hide", step !== "email"); $("si-code").classList.toggle("hide", step !== "code");
     $("pro-get").classList.toggle("off", !!(ac.busy || ac.waiting));
     $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
-    // Signing in (a member already) happens in its own area under the offer; starting a
-    // trial asks for the email in place of the button.
-    var own = !!step && !wantPlan, slot = own ? $("si-slot") : $("pro-offer"), before = own ? null : $("pro-get");
-    ["si-email", "si-code"].forEach(function(id){ var el = $(id); if (el.parentNode !== slot) slot.insertBefore(el, before); });
+    // A member signing in does it in a small window over the page; starting a trial asks for
+    // the email in place of the button.
+    var own = !!step && !wantPlan, slot = own ? $("si-slot") : $("pro-offer");
+    ["si-email", "si-code", "pro-msg"].forEach(function(id){ var el = $(id); if (el.parentNode !== slot) slot.insertBefore(el, own || id === "pro-msg" ? null : $("pro-get")); });
+    $("si-modal").classList.toggle("hide", !own);
+    document.querySelector('[data-act="si-cancel"]').textContent = own ? "Cancel" : "Back";
     $("pro-get").classList.toggle("hide", !!step && !own); $("pro-after").classList.toggle("hide", (!!step && !own) || !trial);
-    $("si-slot").classList.toggle("hide", (!!step && !own) || !!ac.signed_in);
-    $("pro-have").classList.toggle("hide", own); $("pro-have-d").classList.toggle("hide", own);
-    $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Sign in with your email. We send you a code.";
+    $("pro-have").classList.toggle("hide", (!!step && !own) || !!ac.signed_in);
+    $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Enter your email and we will send you a code.";
     $("pro-after").textContent = "After the 7-day free trial, you'll be billed " + price + "/month.";
     $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
     // The plan as Stripe has it, or the plain line when Pro was turned on before billing opened.
