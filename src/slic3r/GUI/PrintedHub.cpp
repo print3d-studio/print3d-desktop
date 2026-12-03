@@ -634,6 +634,10 @@ void PrintedHub::on_message(const std::string& text)
                 mine["slots"][slot] = data["spool"];
             } else
                 mine["slots"].erase(slot);
+            // What that printer read in the slot under the last spool says nothing about this
+            // one: the next report from it is the one to hold the new match to.
+            if (mine.contains("snap") && mine["snap"].is_object())
+                mine["snap"].erase(slot);
             other["store"]["slots"] = mine.dump();
             save();
             broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
