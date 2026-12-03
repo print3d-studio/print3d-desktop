@@ -65,8 +65,14 @@
     var out = ((s && s.ams) || []).filter(function (a) { return /^A[1-4]$/.test(a.slot); }).map(function (a) {
       return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain, nozzle: two ? 1 : 0 };
     });
-    if (two) s.exts.forEach(function (e) {
-      if ((e.unit === 254 || e.unit === 255) && e.type) out.push({ n: e.unit, slot: e.unit === 254 ? "EXT L" : "EXT R", type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });
+    // Only an external spool that is really in a nozzle: the printer keeps describing a
+    // position long after its spool has gone. Shown as plain "EXT" when there is just one.
+    var live = two ? s.exts.filter(function (e) {
+      return (e.unit === 254 || e.unit === 255) && e.type && (s.nozzles || []).some(function (n) { return n.feed && n.feed.name === "Ext" && n.feed.unit === e.unit; });
+    }) : [];
+    live.forEach(function (e) {
+      var name = e.unit === 254 ? "EXT L" : "EXT R";
+      out.push({ n: e.unit, slot: name, label: live.length > 1 ? name : "EXT", ext: true, type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });
     });
     return out;
   }

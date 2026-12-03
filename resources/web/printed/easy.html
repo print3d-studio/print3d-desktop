@@ -42,6 +42,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
 .slot .sw{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.22)}
 .slot .a{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.08em}.slot.on .a{color:var(--gr)}
 .slot .t{font-size:11px;color:var(--mu)}
+.slots.ext{display:flex;justify-content:center}#eslots{margin-top:8px}.slots.ext .slot{width:calc((100% - 24px) / 4)}
+.opt.off{opacity:.38;cursor:default;position:relative}.opt.off:hover{opacity:1;color:var(--dim);border-color:var(--hl)}
+.opt.off:hover::after{content:attr(data-tip);position:absolute;right:0;bottom:46px;width:230px;padding:10px 12px;border-radius:13px;background:#15181A;border:1px solid var(--hl2);box-shadow:0 14px 34px rgba(0,0,0,0.6);font-size:12.5px;font-weight:400;line-height:1.45;color:#D0D4D7;white-space:normal;text-align:left;text-wrap:balance;z-index:21}
 .note{font-size:13px;color:var(--mu);line-height:1.5;margin-top:10px;text-wrap:balance}
 /* easy / expert */
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:17px;background:var(--sunk);border:1px solid var(--hl)}
@@ -118,6 +121,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   <div class="glass card">
     <div class="lab" id="fl">Filament</div>
     <div class="slots" id="slots"></div>
+    <div class="slots ext hide" id="eslots"></div>
     <div class="note hide" id="fnote"></div>
   </div>
 
@@ -126,7 +130,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     <div class="pick" style="margin-top:14px"><div class="q">How should it look?<span role="button" tabindex="0" class="why" data-why="look" aria-label="What the choices mean">?</span><div class="pop" id="why-look"><p><b>Prototype:</b> Thicker layers you can see. Good for checking size and fit. <span class="g">Faster.</span></p><p><b>Balanced:</b> Clean and sharp for most prints.</p><p><b>Perfect Detail:</b> Very thin layers for small details and smooth curves. <span class="o">Takes longer.</span></p></div></div>
       <div class="seg c3" data-group="look"><div role="button" tabindex="0" class="opt" data-v="test">Prototype</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="perfect">Perfect Detail</div></div></div>
     <div class="pick"><div class="q">How fast do you need it?<span role="button" tabindex="0" class="why" data-why="speed" aria-label="What the choices mean">?</span><div class="pop" id="why-speed"><p><b>ASAP:</b> Prints in Sport mode. Best for quick tests and simple shapes. <span class="g">Faster.</span></p><p><b>Balanced:</b> A steady pace for everyday prints.</p><p><b>Take Your Time:</b> Slower moves for cleaner walls and crisp small features. <span class="o">Takes longer.</span></p></div></div>
-      <div class="seg c3" data-group="speed"><div role="button" tabindex="0" class="opt" data-v="fast">ASAP</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="norush">Take Your Time</div></div></div>
+      <div class="seg c3" data-group="speed"><div role="button" tabindex="0" class="opt" data-v="fast">ASAP</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="norush" data-tip="Prototype is built for speed. Pick Balanced or Perfect Detail to slow down.">Take Your Time</div></div></div>
     <div class="pick"><div class="q">How strong does it need to be?<span role="button" tabindex="0" class="why" data-why="strong" aria-label="What the choices mean">?</span><div class="pop" id="why-strong"><p><b>Light Use:</b> Thin walls and a light inside. Fine for decor, art and small hooks. <span class="g">Uses less filament.</span></p><p><b>Balanced:</b> Solid enough for everyday parts.</p><p><b>Heavy Duty:</b> Thick walls and a dense inside for parts that hold weight. <span class="o">Uses more filament.</span></p></div></div>
       <div class="seg c3" data-group="strong"><div role="button" tabindex="0" class="opt" data-v="display">Light Use</div><div role="button" tabindex="0" class="opt on" data-v="balanced">Balanced</div><div role="button" tabindex="0" class="opt" data-v="extra">Heavy Duty</div></div></div>
     <div class="pick"><div class="q">Does any part hang in mid-air?<span role="button" tabindex="0" class="why" data-why="supports" aria-label="What the choices mean">?</span><div class="pop" id="why-supports"><p><b>No:</b> Prints the model as it is.</p><p><b>Yes:</b> Adds supports under anything sticking out over air. Snap them off after. <span class="o">Takes longer.</span></p></div></div>
@@ -179,9 +183,16 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     var slots = P3DBridge.spools.slots(s), key = JSON.stringify([slots, choice.slot, s.ext, s.connected]);
     if (key === last) return; last = key;
     if (choice.slot === null && slots.length) choice.slot = slots[0].n;
-    $("slots").innerHTML = slots.map(function(x){
-      return '<div role="button" tabindex="0" class="slot' + (x.n === choice.slot ? " on" : "") + '" data-slot="' + x.n + '" aria-label="Print with slot ' + x.slot + " " + esc(x.type) + '"><span class="sw" style="background:' + safe(x.color) + '"></span><span class="a">' + x.slot + '</span><span class="t">' + esc(x.type) + '</span></div>';
-    }).join("");
+    function tile(x){
+      var nm = x.label || x.slot;
+      return '<div role="button" tabindex="0" class="slot' + (x.n === choice.slot ? " on" : "") + '" data-slot="' + x.n + '" aria-label="Print with slot ' + nm + " " + esc(x.type) + '"><span class="sw" style="background:' + safe(x.color) + '"></span><span class="a">' + nm + '</span><span class="t">' + esc(x.type) + '</span></div>';
+    }
+    // The filament box's slots in a row of four; external spools centred on a row of their own.
+    var box = slots.filter(function(x){ return !x.ext; }), out = slots.filter(function(x){ return x.ext; });
+    $("slots").innerHTML = (box.length ? box : out).map(tile).join("");
+    $("slots").classList.toggle("ext", !box.length);
+    $("eslots").innerHTML = box.length ? out.map(tile).join("") : "";
+    $("eslots").classList.toggle("hide", !(box.length && out.length));
     $("slots").classList.toggle("hide", !slots.length);
     $("fnote").classList.toggle("hide", !!slots.length);
     $("fnote").textContent = !s.connected ? "Connect your printer to see what is loaded." : s.ext ? "Prints with the " + s.ext.type + " spool on the printer." : "Prints with the spool loaded on the printer.";
@@ -260,13 +271,16 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       var all = document.querySelectorAll('[data-group="' + g + '"] .opt');
       for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-v") === choice[g]);
     });
+    // Prototype is one fixed, quick profile: Take Your Time has nothing to slow down there.
+    var slow = document.querySelector('[data-group="speed"] [data-v="norush"]');
+    slow.classList.toggle("off", choice.look === "test");
     var pl = document.querySelectorAll("#plates .opt");
     for (var j = 0; j < pl.length; j++) pl[j].classList.toggle("on", pl[j].getAttribute("data-plate") === choice.plate);
   }
   // What the app has chosen (plate, the three answers, the spool, the last slice), so the
   // panel always shows the truth. A click is not overwritten by an answer already on its way.
   function clock(sec){ sec = Math.max(0, Math.round(sec || 0)); var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); if (m === 60) { h += 1; m = 0; } return h ? h + "h " + m + "m" : Math.max(1, m) + "m"; }
-  var tipSet = false, colourSent = false;
+  var tipSet = false, colourSent = false, speedPicked = false;
   window.P3DEasy = function(m){
     if (!m || Date.now() - lastSet < 700) return;
     choice.plate = /textured pei/i.test(m.plate || "") ? "Textured PEI" : /smooth pei/i.test(m.plate || "") ? "Smooth PEI" : "";
@@ -354,7 +368,12 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     for (pi = 0; pi < pops.length; pi++) pops[pi].classList.remove("on");
     if (w) { if (!wasOn) { w.classList.add("on"); $("why-" + w.getAttribute("data-why")).classList.add("on"); } return; }
     var o = e.target.closest("[data-group] .opt");
-    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v"); choice[g] = v; lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: g, value: v}); return; }
+    if (o && o.classList.contains("off")) return;
+    if (o) { var g = o.parentNode.getAttribute("data-group"), v = o.getAttribute("data-v");
+      if (g === "speed") speedPicked = true;
+      // Prototype goes with ASAP, unless the speed was chosen by hand (Take Your Time cannot stay).
+      if (g === "look" && v === "test" && choice.speed !== "fast" && (!speedPicked || choice.speed === "norush")) { choice.speed = "fast"; P3DBridge.post("printed_easy", {set: "speed", value: "fast"}); }
+      choice[g] = v; lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: g, value: v}); return; }
     var p = e.target.closest("[data-plate]");
     if (p) { choice.plate = p.getAttribute("data-plate"); lastSet = Date.now(); showChoice(); P3DBridge.post("printed_easy", {set: "plate", value: choice.plate}); return; }
     var sl = e.target.closest("[data-slot]");

@@ -209,13 +209,13 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       fils.forEach(function(f){
         var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0];
         var sub = grams(f.grams), cls = "d";
-        if (sel && kind(sel.type) !== kind(f.type)) { sub = "Sliced for " + (f.type || "another material") + ". " + sel.slot + " holds " + sel.type + "."; cls = "d warn"; }
+        if (sel && kind(sel.type) !== kind(f.type)) { sub = "Sliced for " + (f.type || "another material") + ". " + (sel.label || sel.slot) + " holds " + sel.type + "."; cls = "d warn"; }
         html += '<div class="row"><span class="sw" title="Spool" style="background:radial-gradient(circle,#0c0d0e 0 4.5px,rgba(255,255,255,0.4) 4.5px 5.5px,' + css(sel ? sel.color : f.color) + ' 6px)"></span><div style="min-width:0"><div class="t">' + esc(f.type || "Filament") + '</div><div class="' + cls + '">' + esc(sub) + '</div></div>';
         if (slots.length) {
           html += '<div class="slots">';
           // only the spools on the nozzle this filament was sliced for
           reach(f, slots).forEach(function(x){
-            html += '<div role="button" tabindex="0" class="slot' + (x.n === picks[f.index] ? " on" : "") + '" data-f="' + f.index + '" data-s="' + x.n + '" aria-label="Use slot ' + x.slot + " " + esc(x.type) + '"><i style="background:' + css(x.color) + '"></i>' + x.slot + '</div>';
+            html += '<div role="button" tabindex="0" class="slot' + (x.n === picks[f.index] ? " on" : "") + '" data-f="' + f.index + '" data-s="' + x.n + '" aria-label="Use slot ' + x.slot + " " + esc(x.type) + '"><i style="background:' + css(x.color) + '"></i>' + (x.label || x.slot) + '</div>';
           });
           html += '</div>';
         }
