@@ -604,7 +604,9 @@
       n.active = (activeId !== null && out.nozzles.length > 1) ? (n.id === activeId) : !!n.target;
       n.feed = null;
       var sn = n.snow; delete n.snow;
-      if (Number.isInteger(sn) && sn !== 65535) {
+      // A nozzle names a source even when nothing is in it (the last one chosen); where the
+      // printer says it feels no filament there, nothing is loaded.
+      if (Number.isInteger(sn) && sn !== 65535 && n.has_filament !== false) {
         var unit = sn >> 8, tray = sn & 0xFF;
         if (unit >= 254) {
           // 254 and 255 are the two external spool positions
