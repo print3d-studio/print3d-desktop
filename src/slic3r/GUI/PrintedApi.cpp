@@ -222,7 +222,7 @@ bool has_connector(const json& config)
 bool flag(const char* key) { return wxGetApp().app_config->get(key) == "1"; }
 void set_flag(const char* key, bool on) { wxGetApp().app_config->set(key, on ? "1" : "0"); }
 constexpr const char* WANT_CLAUDE = "printed_ai_claude";
-constexpr const char* PLAN_ON     = "printed_plan_beta";
+constexpr const char* PLAN_ON     = "printed_pro";
 
 Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
 
@@ -470,7 +470,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     // Connecting an AI is part of the paid plan: without it the connector is told so in words
     // the AI can pass on.
     if (!plan_allowed() && path.rfind("/v1/", 0) == 0)
-        return fail(402, "printed's AI connection is not turned on. Open printed, go to Settings, then Your AI, and start the plan.");
+        return fail(402, "Connecting an AI is part of printed Pro, which is not turned on. Open printed, go to Settings, then Your AI.");
     Answer out;
 
     if (method == "GET" && path == "/v1/status") {
@@ -834,10 +834,10 @@ std::string PrintedApi::camera_url() const
 
 bool PrintedApi::plan_allowed() const { return !printed_paid_gate || m_plan_ok.load(); }
 
-void PrintedApi::start_plan()
+void PrintedApi::start_plan(bool on)
 {
-    set_flag(PLAN_ON, true);
-    m_plan_ok = true;
+    set_flag(PLAN_ON, on);
+    m_plan_ok = on;
 }
 
 // GUI thread. Besides reporting, this keeps the connection the user made: when printed's entry
@@ -883,7 +883,7 @@ json PrintedApi::ai_status()
 std::string PrintedApi::connect_claude()
 {
     if (!plan_allowed())
-        return "Start the plan first, then connect.";
+        return "Get printed Pro first, then connect.";
     try {
         boost::system::error_code ec;
         const fs::path            file = claude_config();

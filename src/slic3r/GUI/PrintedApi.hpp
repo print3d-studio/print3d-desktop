@@ -50,10 +50,10 @@ public:
     // claude_restored, plan: {gate, allowed, price, beta_price}}. Puts printed's entry back in
     // Claude's settings file when the user connected and it has gone. GUI thread.
     nlohmann::json ai_status();
-    // The paid plan covers connecting an AI. Until accounts exist it is started on this
+    // printed Pro covers connecting an AI. Until accounts exist it is started on this
     // computer alone (PrintedPolicy.hpp).
     bool plan_allowed() const;
-    void start_plan();
+    void start_plan(bool on);
     // Adds or removes printed's connector in Claude Desktop's own settings file. Returns an
     // error to show, or an empty string.
     std::string connect_claude();

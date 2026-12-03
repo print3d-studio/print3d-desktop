@@ -653,10 +653,10 @@ void PrintedHub::on_message(const std::string& text)
             m_asked.erase(it);
             done(data.value("status", 500), text_of(data, "body"));
         }
-    } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect" || command == "printed_plan_start") {
+    } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect" || command == "printed_plan_start" || command == "printed_plan_stop") {
         std::string error;
-        if (command == "printed_plan_start")
-            PrintedApi::get().start_plan();
+        if (command == "printed_plan_start" || command == "printed_plan_stop")
+            PrintedApi::get().start_plan(command == "printed_plan_start");
         if (command == "printed_ai_connect")
             error = PrintedApi::get().connect_claude();
         else if (command == "printed_ai_disconnect")

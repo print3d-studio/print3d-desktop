@@ -54,18 +54,21 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 #pothers:empty{display:none}
 .pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
 .away{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-size:12.5px;color:var(--mu);text-align:center}
-.plan{display:flex;align-items:center;gap:26px;margin:2px 0 12px;padding:16px 18px;border-radius:16px;background:var(--sunk);border:1px solid rgba(91,227,138,0.45)}
-.plan-l{flex:none}.plan-m{min-width:0;flex:1}.plan-r{flex:none;display:flex;gap:8px;align-items:center}
-.plan .price{display:flex;align-items:baseline;gap:8px;margin-top:9px}.plan .price b{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;line-height:1}.plan .price span{font-size:12.5px;color:var(--mu)}
-.plan .d{font-size:12px;color:var(--mu);margin-top:7px}
-.plan .inc{display:flex;align-items:center;gap:9px;font-size:13.5px;padding:3px 0}.plan .inc svg{color:var(--gr);flex:none}
+.pro{display:flex;align-items:center;gap:30px;padding:18px 20px}
+.pro.need{border-color:rgba(91,227,138,0.45)}
+.pro-l{flex:none}.pro-m{min-width:0;flex:1}.pro-r{flex:none;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.pro-r .on{display:flex;gap:8px;align-items:center}
+.pro .price{display:flex;align-items:baseline;gap:8px;margin-top:10px}.pro .price b{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;line-height:1}.pro .price span{font-size:12.5px;color:var(--mu)}
+.pro .d{font-size:12px;color:var(--mu);margin-top:8px}.pro-r .d{margin-top:0}
+.pro .inc{display:flex;align-items:center;gap:9px;font-size:13.5px;padding:4px 0}.pro .inc svg{color:var(--gr);flex:none}
+.btn.off{opacity:.4;cursor:default}
 .star{font-size:12px;color:var(--dim);padding-top:11px;border-top:1px solid rgba(255,255,255,0.07)}
-.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
-.stp{border-radius:16px;background:var(--sunk);border:1px solid var(--hl);padding:13px 13px 14px}
-.stp b{width:22px;height:22px;border-radius:50%;background:rgba(91,227,138,0.14);color:var(--gr);display:grid;place-items:center;font-size:12px;font-weight:600}
-.stp .t{font-size:13.5px;font-weight:600;margin-top:10px;text-wrap:balance}.stp .d{font-size:12px;color:var(--mu);margin-top:4px;line-height:1.4;text-wrap:balance}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.stp{border-radius:16px;background:var(--sunk);border:1px solid var(--hl);padding:12px 14px;display:flex;align-items:center;gap:11px}
+.stp b{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(91,227,138,0.14);color:var(--gr);display:grid;place-items:center;font-size:12px;font-weight:600}
+.stp .t{font-size:13.5px;font-weight:600}.stp .d{font-size:12px;color:var(--mu);margin-top:4px;line-height:1.4;text-wrap:balance}
 .says{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
-.say{border-radius:13px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);padding:11px 14px;font-size:13.5px;color:#D0D4D7}
+.say{border-radius:13px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);padding:9px 14px;font-size:13.5px;color:#D0D4D7}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
 .hide{display:none!important}
 </style>
@@ -81,44 +84,46 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   </div>
   <div class="main">
     <div class="pg" id="pg-ai">
-      <div><h1>YOUR AI</h1><div class="lead">Use the AI app you already have. Tell it what to make and it does the rest in printed.</div></div>
+      <div><h1>YOUR AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
+      <div class="glass card pro" id="pro">
+        <div class="pro-l">
+          <div class="lab">printed Pro</div>
+          <div class="price"><b id="pro-price">$9.99</b><span>a month</span></div>
+          <div class="d">printed is free. Pro is for the extras.</div>
+        </div>
+        <div class="pro-m">
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Connect your AI app to printed</div>
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Control your printer from your phone, away from home <span class="badge">Coming soon</span></div>
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Watch the camera from your phone, away from home <span class="badge">Coming soon</span></div>
+        </div>
+        <div class="pro-r">
+          <div role="button" tabindex="0" class="btn green hide" id="pro-get" data-act="plan-start">Get printed Pro</div>
+          <div class="on hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span><div role="button" tabindex="0" class="btn" data-act="plan-stop">Turn Off</div></div>
+          <div class="d hide" id="pro-note">Sign-up is not open yet. Nothing is charged.</div>
+        </div>
+      </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Connect Your AI</div>
         <div class="row"><div><div class="t">Claude</div><div class="d" id="ai-d">The Claude desktop app on this computer.</div></div>
           <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
-        <div class="plan hide" id="plan">
-          <div class="plan-l">
-            <div class="lab" style="color:#6EF09A">Early Beta Price</div>
-            <div class="price"><b id="plan-beta">$4.99</b><span>a month</span></div>
-            <div class="d" id="plan-reg">Regular price $9.99 a month.</div>
-          </div>
-          <div class="plan-m">
-            <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Connect your AI app to printed</div>
-            <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Remote control and camera from your phone <span class="badge">Coming soon</span></div>
-            <div class="d" style="margin-top:8px">Sign-up is not open yet, so nothing is charged today.</div>
-          </div>
-          <div class="plan-r"><div role="button" tabindex="0" class="btn green" data-act="plan-start">Start Early Beta</div><div role="button" tabindex="0" class="btn" data-act="plan-close">Not Now</div></div>
-        </div>
         <div class="row"><div><div class="t">Another AI App</div><div class="d" id="ai-other-d">For a desktop AI app that can use tools on your computer. Copy printed's setup and paste it into that app's settings.</div></div>
           <div class="r"><div role="button" tabindex="0" class="btn" id="ai-copy" data-act="ai-copy">Copy Setup</div></div></div>
         <div class="star">*Your AI app must be a desktop app. Web and phone apps will not work.</div>
       </div>
-      <div class="glass card"><div class="lab">How It Works</div>
+      <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep printed open. Your AI asks before every print.</div></div>
         <div class="steps">
-          <div class="stp"><b>1</b><div class="t">Connect</div><div class="d">Then quit Claude and open it again.</div></div>
-          <div class="stp"><b>2</b><div class="t">Open printed</div><div class="d">Keep it open while your AI works.</div></div>
-          <div class="stp"><b>3</b><div class="t">Start a new chat and ask</div><div class="d">Ask in your AI app, not here.</div></div>
-          <div class="stp"><b>4</b><div class="t">Click Allow</div><div class="d">Your AI asks before it uses printed.</div></div>
-          <div class="stp"><b>5</b><div class="t">Say yes to print</div><div class="d">It asks in chat before every print.</div></div>
+          <div class="stp"><b>1</b><div class="t">Press Connect</div></div>
+          <div class="stp"><b>2</b><div class="t">Reopen your AI app</div></div>
+          <div class="stp"><b>3</b><div class="t">Tell it what to make</div></div>
         </div>
       </div>
       <div class="glass card fill"><div class="lab">Try Saying</div>
         <div class="says">
-          <div class="say">What is my printer doing right now?</div>
-          <div class="say">Show me the camera.</div>
-          <div class="say">How much filament do I have left?</div>
-          <div class="say">Open the model in my Downloads folder and slice it.</div>
-          <div class="say">Make me a hook for a picture frame.</div>
-          <div class="say">Print it in the black PLA.</div>
+          <div class="say">Make me a picture frame for a 5 x 7 photo.</div>
+          <div class="say">I need a hook to hang headphones under my desk.</div>
+          <div class="say">Design a stand that holds my phone sideways.</div>
+          <div class="say">Make a clip that keeps a charging cable on my desk.</div>
+          <div class="say">Make a small tray for my keys and coins.</div>
+          <div class="say">It looks good. Print it in black.</div>
         </div>
       </div>
     </div>
@@ -207,31 +212,32 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
   function done(){ mode = ""; editing = ""; last = ""; lastOthers = ""; drawPrinter(); }
-  var aiNote = "", planOpen = false, planFor = "";
-  function money(v){ return "$" + v; }
+  var aiNote = "", planFor = "";
+  function locked(){ var a = (P3DBridge.ai && P3DBridge.ai()) || null; return !!(a && a.plan && a.plan.gate && !a.plan.allowed); }
   function showAi(){
-    var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected);
-    var locked = !!(a && a.plan && a.plan.gate && !a.plan.allowed);
-    if (!locked) planOpen = false;
+    var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
+    // printed Pro: what it covers, and Get (the one green button while it is off) or On.
+    $("pro").classList.toggle("hide", !gate);
+    $("pro").classList.toggle("need", lock);
+    $("pro-get").classList.toggle("hide", !lock); $("pro-note").classList.toggle("hide", !lock);
+    $("pro-on").classList.toggle("hide", lock);
+    if (a && a.plan) $("pro-price").textContent = "$" + a.plan.price;
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
-    // One green button at a time: with the plan showing, its own button is the one.
-    $("ai-connect").classList.toggle("hide", !a || on || planOpen);
-    $("plan").classList.toggle("hide", !planOpen);
-    if (a && a.plan) { $("plan-beta").textContent = money(a.plan.beta_price); $("plan-reg").textContent = "Regular price " + money(a.plan.price) + " a month."; }
+    var c = $("ai-connect");
+    c.classList.toggle("hide", !a || on);
+    // Without Pro, Connect and Copy Setup are there but dimmed, and not green.
+    c.classList.toggle("green", !lock); c.classList.toggle("off", lock); $("ai-copy").classList.toggle("off", lock);
     var d = $("ai-d");
-    d.textContent = aiNote || (on ? "Connected. Ask Claude what printed is doing." : "The Claude desktop app on this computer.");
+    d.textContent = aiNote || (on ? "Connected. Open Claude and tell it what to make." : lock ? "Comes with printed Pro." : "The Claude desktop app on this computer.");
     d.style.color = /could not|not found/.test(aiNote) ? "#FFB4AC" : "";
   }
   window.P3DAi = function(m){
     if (m.error) aiNote = m.error;
     else if (m.changed) aiNote = m.ai && m.ai.claude_connected ? "Connected. Quit Claude and open it again to finish." : "";
     else if (m.ai && m.ai.claude_restored) aiNote = "Connected again. Quit Claude and open it again to finish.";
-    // The plan was just started for a button the user had pressed: carry that press out.
-    if (planFor && m.ai && m.ai.plan && m.ai.plan.allowed) { var f = planFor; planFor = ""; planOpen = false; if (f === "connect") P3DBridge.post("printed_ai_connect", {app: "claude"}); else copySetup(); }
     showAi();
   };
-  function locked(){ var a = (P3DBridge.ai && P3DBridge.ai()) || null; return !!(a && a.plan && a.plan.gate && !a.plan.allowed); }
   function copySetup(){ P3DBridge.post("printed_ai_copy", {}); var cb = $("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
   function showPrefs(local){
     var p = (P3DBridge.prefs && P3DBridge.prefs()) || {};
@@ -268,10 +274,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (act === "forget-other") { if (a.getAttribute("data-sure")) P3DBridge.post("printed_forget", {id: a.getAttribute("data-id")}); else { a.setAttribute("data-sure", "1"); a.textContent = "Forget For Good"; } }
     else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (!(isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0)) done(); else if (editing) { P3DBridge.post("printed_other_totals", {id: editing, hours: th, prints: tp}); done(); } else fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); }
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
-    else if (act === "ai-connect") { if (locked()) { planOpen = true; planFor = "connect"; showAi(); } else P3DBridge.post("printed_ai_connect", {app: "claude"}); }
-    else if (act === "ai-copy") { if (locked()) { planOpen = true; planFor = "copy"; showAi(); } else copySetup(); }
+    else if (act === "ai-connect") { if (!locked()) P3DBridge.post("printed_ai_connect", {app: "claude"}); }
+    else if (act === "ai-copy") { if (!locked()) copySetup(); }
     else if (act === "plan-start") P3DBridge.post("printed_plan_start", {});
-    else if (act === "plan-close") { planOpen = false; planFor = ""; showAi(); }
+    else if (act === "plan-stop") P3DBridge.post("printed_plan_stop", {});
     else if (act === "ai-disconnect") P3DBridge.post("printed_ai_disconnect", {app: "claude"});
     else if (act === "addprinter") P3DBridge.post("printed_open_tab", {id:"printer"});
     else if (act === "prefs") P3DBridge.post("printed_open_prefs");
