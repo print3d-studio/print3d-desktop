@@ -89,10 +89,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .signin .btn{align-self:stretch;justify-content:center;height:42px;font-size:14.5px}
 .lnk{font-size:12px;color:#6EF09A;cursor:pointer}
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(3,4,5,0.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.modal .sheet{width:340px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(160deg,rgba(38,41,43,0.98),rgba(18,20,21,0.98))}
+.modal .sheet{width:372px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(160deg,rgba(38,41,43,0.98),rgba(18,20,21,0.98))}
 .modal .sheet h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.08em}
 .modal .signin{width:100%}.modal .signin .d{font-size:12.5px;color:var(--mu);text-align:center;line-height:1.5;text-wrap:balance}
-.modal #pro-msg{font-size:12px;text-align:center;max-width:270px;line-height:1.5}
+.modal #pro-msg{font-size:12.5px;text-align:center;max-width:310px;line-height:1.5;text-wrap:balance}
 #pro-msg{color:#FFB4AC}#pro-msg.ok{color:var(--mu)}
 .row input.nm{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:14px;padding:0 10px;outline:none;width:260px;margin-top:4px;-webkit-user-select:text;user-select:text}
 .btn.off{opacity:.4;cursor:default}
@@ -180,6 +180,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="signin hide" id="si-code"><div class="d" id="si-sent">Enter the 6-digit code we emailed you.</div>
             <input id="si-c" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" spellcheck="false">
             <div role="button" tabindex="0" class="btn green" data-act="si-go">Continue</div>
+            <div role="button" tabindex="0" class="btn" id="si-again" data-act="si-again">Resend Code</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-back">Use a different email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
@@ -317,7 +318,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
   function done(){ mode = ""; editing = ""; last = ""; lastOthers = ""; drawPrinter(); }
-  var linkWait = "", linkErr = null, HOW = {
+  var resent = false, linkWait = "", linkErr = null, HOW = {
     ChatGPT: "In ChatGPT, add a custom MCP server, paste this link and choose No Authentication.",
     Grok: "In Grok, open Connectors, choose New Connector, then Custom, and paste this link." };
   function dayOf(t){ var d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? "today" : MON[d.getMonth()] + " " + d.getDate(); }
@@ -414,7 +415,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       // A link being made or revoked speaks on its own row, not on the Pro page.
       if (linkWait) { linkErr = n && n !== "link_made" ? {app: linkWait, text: n} : null; linkWait = ""; n = ""; }
       proMsg = ""; proOk = false;
-      if (n === "code_sent") { step = "code"; setTimeout(function(){ $("si-c").value = ""; $("si-c").focus(); }, 0); $("si-sent").textContent = "Enter the 6-digit code we emailed to " + siEmail + "."; }
+      if (n === "code_sent") { if (resent) { resent = false; proMsg = "We sent a new code."; proOk = true; } step = "code"; setTimeout(function(){ $("si-c").value = ""; $("si-c").focus(); }, 0); $("si-sent").textContent = "Enter the 6-digit code we emailed to " + siEmail + "."; }
       else if (n === "signed_in") { step = ""; if (wantPlan && locked()) { wantPlan = false; P3DBridge.post("printed_account_checkout", {}); } }
       else if (n) { proMsg = n; proOk = /browser/.test(n); }
     }
@@ -481,6 +482,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "plan-start") { if (a.classList.contains("off")) return; proMsg = ""; if (acctNow().signed_in) P3DBridge.post("printed_account_checkout", {}); else { wantPlan = true; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } }
     else if (act === "si-send") { var em = $("si-e").value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { proMsg = "Enter your email address."; proOk = false; showAi(); return; } siEmail = em; proMsg = ""; P3DBridge.post("printed_account_code", {email: em}); }
     else if (act === "si-go") { var cd = $("si-c").value.replace(/\D/g, ""); if (cd.length !== 6) { proMsg = "Enter the 6 digits from the email."; proOk = false; showAi(); return; } proMsg = ""; P3DBridge.post("printed_account_signin", {email: siEmail, code: cd}); }
+    else if (act === "si-again") { if (!siEmail || acctNow().busy) return; resent = true; proMsg = ""; showAi(); P3DBridge.post("printed_account_code", {email: siEmail}); }
     else if (act === "si-back") { step = "email"; proMsg = ""; showAi(); }
     else if (act === "si-open") { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); }
     else if (act === "si-cancel") { wantPlan = false; proMsg = ""; step = ""; showAi(); }

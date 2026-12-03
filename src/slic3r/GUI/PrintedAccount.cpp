@@ -316,7 +316,7 @@ void PrintedAccount::sign_in(const std::string& email, const std::string& code)
              m_busy = false;
              const std::string token = text(body, "token");
              if (status != 200 || token.size() != 64) {
-                 changed(status == 0 ? "PRINT3D could not reach its sign-in service. Check your internet and try again." : said(body, "That code is not right. Ask for a new one."));
+                 changed(status == 0 ? "PRINT3D could not reach its sign-in service. Check your internet and try again." : said(body, "That code is not right or has run out."));
                  return;
              }
              if (!printed_secret_set(KEY_NAME, token)) {
