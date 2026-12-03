@@ -104,13 +104,18 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .says{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .say{border-radius:13px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);padding:9px 14px;font-size:13.5px;color:#D0D4D7}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
+.row.lk .d,.row.lk .pn{white-space:nowrap}
 .pn{font-size:11px;color:var(--dim);margin-top:3px}
+.grp{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:240px}
+.r>.grp:only-child{padding-left:15px}
+.grp+.grp{margin-left:14px;padding-left:14px;border-left:1px solid var(--hl)}
+.gl{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-right:auto;padding-right:10px}
 .qm{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:8px;vertical-align:1px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);font-size:11px;font-weight:600;color:var(--mu);cursor:pointer}
 .qm:hover{color:var(--tx,#F4F5F5);border-color:rgba(255,255,255,0.4)}
-.modal .sheet.help{width:480px;align-items:stretch;gap:8px;padding:22px 24px 20px}.modal .sheet.help h2{text-align:center;margin-bottom:2px}
+.modal .sheet.help{width:700px;align-items:stretch;gap:8px;padding:22px 24px 20px}.modal .sheet.help h2{text-align:center;margin-bottom:2px}
 .hlab{font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu);margin-top:4px}
 .hsteps{display:flex;flex-direction:column;gap:6px}
-.hs{display:flex;align-items:center;gap:11px;border-radius:13px;background:var(--sunk);border:1px solid var(--hl);padding:8px 12px;font-size:13px;line-height:1.4}
+.hs{display:flex;align-items:center;gap:11px;white-space:nowrap;border-radius:13px;background:var(--sunk);border:1px solid var(--hl);padding:8px 12px;font-size:13px;line-height:1.4}
 .hs i{font-style:normal;font-weight:600;color:var(--tx)}
 .hnote i{font-style:normal;font-weight:600;color:var(--tx)}
 .hs>b{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(91,227,138,0.14);color:var(--gr);display:grid;place-items:center;font-size:12px;font-weight:600}
@@ -148,9 +153,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
         <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect Your AI</div></div>
         <div class="row lk own" data-app="Claude"><div><div class="t">Claude<span class="badge rec">Recommended</span><div role="button" tabindex="0" class="qm" data-act="help" data-app="Claude" aria-label="How to connect Claude">?</div></div><div class="d" id="ai-d">Full control through the desktop app or a private link.</div><div class="pn">*Works on any Claude plan.</div></div>
-          <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
+          <div class="r"><div class="grp"><span class="gl">Desktop App</span><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link."><div><div class="t">ChatGPT<div role="button" tabindex="0" class="qm" data-act="help" data-app="ChatGPT" aria-label="How to connect ChatGPT">?</div></div><div class="d"></div><div class="pn">*Requires ChatGPT Plus or higher.</div></div>
-          <div class="r"><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
+          <div class="r"><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="newlink hide" id="nl">
           <div class="lab" id="nl-t">Your Link</div>
           <div class="top"><div class="url" id="nl-url"></div><div role="button" tabindex="0" class="btn green" id="nl-copy" data-act="link-copy">Copy Link</div><div role="button" tabindex="0" class="btn" data-act="link-done">Done</div></div>
@@ -453,7 +458,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
               use: ["Start a new chat and press <i>+</i>.",
                     "Turn on <i>PRINT3D</i> under Connectors.",
                     "Tell it what to make. It asks before every print."],
-              note: "Using the Claude desktop app on this computer? Press <i>Connect</i> instead, then quit Claude and open it again." },
+              note: "Using the Claude desktop app on this computer?<br>Press <i>Connect</i> instead, then quit Claude and open it again." },
     ChatGPT: { setup: ["In PRINT3D, press <i>Create Link</i> on the ChatGPT row, then <i>Copy Link</i>.",
                        "On chatgpt.com, open <i>Settings</i>, then <i>Plugins</i>.",
                        "Press <i>+</i>, then <i>Add custom MCP server</i>, and name it PRINT3D.",
@@ -461,7 +466,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
                use: ["Start a new chat and press <i>+</i>.",
                      "Pick <i>PRINT3D</i>.",
                      "Tell it what to make. It asks before every print."],
-               note: "Needs ChatGPT Plus or higher. Once it is set up on chatgpt.com, it works in the ChatGPT phone app too." } };
+               note: "Needs ChatGPT Plus or higher.<br>Once it is set up on chatgpt.com, it works in the ChatGPT phone app too." } };
   function showHelp(app){
     var h = HELP[app]; if (!h) return;
     function list(a){ return a.map(function(t, i){ return '<div class="hs"><b>' + (i + 1) + '</b><div>' + t + '</div></div>'; }).join(""); }

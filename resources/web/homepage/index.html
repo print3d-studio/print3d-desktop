@@ -51,6 +51,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pr .pct{margin-left:auto;font-family:Michroma,sans-serif;font-size:16px;color:var(--gr)}
 .mini{height:4px;border-radius:9px;background:rgba(255,255,255,0.08);margin-top:7px;width:170px}.mini i{display:block;height:100%;background:var(--gr);border-radius:9px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--gr);display:inline-block;margin-right:6px;box-shadow:0 0 8px var(--gr)}
+.pr.ai{padding:8px 0;justify-content:space-between}.pr.ai .s{margin-top:0}
 .dot.off{background:var(--dim);box-shadow:none}
 .pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .pill.main{background:linear-gradient(180deg,#74F2A2 0%,#4FDB82 100%);color:#03140A;box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),inset 0 -1px 0 rgba(0,0,0,0.12),0 0 0 1px rgba(91,227,138,0.9),0 8px 26px rgba(91,227,138,0.28)}
@@ -202,16 +203,21 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   document.getElementById("update").addEventListener("click", function(){ P3DBridge.post("printed_open_update"); });
   if (window.P3DBridge) P3DBridge.watch(function(){ showUpdate(P3DBridge.update()); });
   window.P3DAi = function(m){
-    var on = !!(m && m.ai && m.ai.claude_connected), pl = m && m.ai && m.ai.plan;
+    var ai = (m && m.ai) || {}, pl = ai.plan, ac = ai.account || {}, links = ac.links || [];
     document.getElementById("getpro").classList.toggle("hide", !(pl && pl.gate && !pl.allowed));
-    if (window.__aiShown === on) return;
-    window.__aiShown = on;
-    document.getElementById("ailist").innerHTML = on ?
-      '<div role="button" class="pr" data-tab="settings" data-then="ai"><div style="min-width:0"><div class="n">Claude</div><div class="s"><span class="dot"></span>Connected</div></div></div>' :
-      '<div style="display:flex;justify-content:center;padding:10px 0 4px"><div role="button" tabindex="0" data-tab="settings" data-then="ai" style="height:44px;padding:0 24px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer">Connect Your AI</div></div>';
+    function hasLink(name){ for (var i = 0; i < links.length; i++) if (links[i].name === name) return true; return false; }
+    // One row per AI app PRINT3D offers: Claude (desktop app or a link) and ChatGPT (a link).
+    var rows = [["Claude", !!ai.claude_connected || hasLink("Claude")], ["ChatGPT", hasLink("ChatGPT")]];
+    var key = JSON.stringify(rows);
+    if (window.__aiShown === key) return;
+    window.__aiShown = key;
+    document.getElementById("ailist").innerHTML = rows.map(function(r){
+      return '<div role="button" class="pr ai" data-tab="settings" data-then="ai"><div class="n">' + r[0] + '</div><div class="s"><span class="dot' + (r[1] ? '' : ' off') + '"></span>' + (r[1] ? 'Connected' : 'Not Connected') + '</div></div>';
+    }).join("");
   };
   var askedAi = false;
-  if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
+  if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); P3DBridge.post("printed_account_links", {}); } });
+  setInterval(function(){ if (askedAi && !document.hidden && window.P3DBridge) P3DBridge.post("printed_account_links", {}); }, 60000);
   // Asked again now and then, so the card never keeps an old answer.
   setInterval(function(){ if (askedAi && !document.hidden && window.P3DBridge) P3DBridge.post("printed_ai_status"); }, 15000);
   setInterval(showPrinter, 1500);
