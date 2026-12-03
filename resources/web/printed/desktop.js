@@ -60,7 +60,7 @@
   // The name on the card: what the printer says is connected, or just "Filament".
   var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
   // Load and Unload: the slot picked on the card, and what was last asked of the printer.
-  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxSaid = false, boxState = null, boxWired = false;
+  var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxSaid = false, boxReply = null, boxState = null, boxWired = false;
   function isBusy(s) { return s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE"; }
   // The slot whose filament is in a nozzle now, or "".
   function loadedSlot(s) {
@@ -99,7 +99,7 @@
     window.__p3dEnv.publish(JSON.stringify(msg));
     var what = slot === "EXT" ? "the external spool" : slot;
     boxNote = load ? (slot === "EXT" ? "Loading the external spool. Push the filament into the printer until it grips." : "Loading " + slot + ". This takes about two minutes.") : "Unloading " + what + ".";
-    boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxHot = false;
+    boxReply = null; boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxHot = false;
     lastBox = ""; showBox(s);
   }
   function wireBox(card) {
@@ -139,7 +139,9 @@
       var over = boxWant === "none" ? (gone && since > 15000) : ((boxHot && !heating && there) || (!boxHot && since > 45000 && there));
       if (over || Date.now() > boxNoteUntil) { boxNote = ""; boxWant = ""; boxPick = ""; }
       // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
-      else if (!boxHot && since > 30000) { boxNote = "The printer did not start. Nothing was changed."; boxNoteUntil = Date.now() + 15000; boxWant = ""; boxSaid = true; }
+      // The printer said no: pass on its reason.
+      else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
+      else if (!boxHot && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 15000; boxWant = ""; boxSaid = true; }
     } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false;
     }
     var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, extIn, busy]);
@@ -435,6 +437,23 @@
     buildLive();
     buildConnect();
     if (window.P3DBridge) window.P3DBridge.watch(onLink);
+    // The printer answers a load or unload with its own short reply; keep the last one, so the
+    // card can say why when it refuses.
+    if (window.P3DBridge) {
+      var recv = window.P3DBridge.recv;
+      window.P3DBridge.recv = function (m) {
+        try {
+          if (m && m.type === "report" && typeof m.text === "string" && m.text.indexOf("ams_change_filament") >= 0) {
+            var pr = (JSON.parse(m.text) || {}).print || {};
+            if (pr.command === "ams_change_filament" && boxWant && Date.now() - boxSent < 30000) {
+              boxReply = { result: String(pr.result || ""), reason: String(pr.reason || ""), errno: pr.errno === undefined ? "" : String(pr.errno) };
+              lastBox = "";
+            }
+          }
+        } catch (e) {}
+        return recv.apply(this, arguments);
+      };
+    }
     poll();
     setInterval(poll, 1500);
   }
