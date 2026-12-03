@@ -45,6 +45,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .nums{display:flex;gap:30px;margin-top:12px}
 .nums .v{font-family:Michroma,sans-serif;font-size:17px;margin-top:7px}
 .pcard .acts{margin-left:auto;display:flex;flex-direction:row;gap:8px;flex:none;align-items:center}
+.pcard .live{display:inline-flex;align-items:center;gap:6px;margin-left:10px;height:22px;padding:0 9px;border-radius:999px;background:rgba(91,227,138,0.12);color:#6EF09A;font-size:11.5px;font-weight:500;vertical-align:middle}.pcard .live i{width:6px;height:6px;border-radius:50%;background:#5BE38A}.pcard .live.off{background:rgba(255,255,255,0.07);color:var(--mu)}.pcard .live.off i{background:var(--dim)}
+.hint{font-size:12px;color:var(--mu);margin-top:8px}
 .nums .edit{align-self:flex-end;margin-bottom:2px;font-size:12.5px;color:#6EF09A;cursor:pointer}
 .pcard input{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;font-weight:600;padding:0 10px;outline:none;width:260px;-webkit-user-select:text;user-select:text}
 .note{font-size:13.5px;color:var(--mu);line-height:1.5}
@@ -104,18 +106,18 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var MODEL = {x2d:"X2D", a1mini:"A1 mini"}, MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  var mode = "", last = "", lastOthers = "";
+  var mode = "", last = "", lastOthers = "", editing = "";
   function drawPrinter(){
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state(), st = s.stats || {};
     $("pcard").classList.toggle("hide", !link.configured); $("pnone").classList.toggle("hide", !!link.configured); $("addprinter").classList.toggle("hide", !!link.configured);
     // The other saved printers: one row each. Use makes it the live one.
     var others = info.others || [], ok = JSON.stringify(others);
-    if (ok !== lastOthers) { lastOthers = ok;
+    if (ok !== lastOthers && !(mode && editing)) { lastOthers = ok;
       $("pothers").innerHTML = others.map(function(o){
-        return '<div class="glass pcard" style="margin-bottom:12px"><div class="pic">' + ((window.P3D_PRINTERS || {})[o.model] || "") + '</div>' +
-          '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", "Saved", o.host].filter(Boolean).join(" \u00b7 ")) + '</div>' +
-          '<div class="nums">' + nums(o.hours, o.prints, o.lifetime ? 0 : o.since) + '</div></div>' +
-          '<div class="acts"><div role="button" class="btn" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
+        return '<div class="glass pcard" id="pc-' + esc(o.id) + '" style="margin-bottom:12px"><div class="pic">' + ((window.P3D_PRINTERS || {})[o.model] || "") + '</div>' +
+          '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", o.host].filter(Boolean).join(" \u00b7 ")) + '</div>' +
+          '<div class="nums">' + nums(o.hours, o.prints, o.lifetime ? 0 : o.since) + '<div role="button" tabindex="0" class="edit" data-act="totals-other" data-id="' + esc(o.id) + '">Edit</div></div></div>' +
+          '<div class="acts"><div role="button" class="btn green" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn" data-act="rename-other" data-id="' + esc(o.id) + '">Rename</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
       }).join("");
     }
     $("addmore").classList.toggle("hide", !link.configured);
@@ -125,7 +127,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var key = JSON.stringify([info.model, info.host, s.printer_name, status, st.hours, st.prints, st.since, st.lifetime]);
     if (key === last) return; last = key;
     $("pcard").innerHTML = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
-      '<div style="min-width:0"><div class="n" id="pn">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
+      '<div style="min-width:0"><div class="n"><span id="pn">' + esc(s.printer_name || "My printer") + '</span><span class="live' + (s.connected ? "" : " off") + '"><i></i>' + (s.connected ? "Connected" : link.state === "connecting" ? "Connecting" : "Offline") + '</span></div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="nums">' + nums(st.hours, st.prints, st.lifetime ? 0 : st.since) + '<div role="button" tabindex="0" class="edit" data-act="totals">Edit</div></div></div>' +
       '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
   }
@@ -137,9 +139,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       (d ? '<div><div class="lab">Since</div><div class="v">' + MONTHS[d.getMonth()] + " " + d.getDate() + '</div></div>' : "");
   }
   function rename(){
-    mode = "rename";
+    mode = "rename"; editing = "";
     var cur = $("pn").textContent;
-    $("pn").innerHTML = '<input id="pninput" maxlength="24">'; $("pninput").value = cur; $("pninput").focus(); $("pninput").select();
+    $("pn").parentNode.innerHTML = '<input id="pninput" maxlength="24">'; $("pninput").value = cur; $("pninput").focus(); $("pninput").select();
     document.querySelector("#pcard .acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
   function forget(){
@@ -148,14 +150,23 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   }
   // printed counts only the prints it sees. The owner can type the printer's real totals (its
   // own screen shows them) and printed counts on from there.
-  function totals(){
-    mode = "totals";
-    var st = P3DHub.state().stats || {};
-    document.querySelector("#pcard .nums").innerHTML = '<div><div class="lab">Hours run</div><input id="th" class="num" inputmode="decimal" maxlength="8"></div><div><div class="lab">Prints</div><input id="tp" class="num" inputmode="numeric" maxlength="7"></div>';
-    $("th").value = Math.round((st.hours || 0) * 10) / 10; $("tp").value = st.prints || 0; $("th").focus(); $("th").select();
-    document.querySelector("#pcard .acts").innerHTML = '<div class="btn green" data-act="totals-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
+  // id: a saved printer's id, or empty for the live one.
+  function totals(id){
+    mode = "totals"; editing = id || "";
+    var card = id ? $("pc-" + id) : $("pcard"), st = P3DHub.state().stats || {};
+    var o = id ? ((P3DBridge.info().others || []).filter(function(x){ return x.id === id; })[0] || {}) : st;
+    card.querySelector(".nums").innerHTML = '<div><div class="lab">Hours Run</div><input id="th" class="num" inputmode="decimal" maxlength="8"></div><div><div class="lab">Prints</div><input id="tp" class="num" inputmode="numeric" maxlength="7"></div>';
+    card.querySelector(".nums").insertAdjacentHTML("afterend", '<div class="hint">Type what the printer\'s own screen shows. printed counts on from there while it is open.</div>');
+    $("th").value = Math.round((o.hours || 0) * 10) / 10; $("tp").value = o.prints || 0; $("th").focus(); $("th").select();
+    card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="totals-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
-  function done(){ mode = ""; last = ""; drawPrinter(); }
+  function renameOther(id){
+    mode = "rename"; editing = id;
+    var card = $("pc-" + id), n = card.querySelector(".n"), cur = n.textContent;
+    n.innerHTML = '<input id="pninput" maxlength="24">'; $("pninput").value = cur; $("pninput").focus(); $("pninput").select();
+    card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
+  }
+  function done(){ mode = ""; editing = ""; last = ""; lastOthers = ""; drawPrinter(); }
   var aiNote = "";
   function showAi(){
     var a = (P3DBridge.ai && P3DBridge.ai()) || null;
@@ -176,10 +187,18 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!local) $("t-preview").classList.toggle("on", !!p.preview_tab);
   }
 
+  // The section that is open is kept in the address, so the page comes back to it when it
+  // starts again (changing printers reloads every page).
+  function openSection(name){
+    var n = document.querySelector('.ni[data-pg="' + name + '"]'); if (!n) return;
+    var all = document.querySelectorAll(".ni"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === n);
+    var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + name);
+    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+  }
+  if (/^#(ai|printers|general)$/.test(location.hash)) openSection(location.hash.slice(1));
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
-    if (n) { var all = document.querySelectorAll(".ni"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === n);
-      var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + n.getAttribute("data-pg")); return; }
+    if (n) { openSection(n.getAttribute("data-pg")); return; }
     var t = e.target.closest("[data-pref]");
     if (t) { var on = !t.classList.contains("on"); t.classList.toggle("on", on); P3DBridge.post("printed_pref", {key: t.getAttribute("data-pref"), value: t.getAttribute("data-inv") ? !on : on}); showPrefs(true); return; }
     var a = e.target.closest("[data-act]"); if (!a) return;
@@ -187,12 +206,14 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (act === "rename") rename();
     else if (act === "forget") forget();
     else if (act === "cancel") done();
-    else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
+    else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v && editing) { P3DBridge.post("printed_other_name", {id: editing, name: v}); done(); } else if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
+    else if (act === "rename-other") renameOther(a.getAttribute("data-id"));
+    else if (act === "totals-other") totals(a.getAttribute("data-id"));
     else if (act === "totals") totals();
     else if (act === "addanother") P3DBridge.post("printed_add_printer", {});
     else if (act === "use") P3DBridge.post("printed_switch", {id: a.getAttribute("data-id")});
     else if (act === "forget-other") { if (a.getAttribute("data-sure")) P3DBridge.post("printed_forget", {id: a.getAttribute("data-id")}); else { a.setAttribute("data-sure", "1"); a.textContent = "Forget For Good"; } }
-    else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0) fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); else done(); }
+    else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (!(isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0)) done(); else if (editing) { P3DBridge.post("printed_other_totals", {id: editing, hours: th, prints: tp}); done(); } else fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); }
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
     else if (act === "ai-connect") P3DBridge.post("printed_ai_connect", {app: "claude"});
     else if (act === "ai-copy") { P3DBridge.post("printed_ai_copy", {}); var cb = document.getElementById("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }

@@ -506,6 +506,42 @@ void PrintedHub::on_message(const std::string& text)
         else
             save();
         restart_pages();
+    } else if (command == "printed_other_name" || command == "printed_other_totals") {
+        // A saved printer that is not the live one: its name, or its hours and prints, typed by
+        // the owner in Settings. Kept with it, and in force when it is next the live printer.
+        const std::string id = text_of(data, "id");
+        for (json& other : m_data["parked"]) {
+            if (text_of(other, "id") != id)
+                continue;
+            if (!other.contains("store") || !other["store"].is_object())
+                other["store"] = json::object();
+            if (command == "printed_other_name") {
+                const std::string name = trimmed(text_of(data, "name")).substr(0, 40);
+                if (name.empty())
+                    break;
+                json settings = json::parse(text_of(other["store"], "settings"), nullptr, false);
+                if (!settings.is_object())
+                    settings = json::object();
+                settings["name"]           = name;
+                other["name"]              = name;
+                other["store"]["settings"] = settings.dump();
+            } else {
+                const double hours  = data.contains("hours") && data["hours"].is_number() ? data["hours"].get<double>() : -1.0;
+                const double prints = data.contains("prints") && data["prints"].is_number() ? data["prints"].get<double>() : -1.0;
+                if (hours < 0 || hours > 200000 || prints < 0 || prints > 1000000)
+                    break;
+                json stats = json::parse(text_of(other["store"], "stats"), nullptr, false);
+                if (!stats.is_object())
+                    stats = json::object();
+                stats["run"]            = hours * 3600.0;
+                stats["prints"]         = std::round(prints);
+                stats["manual"]         = true;
+                other["store"]["stats"] = stats.dump();
+            }
+            save();
+            broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+            break;
+        }
     } else if (command == "printed_add_printer") {
         // Sets the live printer aside so the Printer page shows its connect screen for a new one.
         park_live();
