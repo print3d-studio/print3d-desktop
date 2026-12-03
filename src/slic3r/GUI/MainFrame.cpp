@@ -1673,6 +1673,11 @@ void MainFrame::init_tabpanel() {
     // for the desktop).
     m_tabpanel->AddPage(TAB_ID_FILAMENT, new PrintedWebPage(m_tabpanel, "filament.html"), _L("Filament"), "p3d_tab_filament");
 
+    // printed: the bar reads Home, Printer, Filament, Prepare (Ian, 2026-12-02). Prepare keeps
+    // its place in the book, where the rest of the app expects it.
+    if (const int prepare_page = m_tabpanel->FindPageByName(TAB_ID_PREPARE); prepare_page != wxNOT_FOUND)
+        m_tabpanel->GetBtnsListCtrl()->ShowPageLast(static_cast<size_t>(prepare_page));
+
     // printed: Settings is a page of its own with no tab; the gear opens it.
     m_tabpanel->AddPage(TAB_ID_PRINTED_SETTINGS, new PrintedWebPage(m_tabpanel, "settings.html"), _L("Settings"), "");
     if (Button* gear = m_tabpanel->GetBtnsListCtrl()->GetGearButton())

@@ -39,12 +39,23 @@
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
+  function saveLibrary() {
+    var shared = {}, k;
+    for (k in library) if (k !== "slots" && k !== "snap") shared[k] = library[k];
+    saveJSON("slots", { slots: library.slots, snap: library.snap });
+    saveJSON("library", shared);
+  }
   var stats = null;
   var statsRt = { t: 0, state: "", saved: 0 };
 
   function loadAll() {
     applySettings(loadJSON("settings", {}), false);
     library = loadJSON("library", {});
+    // Which spool is in which slot belongs to one printer (its own "slots" record); the spools
+    // themselves are shared by every printer.
+    var mine = loadJSON("slots", null);
+    library.slots = (mine && mine.slots) || {};
+    library.snap = (mine && mine.snap) || {};
     if (!Array.isArray(library.items)) library.items = [];
     if (!library.slots || typeof library.slots !== "object") library.slots = {};
     if (!library.snap || typeof library.snap !== "object") library.snap = {};
@@ -283,7 +294,7 @@
         a.full_g = it.full === undefined ? 1000 : it.full;
       }
     });
-    if (changed) saveJSON("library", library);
+    if (changed) saveLibrary();
   }
 
   function cleanItem(d) {
@@ -376,7 +387,7 @@
     } else {
       return [400, { error: "unknown action" }];
     }
-    saveJSON("library", library);
+    saveLibrary();
     return [200, libraryBody({ ok: true })];
   }
 
@@ -396,7 +407,7 @@
       item.used = Math.round((u.used + took) * 10) / 10;
     });
     library.pending = null;
-    saveJSON("library", library);
+    saveLibrary();
   }
 
   // ---- hours and print history, counted while the app is connected --------
@@ -720,6 +731,8 @@
       // One entry per filament: an AMS slot (0 to 3), an external spool by the printer's own
       // number (254 left nozzle, 255 right), or -1 for a filament the print does not use.
       var map = Array.isArray(d.mapping) ? d.mapping.map(function (m) { m = parseInt(m, 10); return (m >= 0 && m <= 3) || m === 254 || m === 255 ? m : -1; }) : [];
+      // One nozzle: its external spool needs no naming (the printer has nowhere else to print from).
+      if (!twoNozzles) map = map.map(function (m) { return m > 3 ? -1 : m; });
       var useAms = d.use_ams !== false && map.some(function (m) { return m >= 0 && m <= 3; });
       var named = d.use_ams !== false && map.some(function (m) { return m >= 0; });
       publish({ print: {

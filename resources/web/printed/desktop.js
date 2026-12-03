@@ -320,7 +320,13 @@
     if (!live) return;
     var img = document.getElementById("p3-cam-img");
     camLive = !!m.live;
-    if (camLive && img.naturalWidth > 0) showCam("");
+    if (camLive && img.naturalWidth > 0) {
+      showCam("");
+      // The frame takes the picture's own shape (the A1 mini's is squarer than the X2D's), so
+      // there are no dark bars beside it.
+      var cb = document.getElementById("p3-cam"), shape = img.naturalWidth + " / " + img.naturalHeight;
+      if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
+    }
     else showCam(m.note || "Connecting to the camera");
     // No pictures arriving on this connection: open it again, but not more than every few seconds.
     if ((!camLive || !(img.naturalWidth > 0)) && Date.now() - camSrcAt > 6000) camStart();

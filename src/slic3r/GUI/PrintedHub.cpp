@@ -76,7 +76,7 @@ const char* state_name(PrintedLink::State s)
 // belong to one printer (its name, its hours and prints, its alerts). The filament library is
 // shared by every printer.
 const char* const PRINTER_KEYS[] = {"host", "code", "serial", "pin", "cam_pin", "model", "ams"};
-const char* const PRINTER_STORE[] = {"settings", "stats", "alerts"};
+const char* const PRINTER_STORE[] = {"settings", "stats", "alerts", "slots"};
 
 std::string secret_name(const std::string& id) { return "printer-access-code-" + id; }
 
@@ -171,6 +171,28 @@ void PrintedHub::load()
         m_data["store"] = json::object();
     if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
         m_data["prefs"] = json::object();
+    // Before printed kept more than one printer, the slots sat inside the shared library. They
+    // go to the printer they were made on: the X2D if there is one (they name its A1 to A4).
+    if (!m_data["store"].contains("slots")) {
+        json library = json::parse(text_of(m_data["store"], "library"), nullptr, false);
+        if (library.is_object() && library.contains("slots") && library["slots"].is_object() && !library["slots"].empty()) {
+            const json mine = {{"slots", library["slots"]}, {"snap", library.contains("snap") ? library["snap"] : json::object()}};
+            json* target = &m_data["store"];
+            if (text_of(m_data, "model") != "x2d")
+                for (json& other : m_data["parked"])
+                    if (text_of(other, "model") == "x2d") {
+                        if (!other.contains("store") || !other["store"].is_object())
+                            other["store"] = json::object();
+                        target = &other["store"];
+                        break;
+                    }
+            if (!target->contains("slots"))
+                (*target)["slots"] = mine.dump();
+            library.erase("slots");
+            library.erase("snap");
+            m_data["store"]["library"] = library.dump();
+        }
+    }
 }
 
 void PrintedHub::save() const
@@ -329,6 +351,9 @@ json PrintedHub::others_json() const
             row["since"]    = stats.contains("since") && stats["since"].is_number() ? stats["since"].get<double>() : 0.0;
             row["lifetime"] = stats.value("manual", false);
         }
+        // Which spool of the shared library sits in which of its slots: {"A1": 3, "Ext": 5}.
+        const json mine = store != other.end() && store->is_object() ? json::parse(text_of(*store, "slots"), nullptr, false) : json();
+        row["slots"] = mine.is_object() && mine.contains("slots") && mine["slots"].is_object() ? mine["slots"] : json::object();
         out.push_back(std::move(row));
     }
     return out;

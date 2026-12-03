@@ -851,7 +851,7 @@ function render(s){
   if(fs!==fanSig){fanSig=fs;$('fans').innerHTML=fan('Part Fan',f.part)+fan('Aux Fan',f.aux)+fan('Chamber',f.chamber);}
   var t=s.stats||{},hist=t.history||[],ss=JSON.stringify(t)+JOBSIG;
   if(ss!==statSig){statSig=ss;var since=t.since?new Date(t.since*1000).toLocaleDateString([], {month:'short',day:'numeric'}):'';
-    $('ptotals').textContent=(t.hours!=null?'Total Hours Run '+t.hours:'')+(t.prints!=null?', '+t.prints+(t.prints===1?' print':' prints'):'')+(t.lifetime?'':since?', since '+since:'');
+    $('ptotals').style.display='none';
     var rh='';hist.forEach(function(x){var ok=x.result==='done',k=JOBKEY[norm(x.name)],j=k?JOBBY[k]:null,col=ok?G:R;
       rh+='<article style="flex: 0 0 auto; width: min(240px, 72vw); scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.035); box-shadow: inset 0 1px 0 rgba(255,255,255,0.10); box-sizing: border-box">'
         +'<div style="display: flex; gap: 10px; align-items: center; min-width: 0">'+(j&&j.thumb?'<img src="/api/thumb?job='+encodeURIComponent(k)+'&plate=1" alt="" loading="lazy" style="width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: rgba(255,255,255,0.05); flex: none">':'<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,0.05); flex: none"></span>')

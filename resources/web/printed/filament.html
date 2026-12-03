@@ -15,11 +15,11 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
 .glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6)}
 .lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
 .body{position:absolute;inset:0;padding:8px 22px 20px;display:flex;flex-direction:column;gap:14px}
-.hd{display:flex;align-items:flex-end;gap:16px}
+.hd{display:flex;align-items:center;gap:16px}
 .hd h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing:.06em}
 .hd p{font-size:13.5px;color:var(--mu);margin-top:6px}
 .stats{display:flex;gap:12px}
-.stat{padding:14px 18px;min-width:150px}.stat .v{font-family:Michroma,sans-serif;font-size:22px;margin-top:8px}.stat .s{font-size:12px;color:var(--mu);margin-top:6px;white-space:nowrap}
+.stat{padding:11px 16px;min-width:150px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:6px;align-items:baseline}.stat .lab{grid-column:1 / -1}.stat .v{font-family:Michroma,sans-serif;font-size:19px}.stat .s{font-size:12px;color:var(--mu);white-space:nowrap;text-align:right}
 .bar2{display:flex;gap:8px;align-items:center}
 .f{height:32px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--hl);font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:6px;cursor:pointer}
 .f.on{color:var(--tx);background:rgba(255,255,255,0.12)}
@@ -103,16 +103,18 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
   function left(it){ return (it.grams === null || it.grams === undefined) ? it.full : it.grams; }
   function isLow(it){ return it.grams !== null && it.grams !== undefined && it.grams <= Math.max(100, it.full * 0.1); }
   function slotOf(id){ for (var k in LIB.slots) if (LIB.slots[k] === id) return k; return null; }
+  // True when the spool is in a slot of another saved printer.
+  function elsewhere(id){ var o = ((window.P3DBridge && P3DBridge.info()) || {}).others || []; return o.some(function(x){ for (var k in (x.slots || {})) if (x.slots[k] === id) return true; return false; }); }
   function slotKeys(){ var k = []; if (STATE && STATE.connected) { (STATE.ams || []).forEach(function(a){ k.push(a.slot); }); if (STATE.ext) k.push("Ext"); } return k; }
   function api(path, body){
     return fetch(path, body ? {method:"POST", body: JSON.stringify(body)} : {cache:"no-store"}).then(function(r){ return r.json(); });
   }
 
   function draw(){
-    var items = LIB.items || [], key = JSON.stringify([items, LIB.slots, filter, query, slotKeys()]);
+    var items = LIB.items || [], key = JSON.stringify([items, LIB.slots, filter, query, slotKeys(), (window.P3DBridge && P3DBridge.info() || {}).others]);
     if (key === lastKey) return; lastKey = key;
     var kg = 0, worth = 0, lows = [], loaded = 0, mats = {};
-    items.forEach(function(it){ var g = left(it); kg += g; worth += g / 1000 * (it.price || 0); if (isLow(it)) lows.push(it); if (slotOf(it.id)) loaded++; mats[it.material] = 1; });
+    items.forEach(function(it){ var g = left(it); kg += g; worth += g / 1000 * (it.price || 0); if (isLow(it)) lows.push(it); if (slotOf(it.id) || elsewhere(it.id)) loaded++; mats[it.material] = 1; });
     $("s-count").textContent = String(items.length);
     $("s-loaded").textContent = items.length ? loaded + " loaded now" : "\u00a0";
     $("s-kg").textContent = (kg / 1000).toFixed(1) + " kg";
@@ -127,14 +129,20 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
 
     var q = query.trim().toLowerCase();
     var shown = items.filter(function(it){
-      if (filter === "loaded" && !slotOf(it.id)) return false;
+      if (filter === "loaded" && !slotOf(it.id) && !elsewhere(it.id)) return false;
       if (filter === "low" && !isLow(it)) return false;
       if (filter.indexOf("m:") === 0 && it.material !== filter.slice(2)) return false;
       return !q || (it.name + " " + it.brand + " " + it.material).toLowerCase().indexOf(q) >= 0;
     });
     $("grid").innerHTML = shown.map(function(it){
       var g = left(it), pct = Math.max(0, Math.min(100, it.full ? g / it.full * 100 : 0)), low = isLow(it), slot = slotOf(it.id);
-      var badge = slot ? '<span class="badge in">' + (slot === "Ext" ? "On holder" : "In " + esc(slot)) + '</span>' : (low ? '<span class="badge low">Low</span>' : "");
+      // Where the spool is: a slot of the live printer, or of another saved printer. With more
+      // than one printer the badge says which.
+      var inf = (window.P3DBridge && P3DBridge.info()) || {}, oth = inf.others || [], away = null;
+      if (!slot) oth.forEach(function(o){ for (var k in (o.slots || {})) if (!away && o.slots[k] === it.id) away = [k, o.name || "My printer"]; });
+      function at(k){ return k === "Ext" ? "External" : "In " + esc(k); }
+      var badge = slot ? '<span class="badge in">' + at(slot) + (oth.length ? " \u00b7 " + esc(inf.name || "My printer") : "") + '</span>' :
+        away ? '<span class="badge in" style="opacity:.75">' + at(away[0]) + " \u00b7 " + esc(away[1]) + '</span>' : (low ? '<span class="badge low">Low</span>' : "");
       return '<div class="glass sc" data-id="' + it.id + '">' + badge + '<div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
         '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
         '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +

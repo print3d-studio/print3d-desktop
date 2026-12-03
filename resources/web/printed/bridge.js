@@ -70,6 +70,9 @@
     var live = two ? s.exts.filter(function (e) {
       return (e.unit === 254 || e.unit === 255) && e.type && (s.nozzles || []).some(function (n) { return n.feed && n.feed.name === "Ext" && n.feed.unit === e.unit; });
     }) : [];
+    // No filament box and one external position (an A1 mini on its own): that spool is the one tile.
+    if (!two && !out.length && s && s.ext && s.ext.type)
+      out.push({ n: s.ext.unit === 254 ? 254 : 255, slot: "EXT", ext: true, type: s.ext.type, color: s.ext.color, nozzle: 0 });
     live.forEach(function (e) {
       var name = e.unit === 254 ? "EXT L" : "EXT R";
       out.push({ n: e.unit, slot: name, ext: true, type: e.type, color: e.color, nozzle: e.unit === 254 ? 1 : 2 });

@@ -50,6 +50,7 @@ public:
     // selected the tab of page `shown_as` lights up (-1: none).
     void SetPageHidden(size_t n, bool hidden, int shown_as = -1);
     bool IsPageHidden(size_t n) const;
+    void ShowPageLast(size_t n);
     size_t GetPageCount() const { return m_pageButtons.size(); }
     // printed: re-centre the tab bubble after anything in the bar changed size or visibility.
     void UpdateLayout();

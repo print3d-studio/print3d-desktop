@@ -37,8 +37,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:340px;text-wrap:balance;line-height:1.5}
 .pc{padding:16px 18px}
 .note{font-size:13px;color:var(--mu);margin-top:10px;line-height:1.45}
-.cal{padding:16px 18px;flex:1;min-height:0;overflow:hidden}
-.cr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer}
+.cal{padding:16px 18px;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.cr{flex:1 1 0;min-height:52px;max-height:92px;display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer}
 .cr:first-of-type{border-top:none}
 .cr .ci{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,0.05);border:1px solid var(--hl);color:var(--mu);flex-shrink:0}
 .cr .n{font-size:13.5px}.cr .s{font-size:11.5px;color:var(--mu);margin-top:2px}
@@ -175,6 +175,19 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     document.getElementById("plist").innerHTML = '<div role="button" class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
       '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
   }
+  // Calibration: each test remembers the day it was last opened from here.
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function calRuns(){ try { return JSON.parse((window.__p3dEnv && __p3dEnv.load("calruns")) || "{}") || {}; } catch (e) { return {}; } }
+  function showCal(){
+    var runs = calRuns(), rows = document.querySelectorAll("[data-cal]");
+    for (var i = 0; i < rows.length; i++) {
+      var sub = rows[i].querySelector(".s"), t = runs[rows[i].getAttribute("data-cal")];
+      if (!sub.getAttribute("data-what")) sub.setAttribute("data-what", sub.textContent);
+      var d = t ? new Date(t * 1000) : null;
+      sub.textContent = sub.getAttribute("data-what") + (d ? " \u00b7 Last run " + MON[d.getMonth()] + " " + d.getDate() : "");
+    }
+  }
+  function ranCal(kind){ var runs = calRuns(); runs[kind] = Math.floor(Date.now() / 1000); if (window.__p3dEnv) __p3dEnv.save("calruns", JSON.stringify(runs)); showCal(); }
   // Your AI: which AI app is connected (Settings holds the rest).
   // A newer printed is out: one card, opening the download page on printed's site.
   function showUpdate(u){
@@ -195,7 +208,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   var askedAi = false;
   if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(showPrinter, 1500);
-  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); });
+  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); showCal(); });
 
   document.addEventListener("click", function(e){
     var ps = e.target.closest("#pswitch");
@@ -205,7 +218,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var c = e.target.closest("[data-cmd]");
     if (c) { send(c.getAttribute("data-cmd")); return; }
     var k = e.target.closest("[data-cal]");
-    if (k) send("printed_calibration", {kind: k.getAttribute("data-cal")});
+    if (k) { ranCal(k.getAttribute("data-cal")); send("printed_calibration", {kind: k.getAttribute("data-cal")}); }
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 

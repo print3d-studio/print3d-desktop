@@ -41,3 +41,10 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 
 /* one-nozzle printers: the single head is drawn larger */
 #thead>svg#th-one{width:clamp(130px,21vh,176px)!important}
+
+/* the header of the printer card: the state is shown below with the progress, so it is not repeated here; nothing wraps */
+#pstate{display:none!important}
+#pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#p3-switch{white-space:nowrap;flex:none}
+#p3-cam img{object-fit:cover}
+#p3-cam.full img{object-fit:contain}

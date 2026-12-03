@@ -310,6 +310,21 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
     return true;
 }
 
+// printed: draws a page's tab after every other tab, whatever its place in the book. The
+// pages keep their numbers (much of the app selects them by number); only the bar changes.
+void ButtonsListCtrl::ShowPageLast(size_t n)
+{
+    if (n >= m_pageButtons.size())
+        return;
+    Button* btn = m_pageButtons[n];
+    m_buttons_sizer->Detach(btn);
+    size_t at = m_buttons_sizer->GetItemCount();
+    if (m_overflow_button != nullptr && m_buttons_sizer->GetItem(m_overflow_button) != nullptr)
+        --at;
+    m_buttons_sizer->Insert(at, btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, m_btn_margin / 2);
+    Layout();
+}
+
 void ButtonsListCtrl::RemovePage(size_t n)
 {
     if (n >= m_pageButtons.size())
@@ -331,7 +346,7 @@ void ButtonsListCtrl::RemovePage(size_t n)
         else if (shown_as > static_cast<int>(n))
             --shown_as;
     }
-    m_buttons_sizer->Remove(n);
+    m_buttons_sizer->Detach(btn); // by button: the bar may show a tab out of page order (ShowPageLast)
 #if __WXOSX__
     RemoveChild(btn);
 #else

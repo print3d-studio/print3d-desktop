@@ -83,11 +83,11 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       </div>
     </div>
     <div class="pg" id="pg-printers">
-      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">Your printers, and how much each has run.</div></div>
+      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printers printed knows, and the one it is connected to.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div id="pothers"></div>
-      <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn green" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
+      <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
       <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
@@ -116,8 +116,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       $("pothers").innerHTML = others.map(function(o){
         return '<div class="glass pcard" id="pc-' + esc(o.id) + '" style="margin-bottom:12px"><div class="pic">' + ((window.P3D_PRINTERS || {})[o.model] || "") + '</div>' +
           '<div style="min-width:0"><div class="n">' + esc(o.name || "My printer") + '</div><div class="s">' + esc([MODEL[o.model] || "", o.host].filter(Boolean).join(" \u00b7 ")) + '</div>' +
-          '<div class="nums">' + nums(o.hours, o.prints, o.lifetime ? 0 : o.since) + '<div role="button" tabindex="0" class="edit" data-act="totals-other" data-id="' + esc(o.id) + '">Edit</div></div></div>' +
-          '<div class="acts"><div role="button" class="btn green" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn" data-act="rename-other" data-id="' + esc(o.id) + '">Rename</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
+          '</div>' +
+          '<div class="acts"><div role="button" class="btn" data-act="use" data-id="' + esc(o.id) + '">Use This Printer</div><div role="button" class="btn" data-act="rename-other" data-id="' + esc(o.id) + '">Rename</div><div role="button" class="btn red" data-act="forget-other" data-id="' + esc(o.id) + '">Forget</div></div></div>';
       }).join("");
     }
     $("addmore").classList.toggle("hide", !link.configured);
@@ -128,7 +128,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (key === last) return; last = key;
     $("pcard").innerHTML = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
       '<div style="min-width:0"><div class="n"><span id="pn">' + esc(s.printer_name || "My printer") + '</span><span class="live' + (s.connected ? "" : " off") + '"><i></i>' + (s.connected ? "Connected" : link.state === "connecting" ? "Connecting" : "Offline") + '</span></div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
-      '<div class="nums">' + nums(st.hours, st.prints, st.lifetime ? 0 : st.since) + '<div role="button" tabindex="0" class="edit" data-act="totals">Edit</div></div></div>' +
+      '</div>' +
       '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
   }
   // Hours run, prints and (when printed has been counting them itself) since when.
