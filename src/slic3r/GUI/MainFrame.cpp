@@ -2418,7 +2418,10 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_print_option_btn->Enable();
     //sizer->Add(FromDIP(15), 0, 0, 0, 0);
     // printed: Home's own action, the green New Project pill. Shown only on the Home tab.
-    m_new_project_btn = new Button(this, _L("New Project"), "p3d_plus_dark", wxNO_BORDER, 16);
+    // Drawn like the selected tab in the bar (green outline, faint green fill, green text); it
+    // fills solid green only while pressed (Ian, 2026-12-03).
+    m_new_project_btn = new Button(this, _L("New Project"), "p3d_plus_green", wxNO_BORDER, 16);
+    m_new_project_btn->SetBorderWidth(1);
     m_new_project_btn->SetCornerRadius(FromDIP(20));
     m_new_project_btn->SetFont(Label::Head_14);
     m_new_project_btn->SetPaddingSize(FromDIP(wxSize(18, 0)));
@@ -2426,9 +2429,19 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_new_project_btn->SetMinSize(wxSize(-1, FromDIP(40)));
     m_new_project_btn->SetBackgroundColour(wxColour(5, 6, 7));
     m_new_project_btn->SetBackgroundColor(StateColor(
-        std::pair{wxColour(116, 242, 162), (int) StateColor::Hovered},
-        std::pair{wxColour(91, 227, 138), (int) StateColor::Normal}));
-    m_new_project_btn->SetTextColor(StateColor(std::pair{wxColour(3, 20, 10), (int) StateColor::Normal}));
+        std::pair{wxColour(91, 227, 138), (int) StateColor::Pressed},
+        std::pair{wxColour(25, 55, 36), (int) StateColor::Hovered},
+        std::pair{wxColour(18, 39, 27), (int) StateColor::Normal}));   // rgba(91,227,138,0.15) on the bar
+    m_new_project_btn->SetBorderColor(StateColor(
+        std::pair{wxColour(91, 227, 138), (int) StateColor::Pressed},
+        std::pair{wxColour(61, 144, 90), (int) StateColor::Normal}));   // rgba(91,227,138,0.6), as the selected tab
+    m_new_project_btn->SetTextColor(StateColor(
+        std::pair{wxColour(3, 20, 10), (int) StateColor::Pressed},
+        std::pair{wxColour(110, 240, 154), (int) StateColor::Normal})); // #6EF09A
+    // The plus turns dark with the text while the button is held down.
+    m_new_project_btn->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { m_new_project_btn->SetIcon("p3d_plus_dark"); e.Skip(); });
+    m_new_project_btn->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& e) { m_new_project_btn->SetIcon("p3d_plus_green"); e.Skip(); });
+    m_new_project_btn->Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent& e) { m_new_project_btn->SetIcon("p3d_plus_green"); e.Skip(); });
     m_new_project_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         if (m_last_selected_tab == TAB_ID_FILAMENT)
             PrintedHub::get().action("add_filament");
