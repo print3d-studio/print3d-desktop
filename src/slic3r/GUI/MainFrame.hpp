@@ -222,6 +222,7 @@ class MainFrame : public DPIFrame
     wxSizer*    m_main_sizer{ nullptr };
 
     wxString    m_last_selected_tab;
+    wxString    m_project_title;
 
     std::string     get_base_name(const wxString &full_name, const char *extension = nullptr) const;
     std::string     get_dir_name(const wxString &full_name) const;
@@ -384,6 +385,10 @@ public:
     void update_filament_tab_ui();
 
     void        update_title();
+    // printed: the window's title is PRINT3D, except on Prepare and the sliced view, where it is
+    // the project's name (Ian, 2026-12-03: "Untitled" on Home read as the app's name).
+    void        set_project_title(const wxString& title);
+    void        refresh_window_title();
     void        set_max_recent_count(int max);
 
     void        show_publish_button(bool show);

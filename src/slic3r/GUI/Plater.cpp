@@ -14845,9 +14845,7 @@ void Plater::priv::set_project_name(const wxString& project_name)
     m_project_name = project_name;
     //update topbar title
 #ifdef __APPLE__
-    wxGetApp().mainframe->SetTitle(m_project_name);
-    if (!m_project_name.IsEmpty())
-        wxGetApp().mainframe->update_title_colour_after_set_title();
+    wxGetApp().mainframe->set_project_title(m_project_name);
 #else
     wxGetApp().mainframe->SetTitle(m_project_name + " - PRINT3D");
     wxGetApp().mainframe->topbar()->SetTitle(m_project_name);
@@ -14866,8 +14864,7 @@ void Plater::priv::update_title_dirty_status()
         title = m_project_name;
 
 #ifdef __APPLE__
-    wxGetApp().mainframe->SetTitle(title);
-    wxGetApp().mainframe->update_title_colour_after_set_title();
+    wxGetApp().mainframe->set_project_title(title);
 #else
     wxGetApp().mainframe->SetTitle(title + " - PRINT3D");
     wxGetApp().mainframe->topbar()->SetTitle(title);

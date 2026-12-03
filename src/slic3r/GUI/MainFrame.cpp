@@ -1454,6 +1454,24 @@ void MainFrame::update_title()
     return;
 }
 
+void MainFrame::set_project_title(const wxString& title)
+{
+    m_project_title = title;
+    refresh_window_title();
+}
+
+void MainFrame::refresh_window_title()
+{
+    const bool     project = m_last_selected_tab == TAB_ID_PREPARE || m_last_selected_tab == TAB_ID_PREVIEW;
+    const wxString want    = project && !m_project_title.IsEmpty() ? m_project_title : wxString("PRINT3D");
+    if (GetTitle() != want) {
+        SetTitle(want);
+#ifdef __APPLE__
+        update_title_colour_after_set_title();
+#endif
+    }
+}
+
 void MainFrame::show_publish_button(bool show)
 {
     // m_publish_btn->Show(show);
@@ -1540,6 +1558,7 @@ void MainFrame::init_tabpanel() {
         //wxString page_text = m_tabpanel->GetPageText(sel);
         m_last_selected_tab = m_tabpanel->GetSelectedPageName();
         m_tabpanel->GetBtnsListCtrl()->SetGearActive(m_last_selected_tab == TAB_ID_PRINTED_SETTINGS);
+        refresh_window_title();
         // printed: the green pill in the top bar is the current page's own action.
         if (m_new_project_btn != nullptr) {
             const bool     home = m_last_selected_tab == TAB_ID_HOME, filament = m_last_selected_tab == TAB_ID_FILAMENT;
