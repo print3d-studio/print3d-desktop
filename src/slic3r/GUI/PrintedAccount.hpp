@@ -1,5 +1,7 @@
 #pragma once
 
+#include "slic3r/Utils/PrintedRelay.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <functional>
@@ -46,6 +48,15 @@ public:
     void checkout(std::function<void()> not_open);
     void manage();
 
+    // Connection links: a private address an AI app on someone else's servers (ChatGPT, Grok)
+    // uses to reach this app through the relay. Part of PRINT3D Pro. The address is shown
+    // once, right after it is made (`new_link` in shown()), until link_done().
+    void links();                               // asks the relay for the list
+    void link_create(const std::string& name);
+    void link_revoke(const std::string& id);
+    void link_done();
+    const std::string& new_link_url() const { return m_new_link_url; }
+
 private:
     PrintedAccount() = default;
     using Done = std::function<void(unsigned status, const nlohmann::json& body)>;
@@ -54,6 +65,10 @@ private:
     void forget();
     void changed(const std::string& note = {});
     void watch_for_plan();
+    // Holds the line to the relay open while signed in with PRINT3D Pro, and lets go of it otherwise.
+    void hold_line();
+    void line_said(PrintedRelay::State state, const std::string& key);
+    void link_printed(const std::string& link_id);
 
     Changed        m_changed;
     std::string    m_token;
@@ -65,6 +80,13 @@ private:
     std::shared_ptr<wxTimer> m_timer;
     std::shared_ptr<wxTimer> m_hourly; // asks the relay again while the app stays open
     bool           m_started{false};
+
+    PrintedRelay        m_relay;
+    std::string         m_line_key;                          // the key the line was dialled with; empty when it is not held
+    PrintedRelay::State m_line{PrintedRelay::State::Off};
+    nlohmann::json      m_links = nlohmann::json::array();   // as the relay lists them: id, name, created, seen
+    int                 m_links_max{5};
+    std::string         m_new_link_url, m_new_link_name;     // never written anywhere
 };
 
 } // namespace GUI

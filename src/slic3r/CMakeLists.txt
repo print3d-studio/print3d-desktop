@@ -809,6 +809,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedFinder.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
+    Utils/PrintedRelay.cpp
+    Utils/PrintedRelay.hpp
     Utils/PrintedMcp.cpp
     Utils/PrintedMcp.hpp
     Utils/PrintedUpload.cpp

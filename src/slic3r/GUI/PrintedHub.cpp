@@ -737,6 +737,21 @@ void PrintedHub::on_message(const std::string& text)
             account.refresh();
         else if (what == "manage")
             account.manage();
+        else if (what == "links")
+            account.links();
+        else if (what == "link")
+            account.link_create(text_of(data, "name").substr(0, 40));
+        else if (what == "unlink")
+            account.link_revoke(text_of(data, "id").substr(0, 32));
+        else if (what == "link_done")
+            account.link_done();
+        else if (what == "link_copy") {
+            // The new link's address goes on the clipboard from here: a page never holds it for long.
+            if (!account.new_link_url().empty() && wxTheClipboard->Open()) {
+                wxTheClipboard->SetData(new wxTextDataObject(wxString::FromUTF8(account.new_link_url())));
+                wxTheClipboard->Close();
+            }
+        }
         else if (what == "checkout")
             // Billing not open on the relay yet: Pro is turned on for this computer, as before.
             account.checkout([this] {

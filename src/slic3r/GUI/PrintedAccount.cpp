@@ -1,6 +1,7 @@
 #include "PrintedAccount.hpp"
 
 #include "GUI_App.hpp"
+#include "PrintedApi.hpp"
 #include "PrintedPolicy.hpp"
 
 #include "libslic3r/AppConfig.hpp"
@@ -27,6 +28,7 @@ namespace {
 
 constexpr const char* KEY_NAME = "relay-device-key";  // in the system's password store
 constexpr const char* KEPT     = "printed_account";   // the account as last heard, in the app's settings (never the key)
+constexpr const char* PRINTS   = "printed_link_prints"; // when each link last started a print: {link id: time}
 
 std::string text(const json& j, const char* key)
 {
@@ -92,11 +94,30 @@ json PrintedAccount::shown() const
         for (const char* key : {"email", "name", "plan", "next_bill", "cancels", "trial_available"})
             if (m_account.contains(key))
                 out[key] = m_account[key];
+    // Connection links, each with when it last started a print (kept on this computer).
+    const json prints = json::parse(wxGetApp().app_config->get(PRINTS), nullptr, false);
+    json       links  = json::array();
+    for (json link : m_links) {
+        if (!link.is_object())
+            continue;
+        const std::string id = text(link, "id");
+        if (prints.is_object() && prints.contains(id) && prints[id].is_number())
+            link["printed"] = prints[id];
+        links.push_back(std::move(link));
+    }
+    out["links"]     = std::move(links);
+    out["links_max"] = m_links_max;
+    // The line home: up | dialling | refused | replaced | off.
+    out["line"] = m_line == PrintedRelay::State::Up ? "up" : m_line == PrintedRelay::State::Dialling ? "dialling" :
+                  m_line == PrintedRelay::State::Refused ? "refused" : m_line == PrintedRelay::State::Replaced ? "replaced" : "off";
+    if (!m_new_link_url.empty())
+        out["new_link"] = {{"name", m_new_link_name}, {"url", m_new_link_url}};
     return out;
 }
 
 void PrintedAccount::changed(const std::string& note)
 {
+    hold_line();
     m_note = note;
     if (m_changed)
         m_changed();
@@ -117,7 +138,123 @@ void PrintedAccount::forget()
     m_signed_in = false;
     m_watch     = 0;
     m_account   = json::object();
+    m_links     = json::array();
+    m_new_link_url.clear();
+    m_new_link_name.clear();
     wxGetApp().app_config->set(KEPT, "");
+}
+
+// ---- the line home, and connection links ----
+
+void PrintedAccount::hold_line()
+{
+    const bool want = m_signed_in && pro() && !m_token.empty();
+    if (want && m_line_key != m_token) {
+        m_line_key = m_token;
+        PrintedRelay::Callbacks cb;
+        cb.tools = [] { return PrintedApi::link_tools(); };
+        cb.call  = [this](const std::string& tool, const std::string& args, const std::string& link_id, const std::string&) {
+            const std::string result = PrintedApi::get().link_call(tool, args);
+            // Which link started a print, and when, is shown beside that link.
+            if (tool == "printed_print" && result.find("\"isError\":false") != std::string::npos && wxTheApp != nullptr)
+                wxTheApp->CallAfter([this, link_id] { link_printed(link_id); });
+            return result;
+        };
+        const std::string key = m_token;
+        cb.on_state = [this, key](PrintedRelay::State state) {
+            if (wxTheApp != nullptr)
+                wxTheApp->CallAfter([this, state, key] { line_said(state, key); });
+        };
+        m_relay.start(printed_relay_url, m_token, std::move(cb));
+    } else if (!want && !m_line_key.empty()) {
+        m_line_key.clear();
+        m_relay.stop();
+        m_line = PrintedRelay::State::Off;
+    }
+}
+
+// GUI thread. `key` is the one that line was dialled with: news from a line since let go is dropped.
+void PrintedAccount::line_said(PrintedRelay::State state, const std::string& key)
+{
+    if (key != m_line_key || state == m_line)
+        return;
+    const bool was_up = m_line == PrintedRelay::State::Up;
+    m_line = state;
+    if (state == PrintedRelay::State::Refused)
+        refresh(); // the key may be dead: /v1/me says so, and signs this computer out
+    if (state == PrintedRelay::State::Up)
+        links();
+    else if (was_up || state != PrintedRelay::State::Dialling)
+        changed(m_note);
+}
+
+void PrintedAccount::link_printed(const std::string& link_id)
+{
+    if (link_id.empty())
+        return;
+    json prints = json::parse(wxGetApp().app_config->get(PRINTS), nullptr, false);
+    if (!prints.is_object())
+        prints = json::object();
+    prints[link_id] = static_cast<long long>(std::time(nullptr));
+    wxGetApp().app_config->set(PRINTS, prints.dump());
+    changed(m_note);
+}
+
+void PrintedAccount::links()
+{
+    if (!m_signed_in)
+        return;
+    call("GET", "/v1/links", json::object(), [this](unsigned status, const json& body) {
+        if (status != 200 || !body.contains("links") || !body["links"].is_array())
+            return;
+        m_links     = body["links"];
+        m_links_max = body.value("max", 5);
+        changed(m_note);
+    });
+}
+
+void PrintedAccount::link_create(const std::string& name)
+{
+    if (!m_signed_in || m_busy)
+        return;
+    m_busy = true;
+    changed();
+    call("POST", "/v1/links", {{"name", name}}, [this](unsigned status, const json& body) {
+        m_busy = false;
+        const std::string url = text(body, "url");
+        // Only an address on PRINT3D's own relay is ever shown as a link.
+        if (status == 200 && url.rfind(std::string(printed_relay_url) + "/c/", 0) == 0 && body.contains("link") && body["link"].is_object()) {
+            m_new_link_url  = url;
+            m_new_link_name = text(body["link"], "name");
+            m_links.push_back(body["link"]);
+            changed("link_made");
+        } else {
+            changed(status == 0 ? "PRINT3D could not reach its service. Check your internet and try again." : said(body, "The link could not be made. Try again."));
+        }
+    });
+}
+
+void PrintedAccount::link_revoke(const std::string& id)
+{
+    if (!m_signed_in || id.empty())
+        return;
+    call("POST", "/v1/links/revoke", {{"id", id}}, [this](unsigned status, const json& body) {
+        if (status == 200 && body.contains("links") && body["links"].is_array()) {
+            m_links = body["links"];
+            m_new_link_url.clear();
+            m_new_link_name.clear();
+            changed();
+        } else {
+            changed(status == 0 ? "PRINT3D could not reach its service. The link is still on." : said(body, "The link could not be revoked. Try again."));
+        }
+    });
+}
+
+void PrintedAccount::link_done()
+{
+    m_new_link_url.clear();
+    m_new_link_name.clear();
+    changed();
 }
 
 // One request to the relay. `done` runs on the GUI thread with the HTTP status (0 when the
@@ -138,6 +275,12 @@ void PrintedAccount::call(const char* method, const std::string& path, const jso
         if (wxTheApp != nullptr)
             wxTheApp->CallAfter([done, status, parsed] { done(status, parsed); });
     };
+    // The key and the sign-in code travel on this connection: the relay must prove it is the
+    // relay. (The upstream Http class does not check certificates unless told to.)
+    http.tls_verify(true);
+#if defined(__APPLE__)
+    http.ca_file("/etc/ssl/cert.pem"); // the Mac's own list of authorities; the app's OpenSSL has none
+#endif
     http.timeout_connect(8)
         .timeout_max(20)
         .on_complete([answer](std::string text, unsigned status) { answer(status, text); })
@@ -224,6 +367,8 @@ void PrintedAccount::refresh()
         if (m_watch > 0 && pro() && !before)
             m_watch = 0;
         changed();
+        if (pro())
+            links();
     });
 }
 

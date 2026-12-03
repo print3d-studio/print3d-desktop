@@ -59,6 +59,14 @@ public:
     std::string connect_claude();
     std::string disconnect_claude();
 
+    // For a connection link (an AI app that reaches PRINT3D through the relay; PrintedRelay).
+    // The tools such an app may use, as a JSON array with nothing about how each is carried
+    // out: every tool but the ones that only make sense on this computer. Any thread.
+    static std::string link_tools();
+    // Carries out one of them, exactly as the connector on this computer would, and gives the
+    // result an AI app expects ({"content": [...], "isError": bool}) as JSON text. Any thread.
+    std::string link_call(const std::string& tool, const std::string& args);
+
 private:
     PrintedApi() = default;
     PrintedApiServer::Answer handle(const std::string& method, const std::string& path, const std::string& body);

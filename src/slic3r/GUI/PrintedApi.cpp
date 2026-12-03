@@ -404,6 +404,15 @@ json choices_json()
     return out;
 }
 
+// Not offered over a connection link: a file's path on this computer means nothing to an AI
+// that runs somewhere else, and what is on the home network is nobody else's business.
+bool only_here(const std::string& tool) { return tool == "printed_open_model" || tool == "printed_find_printers"; }
+
+json said(const std::string& text, bool error)
+{
+    return {{"content", json::array({{{"type", "text"}, {"text", text}}})}, {"isError", error}};
+}
+
 bool listed(const json& names, const std::string& name)
 {
     for (const json& n : names)
@@ -869,6 +878,46 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         return ask_page("POST", "/api/light", json{{"on", data.value("on", true)}}.dump());
 
     return fail(404, "PRINT3D has no such request.");
+}
+
+std::string PrintedApi::link_tools()
+{
+    json out = json::array();
+    for (const json& t : tool_list())
+        if (!only_here(t.value("name", std::string())))
+            out.push_back({{"name", t["name"]}, {"description", t["description"]}, {"inputSchema", t["inputSchema"]}});
+    return out.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+// The same steps as the connector on this computer (PrintedMcp.cpp, run_tool), without the
+// trip through the local port.
+std::string PrintedApi::link_call(const std::string& tool, const std::string& args)
+{
+    json result = said("PRINT3D has no tool called " + tool.substr(0, 64) + ".", true);
+    for (const json& t : tool_list()) {
+        if (t.value("name", std::string()) != tool || only_here(tool))
+            continue;
+        const std::string method = t.value("method", std::string("GET"));
+        json              body   = json::parse(args, nullptr, false);
+        if (!body.is_object())
+            body = json::object();
+        // What the AI passed, with anything the tool always sends laid over it.
+        if (t.contains("body") && t["body"].is_object())
+            for (const auto& [key, value] : t["body"].items())
+                body[key] = value;
+        const Answer a    = handle(method, t.value("path", std::string()), method == "POST" ? body.dump(-1, ' ', false, json::error_handler_t::replace) : std::string());
+        const bool   ok   = a.status >= 200 && a.status < 300;
+        const json   got  = json::parse(a.body, nullptr, false);
+        const std::string image = t.value("image", std::string());
+        if (!image.empty() && ok && got.is_object() && got.contains(image) && got[image].is_string())
+            result = {{"content", json::array({{{"type", "image"}, {"data", got[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+        else if (got.is_object() && got.contains("error") && got["error"].is_string())
+            result = said(got["error"].get<std::string>(), !ok);
+        else
+            result = said(got.is_discarded() ? std::string("PRINT3D gave an answer that could not be read.") : got.dump(1, ' ', false, json::error_handler_t::replace), !ok || got.is_discarded());
+        break;
+    }
+    return result.dump(-1, ' ', false, json::error_handler_t::replace);
 }
 
 std::string PrintedApi::camera_url() const
