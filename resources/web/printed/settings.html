@@ -58,7 +58,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pro .trial{font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
 .pro .price.cut b{color:var(--dim);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#A3A9AD}.pro .price.cut span{color:var(--dim)}
 .pro-r .d{text-align:center;line-height:1.55}
-.ni.nipro{margin-top:8px;height:34px;align-self:flex-start;padding:0 14px;border-radius:999px;background:linear-gradient(180deg,#74F2A2,#4FDB82);border-color:rgba(91,227,138,.9)}
+.ni.nipro{margin-top:auto;height:34px;align-self:center;padding:0 14px;border-radius:999px;background:linear-gradient(180deg,#74F2A2,#4FDB82);border-color:rgba(91,227,138,.9)}
 .ni.nipro img{height:9px;display:block;filter:brightness(0)}
 .ni.nipro:hover{background:linear-gradient(180deg,#82F6AD,#5BE38A)}
 .ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}.ni.nipro.on img{filter:none}
@@ -127,15 +127,14 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div class="glass card pro" id="pro">
         <div class="pro-m">
           <img class="wm" src="logo-wordmark-pro.svg" alt="printed Pro">
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Tell the AI app you already use what to make. It designs it, slices it and prints it.</div></div></div>
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect your popular AI model.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
         </div>
         <div class="pro-r">
-          <div class="price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
           <div class="trial" id="pro-trial">7-Day Free Trial</div>
+          <div class="price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
           <div role="button" tabindex="0" class="btn green hide" id="pro-get" data-act="plan-start">Start Free Trial</div>
-          <div class="d hide" id="pro-note"><span id="pro-then">Then $9.99 a month.</span><br>Sign-up is not open yet. Nothing is charged.</div>
           <span class="badge hide" id="pro-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span>
         </div>
       </div>
@@ -236,11 +235,11 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
     document.querySelector('.ni[data-pg="pro"]').classList.toggle("hide", !gate);
-    $("pro-trial").classList.toggle("hide", !lock); $("pro-pr").classList.toggle("cut", lock);
+    $("pro-trial").classList.toggle("hide", !lock);
     $("pro").classList.toggle("need", lock);
-    $("pro-get").classList.toggle("hide", !lock); $("pro-note").classList.toggle("hide", !lock);
+    $("pro-get").classList.toggle("hide", !lock);
     $("pro-on").classList.toggle("hide", lock); $("acct").classList.toggle("hide", lock); $("pro").classList.toggle("fill", lock);
-    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("pro-then").textContent = "Then $" + a.plan.price + " a month."; $("acct-price").textContent = "$" + a.plan.price + " a month after a 7-day free trial"; }
+    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month after a 7-day free trial"; }
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
