@@ -60,7 +60,7 @@ void PrintedApiServer::Impl::serve(tcp::socket socket)
     try {
         beast::flat_buffer                      buffer;
         http::request_parser<http::string_body> parser;
-        parser.body_limit(1024 * 1024);
+        parser.body_limit(8 * 1024 * 1024); // room for a model handed over as text (/v1/model)
         boost::system::error_code ec;
         http::read(socket, buffer, parser, ec);
         if (ec)

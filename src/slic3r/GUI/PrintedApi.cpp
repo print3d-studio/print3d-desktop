@@ -23,6 +23,7 @@
 #include "libslic3r/Utils.hpp"
 
 #include <thread>
+#include <cctype>
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/algorithm/string/erase.hpp>
 #include <boost/filesystem/operations.hpp>
@@ -235,8 +236,18 @@ json tool_list()
         "printed_set_printer, printed_set_filament or printed_set_quality.");
     add("printed_open_model", "POST", "/v1/open",
         "Opens a 3D model file that is on this computer in printed and puts it on the plate. Takes the full path of an STL, 3MF, STEP or "
-        "OBJ file. To print something you designed, save it as a file first, then open it.",
+        "OBJ file. For a model you designed yourself, use printed_make_model instead: it needs no file.",
         {{"path", described("string", "Full path of the model file on this computer.")}}, json::array({"path"}));
+    add("printed_make_model", "POST", "/v1/model",
+        "Puts a 3D model you designed onto the plate, with no file needed: give the model itself as text, in OBJ format (lines of "
+        "'v x y z' for corners and 'f a b c' for triangles) or ASCII STL. Units are millimetres, Z is up, and the model should sit "
+        "on Z = 0. Make it one closed solid: every edge shared by exactly two triangles, corners listed anticlockwise seen from "
+        "outside. Keep shapes simple and printable (flat base, walls at least 1.2 mm thick). Afterwards call printed_look to check "
+        "how it sits on the plate, then slice.",
+        {{"name", described("string", "A short name for the part, such as picture-hook.")},
+         {"format", {{"type", "string"}, {"enum", json::array({"obj", "stl"})}, {"description", "obj (preferred) or stl (ASCII)."}}},
+         {"content", described("string", "The whole model as text in that format.")}},
+        json::array({"name", "format", "content"}));
     add("printed_clear_plate", "POST", "/v1/clear",
         "Takes every model off the plate. Ask the user first if the models are not ones you put there.");
     add("printed_arrange", "POST", "/v1/arrange", "Arranges everything on the plate so it fits and nothing overlaps. Slice again afterwards.");
@@ -474,6 +485,49 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
         }, out, 90);
         return ok ? out : fail(503, "printed is asking the user something about that file. Have them answer it in printed.");
+    }
+
+    if (method == "POST" && path == "/v1/model") {
+        // A model handed over as text: kept as a file among printed's own data, then opened as
+        // any model file is.
+        const std::string format  = boost::algorithm::to_lower_copy(data.value("format", std::string()));
+        const std::string content = data.contains("content") && data["content"].is_string() ? data["content"].get<std::string>() : std::string();
+        if (format != "obj" && format != "stl")
+            return fail(400, "Give the format: obj or stl.");
+        if (content.size() < 40)
+            return fail(400, "Give the model itself as text in content.");
+        if (format == "obj" ? content.find("\nf ") == std::string::npos && content.rfind("f ", 0) != 0 : content.find("facet") == std::string::npos)
+            return fail(400, format == "obj" ? "That is not an OBJ model: it has no 'f' lines." : "That is not an ASCII STL model: it has no facets.");
+        std::string name;
+        for (const char c : data.value("name", std::string("model")))
+            if (name.size() < 48 && (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_'))
+                name += c;
+            else if (name.size() < 48 && c == ' ')
+                name += '-';
+        if (name.empty())
+            name = "model";
+        boost::system::error_code ec;
+        const fs::path            dir = fs::path(data_dir()) / "printed" / "models";
+        fs::create_directories(dir, ec);
+        const fs::path file = dir / (name + "." + format);
+        {
+            boost::nowide::ofstream out_file(file.string(), std::ios::trunc | std::ios::binary);
+            out_file << content;
+            if (!out_file.good())
+                return fail(500, "printed could not keep the model on this computer.");
+        }
+        const bool ok = on_gui_wait([file] {
+            Plater* p = plater();
+            if (p == nullptr)
+                return fail(503, BUSY);
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
+            if (added.empty())
+                return fail(422, "printed could not read that as a 3D model. Check the format: every 'f' line must name corners that exist.");
+            return answer(200, {{"ok", true}, {"project", printed_plate_json(p)},
+                                {"message", "The model is on the plate. Look at it with printed_look before slicing."}});
+        }, out, 90);
+        return ok ? out : fail(503, "printed is asking the user something about that model. Have them answer it in printed.");
     }
 
     if (method == "POST" && path == "/v1/slice") {
