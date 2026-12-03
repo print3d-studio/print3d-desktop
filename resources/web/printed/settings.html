@@ -74,6 +74,14 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .pro .d{font-size:12.5px;color:var(--mu);margin-top:3px}.pro-r .d{margin-top:0;font-size:12px;text-align:center;max-width:210px;line-height:1.5;text-wrap:balance}
 .pro .inc{display:flex;align-items:flex-start;gap:12px}.pro .inc svg{color:var(--gr);flex:none;margin-top:2px}.pro .inc .t{font-size:14.5px;font-weight:600}
 .pro #pro-get{height:42px;padding:0 24px;font-size:14.5px}
+.signin{display:flex;flex-direction:column;gap:9px;align-items:center;width:250px}
+.signin input{width:100%;height:42px;border-radius:12px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;padding:0 13px;outline:none;text-align:center;-webkit-user-select:text;user-select:text}
+.signin input:focus{border-color:rgba(91,227,138,0.6)}
+.signin #si-c{font-family:Michroma,sans-serif;font-size:18px;letter-spacing:.3em}
+.signin .btn{align-self:stretch;justify-content:center;height:42px;font-size:14.5px}
+.lnk{font-size:12px;color:#6EF09A;cursor:pointer}
+#pro-msg{color:#FFB4AC}#pro-msg.ok{color:var(--mu)}
+.row input.nm{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:14px;padding:0 10px;outline:none;width:260px;margin-top:4px;-webkit-user-select:text;user-select:text}
 .btn.off{opacity:.4;cursor:default}
 .star{font-size:12px;line-height:1.6;color:var(--dim);padding-top:11px;border-top:1px solid rgba(255,255,255,0.07)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -135,23 +143,30 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
         </div>
         <div class="pro-r" id="pro-offer">
-          <div class="trial">7-Day Free Trial</div>
-          <div class="price cut"><b id="pro-price">$9.99</b><span>a month</span></div>
+          <div class="trial" id="pro-trial">7-Day Free Trial</div>
+          <div class="price cut" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
+          <div class="signin hide" id="si-email"><div class="d">Your email. No password: we send you a code.</div>
+            <input id="si-e" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+            <div role="button" tabindex="0" class="btn green" data-act="si-send">Send Code</div></div>
+          <div class="signin hide" id="si-code"><div class="d" id="si-sent">Enter the 6-digit code we emailed you.</div>
+            <input id="si-c" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" spellcheck="false">
+            <div role="button" tabindex="0" class="btn green" data-act="si-go">Continue</div>
+            <div role="button" tabindex="0" class="lnk" data-act="si-back">Use a different email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
+          <div class="d hide" id="pro-msg"></div>
         </div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
       <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
-        <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
-        <div class="row"><div><div class="t">Next Bill</div><div class="d">&ndash;</div></div></div>
-        <div class="row"><div><div class="t">Card</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Update Card</div></div></div>
-        <div class="row"><div><div class="t">Receipts</div><div class="d">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="plan-stop">Cancel Subscription</div></div></div>
+        <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" id="acct-badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
+        <div class="row"><div><div class="t">Card And Receipts</div><div class="d" id="acct-bill">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-manage" data-act="acct-manage">Manage Billing</div></div></div>
+        <div class="row"><div><div class="t">Cancel</div><div class="d" id="acct-cancel-d">You keep PRINT3D Pro until the date you have paid to.</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="acct-cancel">Cancel Subscription</div></div></div>
       </div>
-      <div class="glass card tight fill hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge" style="margin-left:auto">Sign-In Is Not Open Yet</span></div>
-        <div class="row"><div><div class="t">Name</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Edit</div></div></div>
-        <div class="row"><div><div class="t">Email</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Change Email</div></div></div>
-        <div class="row"><div><div class="t">This Computer</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Sign Out</div></div></div>
+      <div class="glass card tight fill hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge hide" id="acct-out" style="margin-left:auto">Not Signed In</span></div>
+        <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
+        <div class="row"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
+        <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
       </div>
     </div>
     <div class="pg on" id="pg-printers">
@@ -239,16 +254,45 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="rename-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
   function done(){ mode = ""; editing = ""; last = ""; lastOthers = ""; drawPrinter(); }
-  var aiNote = "", planFor = "";
+  var aiNote = "", planFor = "", step = "", siEmail = "", wantPlan = false, proMsg = "", proOk = false, nameEdit = false;
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function day(t){ if (!t) return "the paid date"; var d = new Date(t * 1000); return MON[d.getMonth()] + " " + d.getDate(); }
+  function acctNow(){ var a = (P3DBridge.ai && P3DBridge.ai()) || null; return (a && a.account) || {}; }
   function locked(){ var a = (P3DBridge.ai && P3DBridge.ai()) || null; return !!(a && a.plan && a.plan.gate && !a.plan.allowed); }
   function showAi(){
     var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
     document.querySelector('.ni[data-pg="pro"]').classList.toggle("hide", !gate);
+    var ac = (a && a.account) || {}, local = !!(a && a.plan && a.plan.local), price = a && a.plan ? "$" + a.plan.price : "$9.99";
     $("pro").classList.toggle("need", lock); $("pro").classList.toggle("fill", lock);
     $("pro-offer").classList.toggle("hide", !lock); $("pro-on").classList.toggle("hide", lock);
     $("acct").classList.toggle("hide", lock); $("acct2").classList.toggle("hide", lock);
-    if (a && a.plan) { $("pro-price").textContent = "$" + a.plan.price; $("acct-price").textContent = "$" + a.plan.price + " a month"; $("pro-after").textContent = "After the 7-day free trial, you'll be billed $" + a.plan.price + "/month."; }
+    $("pro-price").textContent = price;
+    // The offer: a trial once per account; then sign-in by emailed code; then Stripe's page.
+    var trial = ac.trial_available !== false;
+    if (ac.signed_in && step) step = "";
+    $("pro-trial").classList.toggle("hide", !trial); $("pro-pr").classList.toggle("cut", trial);
+    $("si-email").classList.toggle("hide", step !== "email"); $("si-code").classList.toggle("hide", step !== "code");
+    $("pro-get").classList.toggle("hide", !!step); $("pro-get").classList.toggle("off", !!(ac.busy || ac.waiting));
+    $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
+    $("pro-after").classList.toggle("hide", !!step || !trial);
+    $("pro-after").textContent = "After the 7-day free trial, you'll be billed " + price + "/month.";
+    $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
+    // The plan as Stripe has it, or the plain line when Pro was turned on before billing opened.
+    var line = price + " a month", badge = "On";
+    if (ac.plan === "trial") { line = "Free trial. " + price + " a month from " + day(ac.next_bill) + "."; badge = "Trial"; }
+    else if (ac.plan === "active") line = price + " a month. Next bill " + day(ac.next_bill) + ".";
+    else if (ac.plan === "late") { line = "The last payment did not go through. Update your card."; badge = "Payment Due"; }
+    if (ac.cancels && ac.next_bill) line = "Cancelled. PRINT3D Pro stays on until " + day(ac.next_bill) + ".";
+    $("acct-price").textContent = line; $("acct-badge").textContent = badge;
+    var real = !!(ac.signed_in && !local);
+    $("acct-manage").classList.toggle("off", !real || !!ac.busy);
+    $("acct-bill").textContent = real ? "Change your card and see every receipt on Stripe's page." : "\u2013";
+    $("acct-out").classList.toggle("hide", !!ac.signed_in);
+    if (!nameEdit) $("acct-name").textContent = ac.signed_in ? (ac.name || "Not set") : "\u2013";
+    $("acct-email").textContent = ac.signed_in ? ac.email : "\u2013";
+    $("acct-here").textContent = ac.signed_in ? "Signed in on this computer." : "\u2013";
+    $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").classList.toggle("off", !ac.signed_in);
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
@@ -260,6 +304,14 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     if (m.error) aiNote = m.error;
     else if (m.changed) aiNote = m.ai && m.ai.claude_connected ? "Connected. Quit Claude and open it again to finish." : "";
     else if (m.ai && m.ai.claude_restored) aiNote = "Connected again. Quit Claude and open it again to finish.";
+    // What the account just did (PrintedAccount's note): a step forward, or a line to show.
+    if (m.account_note !== undefined) {
+      var n = m.account_note || "";
+      proMsg = ""; proOk = false;
+      if (n === "code_sent") { step = "code"; setTimeout(function(){ $("si-c").value = ""; $("si-c").focus(); }, 0); $("si-sent").textContent = "Enter the 6-digit code we emailed to " + siEmail + "."; }
+      else if (n === "signed_in") { step = ""; if (wantPlan && locked()) { wantPlan = false; P3DBridge.post("printed_account_checkout", {}); } }
+      else if (n) { proMsg = n; proOk = /browser/.test(n); }
+    }
     showAi();
   };
   function copySetup(){ P3DBridge.post("printed_ai_copy", {}); var cb = $("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
@@ -300,14 +352,25 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
     else if (act === "ai-connect") { if (locked()) openSection("pro"); else P3DBridge.post("printed_ai_connect", {app: "claude"}); }
     else if (act === "ai-copy") { if (locked()) openSection("pro"); else copySetup(); }
-    else if (act === "plan-start") P3DBridge.post("printed_plan_start", {});
-    else if (act === "plan-stop") P3DBridge.post("printed_plan_stop", {});
+    else if (act === "plan-start") { if (a.classList.contains("off")) return; proMsg = ""; if (acctNow().signed_in) P3DBridge.post("printed_account_checkout", {}); else { wantPlan = true; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } }
+    else if (act === "si-send") { var em = $("si-e").value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { proMsg = "Enter your email address."; proOk = false; showAi(); return; } siEmail = em; proMsg = ""; P3DBridge.post("printed_account_code", {email: em}); }
+    else if (act === "si-go") { var cd = $("si-c").value.replace(/\D/g, ""); if (cd.length !== 6) { proMsg = "Enter the 6 digits from the email."; proOk = false; showAi(); return; } proMsg = ""; P3DBridge.post("printed_account_signin", {email: siEmail, code: cd}); }
+    else if (act === "si-back") { step = "email"; proMsg = ""; showAi(); }
+    else if (act === "acct-manage") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_manage", {}); }
+    else if (act === "acct-cancel") { var ai0 = (P3DBridge.ai && P3DBridge.ai()) || {}; if (acctNow().signed_in && !(ai0.plan && ai0.plan.local)) P3DBridge.post("printed_account_manage", {}); else P3DBridge.post("printed_plan_stop", {}); }
+    else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }
+    else if (act === "acct-name") {
+      if (a.classList.contains("off")) return;
+      if (!nameEdit) { nameEdit = true; $("acct-name").innerHTML = '<input class="nm" id="nm" maxlength="60">'; $("nm").value = acctNow().name || ""; $("nm").focus(); a.textContent = "Save"; }
+      else { nameEdit = false; a.textContent = "Edit"; P3DBridge.post("printed_account_name", {name: $("nm").value.trim()}); showAi(); }
+    }
     else if (act === "ai-disconnect") P3DBridge.post("printed_ai_disconnect", {app: "claude"});
     else if (act === "addprinter") P3DBridge.post("printed_open_tab", {id:"printer"});
     else if (act === "prefs") P3DBridge.post("printed_open_prefs");
     else if (act === "about") P3DBridge.post("printed_open_about");
   });
-  document.addEventListener("keydown", function(e){ if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Enter" && e.target && e.target.id === "si-e") { document.querySelector('[data-act="si-send"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "si-c") { document.querySelector('[data-act="si-go"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "nm") { $("acct-name-btn").click(); return; }
+    if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   var askedAi = false;
   P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });

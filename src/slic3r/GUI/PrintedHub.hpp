@@ -66,6 +66,8 @@ public:
 
     // True once a printer has been set up (connected or not).
     bool has_printer() const { return configured(); }
+    // The account or the plan changed: every page is told (as the "ai" message).
+    void account_changed(const std::string& note);
     // Every saved printer, the live one first: [{id, name, model, live}].
     nlohmann::json saved_printers() const;
     // Makes a saved printer the live one. Returns what is in the way, or an empty string.

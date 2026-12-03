@@ -6,6 +6,7 @@
 #include "MainFrame.hpp"
 #include "PartPlate.hpp"
 #include "Plater.hpp"
+#include "PrintedAccount.hpp"
 #include "PrintedHub.hpp"
 #include "PrintedPolicy.hpp"
 #include "PrintedEasy.hpp"
@@ -906,7 +907,9 @@ json PrintedApi::ai_status()
         if (!flag(PLAN_ON))
             set_flag(PLAN_ON, true);
     }
-    m_plan_ok = flag(PLAN_ON);
+    // On while the account has PRINT3D Pro. (PLAN_ON is the stand-in from before billing: it only
+    // gets set when the relay says billing is not open yet.)
+    m_plan_ok = PrintedAccount::get().pro() || flag(PLAN_ON);
     if (wanted && installed && plan_allowed() && read != ConfigRead::Unreadable && (!has || config["mcpServers"]["printed"] != connector_entry())) {
         if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
             config["mcpServers"] = json::object();
@@ -919,7 +922,9 @@ json PrintedApi::ai_status()
     }
     // An unreadable file says nothing either way: go by what the user last chose.
     status["claude_connected"] = installed && plan_allowed() && (has || (wanted && read == ConfigRead::Unreadable));
-    status["plan"] = {{"gate", printed_paid_gate}, {"allowed", plan_allowed()}, {"price", printed_plan_price}, {"beta_price", printed_plan_beta_price}};
+    status["plan"] = {{"gate", printed_paid_gate}, {"allowed", plan_allowed()}, {"price", printed_plan_price}, {"beta_price", printed_plan_beta_price},
+                      {"local", flag(PLAN_ON) && !PrintedAccount::get().pro()}};
+    status["account"] = PrintedAccount::get().shown();
     return status;
 }
 

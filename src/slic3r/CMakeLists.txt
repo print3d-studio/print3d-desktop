@@ -479,6 +479,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/PrinterCloudAuthDialog.hpp
     GUI/Printer/PrinterFileSystem.cpp
     GUI/Printer/PrinterFileSystem.h
+    GUI/PrintedAccount.cpp
+    GUI/PrintedAccount.hpp
     GUI/PrintedApi.cpp
     GUI/PrintedApi.hpp
     GUI/PrintedEasy.cpp

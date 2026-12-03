@@ -1,0 +1,288 @@
+#include "PrintedAccount.hpp"
+
+#include "GUI_App.hpp"
+#include "PrintedPolicy.hpp"
+
+#include "libslic3r/AppConfig.hpp"
+#include "slic3r/Utils/Http.hpp"
+#include "slic3r/Utils/PrintedKeychain.hpp"
+
+#include <boost/log/trivial.hpp>
+
+#include <wx/app.h>
+#include <wx/string.h>
+#include <wx/timer.h>
+#include <wx/utils.h>
+
+#include <ctime>
+#include <memory>
+#include <utility>
+
+namespace Slic3r {
+namespace GUI {
+
+using json = nlohmann::json;
+
+namespace {
+
+constexpr const char* KEY_NAME = "relay-device-key";  // in the system's password store
+constexpr const char* KEPT     = "printed_account";   // the account as last heard, in the app's settings (never the key)
+
+std::string text(const json& j, const char* key)
+{
+    const auto it = j.find(key);
+    return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
+}
+
+std::string said(const json& body, const char* fallback)
+{
+    const std::string error = text(body, "error");
+    return error.empty() ? std::string(fallback) : error;
+}
+
+// Only Stripe's own pages are ever opened, whatever the relay answered.
+bool stripe_page(const std::string& url)
+{
+    return url.rfind("https://checkout.stripe.com/", 0) == 0 || url.rfind("https://billing.stripe.com/", 0) == 0;
+}
+
+} // namespace
+
+PrintedAccount& PrintedAccount::get()
+{
+    static PrintedAccount account;
+    return account;
+}
+
+void PrintedAccount::start()
+{
+    if (m_started)
+        return;
+    m_started = true;
+    const json kept = json::parse(wxGetApp().app_config->get(KEPT), nullptr, false);
+    if (kept.is_object())
+        m_account = kept;
+    m_signed_in = printed_secret_get(KEY_NAME, m_token) && !m_token.empty();
+    if (m_signed_in)
+        refresh();
+    else
+        m_account = json::object();
+}
+
+bool PrintedAccount::pro() const
+{
+    if (!m_signed_in)
+        return false;
+    const auto until = m_account.find("pro_until");
+    return until != m_account.end() && until->is_number() && until->get<double>() > static_cast<double>(std::time(nullptr));
+}
+
+json PrintedAccount::shown() const
+{
+    json out = {{"signed_in", m_signed_in}, {"busy", m_busy}, {"waiting", m_watch > 0}, {"pro", pro()}};
+    if (m_signed_in)
+        for (const char* key : {"email", "name", "plan", "next_bill", "cancels", "trial_available"})
+            if (m_account.contains(key))
+                out[key] = m_account[key];
+    return out;
+}
+
+void PrintedAccount::changed(const std::string& note)
+{
+    m_note = note;
+    if (m_changed)
+        m_changed();
+}
+
+void PrintedAccount::took(const json& account)
+{
+    if (!account.is_object())
+        return;
+    m_account = account;
+    wxGetApp().app_config->set(KEPT, m_account.dump(-1, ' ', false, json::error_handler_t::replace));
+}
+
+void PrintedAccount::forget()
+{
+    printed_secret_forget(KEY_NAME);
+    m_token.clear();
+    m_signed_in = false;
+    m_watch     = 0;
+    m_account   = json::object();
+    wxGetApp().app_config->set(KEPT, "");
+}
+
+// One request to the relay. `done` runs on the GUI thread with the HTTP status (0 when the
+// relay could not be reached) and the JSON it answered.
+void PrintedAccount::call(const char* method, const std::string& path, const json& body, Done done)
+{
+    const std::string url  = std::string(printed_relay_url) + path;
+    const bool        post = std::string(method) == "POST";
+    Http              http = post ? Http::post(url) : Http::get(url);
+    if (post)
+        http.header("Content-Type", "application/json").set_post_body(body.dump(-1, ' ', false, json::error_handler_t::replace));
+    if (!m_token.empty())
+        http.header("Authorization", "Bearer " + m_token);
+    const auto answer = [done](unsigned status, const std::string& text) {
+        json parsed = json::parse(text, nullptr, false);
+        if (!parsed.is_object())
+            parsed = json::object();
+        if (wxTheApp != nullptr)
+            wxTheApp->CallAfter([done, status, parsed] { done(status, parsed); });
+    };
+    http.timeout_connect(8)
+        .timeout_max(20)
+        .on_complete([answer](std::string text, unsigned status) { answer(status, text); })
+        .on_error([answer](std::string text, std::string /*error*/, unsigned status) { answer(status, text); })
+        .perform();
+}
+
+void PrintedAccount::ask_code(const std::string& email)
+{
+    if (m_busy)
+        return;
+    m_busy = true;
+    changed();
+    call("POST", "/v1/auth/start", {{"email", email}}, [this](unsigned status, const json& body) {
+        m_busy = false;
+        if (status == 200)
+            changed("code_sent");
+        else
+            changed(status == 0 ? "PRINT3D could not reach its sign-in service. Check your internet and try again." : said(body, "That did not work. Try again."));
+    });
+}
+
+void PrintedAccount::sign_in(const std::string& email, const std::string& code)
+{
+    if (m_busy)
+        return;
+    m_busy = true;
+    changed();
+    call("POST", "/v1/auth/verify", {{"email", email}, {"code", code}, {"device", wxGetHostName().utf8_string()}},
+         [this](unsigned status, const json& body) {
+             m_busy = false;
+             const std::string token = text(body, "token");
+             if (status != 200 || token.size() != 64) {
+                 changed(status == 0 ? "PRINT3D could not reach its sign-in service. Check your internet and try again." : said(body, "That code is not right. Ask for a new one."));
+                 return;
+             }
+             if (!printed_secret_set(KEY_NAME, token)) {
+                 changed("This computer's password store would not keep the sign-in. Nothing was saved.");
+                 return;
+             }
+             m_token     = token;
+             m_signed_in = true;
+             took(body.value("account", json::object()));
+             changed("signed_in");
+         });
+}
+
+void PrintedAccount::sign_out()
+{
+    if (!m_signed_in)
+        return;
+    // Told to the relay so the key dies there too; forgotten here either way.
+    call("POST", "/v1/signout", json::object(), [](unsigned, const json&) {});
+    forget();
+    changed();
+}
+
+void PrintedAccount::rename(const std::string& name)
+{
+    if (!m_signed_in)
+        return;
+    call("POST", "/v1/me", {{"name", name}}, [this](unsigned status, const json& body) {
+        if (status == 200)
+            took(body.value("account", json::object()));
+        changed(status == 200 ? std::string() : said(body, "The name could not be saved."));
+    });
+}
+
+void PrintedAccount::refresh()
+{
+    if (!m_signed_in)
+        return;
+    call("GET", "/v1/me", json::object(), [this](unsigned status, const json& body) {
+        if (status == 401) {
+            // Signed out from somewhere else, or the key was revoked.
+            forget();
+            changed();
+            return;
+        }
+        if (status != 200)
+            return; // offline: what was last heard stands
+        const bool before = pro();
+        took(body.value("account", json::object()));
+        if (m_watch > 0 && pro() && !before)
+            m_watch = 0;
+        changed();
+    });
+}
+
+// Stripe's page is in the browser now; the plan turns on a few seconds after it is finished.
+// Ask every four seconds for up to ten minutes.
+void PrintedAccount::watch_for_plan()
+{
+    m_watch = 150;
+    if (!m_timer) {
+        m_timer = std::make_shared<wxTimer>();
+        m_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+            if (m_watch <= 0) {
+                m_timer->Stop();
+                changed();
+                return;
+            }
+            --m_watch;
+            refresh();
+        });
+    }
+    if (!m_timer->IsRunning())
+        m_timer->Start(4000);
+}
+
+void PrintedAccount::checkout(std::function<void()> not_open)
+{
+    if (!m_signed_in || m_busy)
+        return;
+    m_busy = true;
+    changed();
+    call("POST", "/v1/billing/checkout", json::object(), [this, not_open](unsigned status, const json& body) {
+        m_busy = false;
+        const std::string url = text(body, "url");
+        if (status == 200 && stripe_page(url)) {
+            wxLaunchDefaultBrowser(wxString::FromUTF8(url));
+            watch_for_plan();
+            changed("Finish in your browser. PRINT3D Pro turns on here by itself.");
+        } else if (status == 503) {
+            changed();
+            if (not_open)
+                not_open();
+        } else if (status == 409) {
+            refresh();
+        } else {
+            changed(status == 0 ? "PRINT3D could not reach its service. Check your internet and try again." : said(body, "That did not work. Try again."));
+        }
+    });
+}
+
+void PrintedAccount::manage()
+{
+    if (!m_signed_in || m_busy)
+        return;
+    m_busy = true;
+    changed();
+    call("POST", "/v1/billing/portal", json::object(), [this](unsigned status, const json& body) {
+        m_busy = false;
+        const std::string url = text(body, "url");
+        if (status == 200 && stripe_page(url)) {
+            wxLaunchDefaultBrowser(wxString::FromUTF8(url));
+            watch_for_plan(); // a cancel or a new card shows up here the same way
+            changed();
+        } else {
+            changed(status == 0 ? "PRINT3D could not reach its service. Check your internet and try again." : said(body, "That did not work. Try again."));
+        }
+    });
+}
+
+} // namespace GUI
+} // namespace Slic3r

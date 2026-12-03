@@ -23,6 +23,8 @@ inline constexpr const char* printed_update_url = "https://print3d.studio/deskto
 inline constexpr bool        printed_paid_gate       = true;
 inline constexpr const char* printed_plan_price      = "9.99";
 inline constexpr const char* printed_plan_beta_price = "4.99";
+// PRINT3D's relay: accounts, sign-in and PRINT3D Pro (the private printed-relay project).
+inline constexpr const char* printed_relay_url = "https://printed-relay.print3dstudio.workers.dev";
 
 } // namespace GUI
 } // namespace Slic3r

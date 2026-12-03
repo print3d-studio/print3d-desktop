@@ -107,6 +107,7 @@
 #include "Preferences.hpp"
 #include "Widgets/Button.hpp"
 #include "Widgets/Label.hpp"
+#include "PrintedAccount.hpp"
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
@@ -1686,6 +1687,8 @@ void MainFrame::init_tabpanel() {
 
     // printed: the local API an AI app's connector talks to.
     PrintedApi::get().start();
+    PrintedAccount::get().on_change([] { PrintedHub::get().account_changed(PrintedAccount::get().note()); });
+    PrintedAccount::get().start();
 
     // printed: what its pages ask of the app.
     m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));

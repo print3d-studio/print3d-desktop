@@ -3,6 +3,7 @@
 #include "slic3r/Utils/PrintedFinder.hpp"
 
 #include "GUI.hpp"
+#include "PrintedAccount.hpp"
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
 #include "slic3r/Utils/Http.hpp"
@@ -334,6 +335,13 @@ bool PrintedHub::make_live(const std::string& id)
         return true;
     }
     return false;
+}
+
+void PrintedHub::account_changed(const std::string& note)
+{
+    const json status = PrintedApi::get().ai_status();
+    broadcast({{"type", "ai"}, {"ai", status}, {"error", ""}, {"changed", false}, {"account_note", note}});
+    call_app("printed_pro_state", {{"on", status["plan"].value("gate", false) && status["plan"].value("allowed", false)}});
 }
 
 json PrintedHub::saved_printers() const
@@ -693,6 +701,28 @@ void PrintedHub::on_message(const std::string& text)
         broadcast({{"type", "ai"}, {"ai", status}, {"error", error}, {"changed", command == "printed_ai_connect" || command == "printed_ai_disconnect"}});
         // The top bar's wordmark shows PRO while printed Pro is on.
         call_app("printed_pro_state", {{"on", status["plan"].value("gate", false) && status["plan"].value("allowed", false)}});
+    } else if (command.rfind("printed_account_", 0) == 0) {
+        // Settings > PRINT3D Pro: sign in by emailed code, start or manage the plan, sign out.
+        PrintedAccount& account = PrintedAccount::get();
+        const std::string what = command.substr(16);
+        if (what == "code")
+            account.ask_code(text_of(data, "email").substr(0, 254));
+        else if (what == "signin")
+            account.sign_in(text_of(data, "email").substr(0, 254), text_of(data, "code").substr(0, 12));
+        else if (what == "signout")
+            account.sign_out();
+        else if (what == "name")
+            account.rename(text_of(data, "name").substr(0, 60));
+        else if (what == "refresh")
+            account.refresh();
+        else if (what == "manage")
+            account.manage();
+        else if (what == "checkout")
+            // Billing not open on the relay yet: Pro is turned on for this computer, as before.
+            account.checkout([this] {
+                PrintedApi::get().start_plan(true);
+                account_changed("");
+            });
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {
