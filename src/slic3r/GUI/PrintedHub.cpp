@@ -655,16 +655,10 @@ void PrintedHub::on_message(const std::string& text)
             break;
         }
     } else if (command == "printed_add_printer") {
-        // The plan says how many printers may be kept. On the free plan a second one opens the
-        // PRINT3D Pro page with the reason; with Pro the pages already show the limit instead.
-        const int have = (configured() ? 1 : 0) + int(m_data["parked"].size());
-        if (have >= printer_limit()) {
-            if (!PrintedApi::get().plan_allowed()) {
-                call_app("printed_open_tab", {{"id", "settings"}, {"then", "pro"}});
-                account_changed("Get PRINT3D Pro to add a second printer.");
-            }
+        // The plan says how many printers may be kept (the pages dim Add and say why; this is
+        // the lock behind them).
+        if ((configured() ? 1 : 0) + int(m_data["parked"].size()) >= printer_limit())
             return;
-        }
         // Sets the live printer aside so the Printer page shows its connect screen for a new one.
         park_live();
         save();

@@ -127,10 +127,10 @@
     if (link && link.configured) html += row(tick + label(info.name, info.model), 'data-live="1"');
     others.forEach(function (o) { html += row(gap + label(o.name, o.model), 'data-id="' + safe(o.id) + '"'); });
     html += '<div style="height:1px;margin:6px 8px;background:rgba(255,255,255,0.10)"></div>' + row('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.2" stroke-linecap="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg><span style="color:#6EF09A">Add Another Printer</span>', 'data-add="1"');
-    // With Pro and every printer the plan allows already saved, a plain line takes its place.
+    // Every printer the plan allows is already saved: a plain grey line takes Add's place.
     var lim = (info && info.printer_limit) || 1000, paid = !(ai && ai.plan && ai.plan.gate && !ai.plan.allowed);
-    if (paid && (link && link.configured ? 1 : 0) + others.length >= lim)
-      html = html.slice(0, html.lastIndexOf('<div role="menuitem"')) + '<div style="padding:10px 12px;color:#A3A9AD;font-size:12.5px;white-space:nowrap">Up to ' + lim + ' printers with PRINT3D Pro</div>';
+    if ((link && link.configured ? 1 : 0) + others.length >= lim)
+      html = html.slice(0, html.lastIndexOf('<div role="menuitem"')) + '<div style="padding:10px 12px;color:#A3A9AD;font-size:12.5px;white-space:nowrap">' + (paid ? 'Up to ' + lim + ' printers with PRINT3D Pro' : 'Must have PRINT3D Pro to add a second printer.') + '</div>';
     m.innerHTML = html;
     document.body.appendChild(m);
     var w = m.offsetWidth, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
