@@ -1703,7 +1703,7 @@ void MainFrame::init_tabpanel() {
             // "Watch It Print" opens the Printer page with Live View already on.
             if (tab != nullptr && id == "printer" && data.value("then", std::string()) == "live")
                 PrintedHub::get().action("live");
-            if (tab != nullptr && id == "settings" && (data.value("then", std::string()) == "ai" || data.value("then", std::string()) == "pro"))
+            if (tab != nullptr && id == "settings" && (data.value("then", std::string()) == "ai" || data.value("then", std::string()) == "pro" || data.value("then", std::string()) == "signin"))
                 PrintedHub::get().action("settings_" + data.value("then", std::string()));
         } else if (command == "printed_pro_state") {
             m_tabpanel->GetBtnsListCtrl()->SetPro(data.value("on", false));
