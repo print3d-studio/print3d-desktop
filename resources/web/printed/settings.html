@@ -53,7 +53,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .fill{flex:1}
 #pothers:empty{display:none}
 .pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
-.away{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;border-radius:20px;font-size:14px;color:var(--tx)}
+.away{margin-top:14px;align-self:center;display:flex;align-items:center;gap:16px;padding:9px 9px 9px 20px;border-radius:999px;font-size:13px;color:var(--mu)}
 .pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
 .pro .trial{font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
 .pro .price.cut b{color:var(--dim);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#A3A9AD}.pro .price.cut span{color:var(--dim)}
@@ -146,6 +146,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div class="glass card pro" id="pro">
         <div class="pro-m">
           <img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro">
+          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Add up to 5 printers</div><div class="d">Keep them all in one app and switch in one click.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
@@ -168,7 +169,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         </div>
         <div class="plus"><div class="lf"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
           <div class="all">*Includes everything in PRINT3D Pro</div></div>
-          <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Up to 10 printers</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print scheduler</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print farm tools</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software integration</span></div></div>
+          <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Up To 10 Printers</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Scheduler</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Farm Tools</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software Integration</span></div></div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
       <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
@@ -198,19 +199,19 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Printing</div>
         <div class="row"><div><div class="t">Hide Ludicrous Speed</div><div class="d">Takes the fastest, roughest speed off the Printer page.</div></div><div class="r"><div role="switch" aria-label="Hide Ludicrous Speed" class="tog" id="t-ludi" data-set="hide_ludicrous"><i></i></div></div></div>
+      </div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Filament Library</div>
         <div class="row"><div><div class="t">Filament Price</div><div class="d">Dollars per kilogram, used for a spool that has no price of its own.</div></div><div class="r"><input class="nm" id="g-price" inputmode="decimal" maxlength="6" style="width:90px;margin-top:0;text-align:center;border-color:var(--hl2)"></div></div>
+        <div class="row"><div><div class="t">Low Spool Warning</div><div class="d">Grams left when a spool is marked Low. Empty: a tenth of the spool.</div></div><div class="r"><input class="nm" id="g-low" data-ui="low_g" inputmode="numeric" maxlength="5" style="width:90px;margin-top:0;text-align:center;border-color:var(--hl2)"></div></div>
+        <div class="row"><div><div class="t">New Spool Size</div><div class="d">Grams on a new spool when you do not type a size. Empty: 1000.</div></div><div class="r"><input class="nm" id="g-spool" data-ui="spool_g" inputmode="numeric" maxlength="5" style="width:90px;margin-top:0;text-align:center;border-color:var(--hl2)"></div></div>
       </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Slicer</div>
         <div class="row"><div><div class="t">Slicer Settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
       </div>
     </div>
     <div class="pg" id="pg-about">
-      <div><h1>ABOUT</h1><div class="lead">What PRINT3D is and what it is built on.</div></div>
+      <div><h1>ABOUT</h1><div class="lead">The version you are running, and the license.</div></div>
       <div class="glass card" style="display:flex;align-items:center;gap:16px;padding:22px 24px"><div style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em">PRINT3D</div><span class="badge" id="ab-ver">Version</span></div>
-      <div class="glass card"><div class="lab" style="margin-bottom:10px">Built On</div>
-        <div class="d" style="font-size:13.5px;line-height:1.6;color:#D0D4D7;max-width:760px">PRINT3D is built on OrcaSlicer. The slicing engine, 3D view and painting tools are theirs. PRINT3D adds printer control, a filament library and a connection for your AI.</div>
-        <div class="d" style="font-size:12.5px;line-height:1.6;margin-top:10px;max-width:760px">PRINT3D is not affiliated with OrcaSlicer or Bambu Lab.</div>
-      </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">License</div>
         <div class="row"><div><div class="t">Free Software</div><div class="d">PRINT3D is published under the GNU AGPL v3, and so is its source code.</div></div></div>
         <div class="row"><div><div class="t">Credits And Libraries</div><div class="d">Everyone whose open-source work PRINT3D stands on.</div></div><div class="r"><div role="button" class="btn" data-act="about">Open</div></div></div>
@@ -365,6 +366,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     // The printer-side settings (kept by the hub) and the app's version.
     var st = (window.P3DHub && P3DHub.state()) || {}, inf = P3DBridge.info() || {};
     if (!local) { $("t-ludi").classList.toggle("on", !!st.hide_ludicrous); if (document.activeElement !== $("g-price")) $("g-price").value = st.price_per_kg === undefined ? "" : st.price_per_kg; }
+    var u = {}; try { u = JSON.parse((window.__p3dEnv && window.__p3dEnv.load("ui")) || "{}") || {}; } catch (e) {}
+    ["g-low", "g-spool"].forEach(function(id){ var el = $(id); if (document.activeElement !== el) el.value = u[el.getAttribute("data-ui")] || ""; });
     $("ab-ver").textContent = inf.version ? "Version " + inf.version : "Version";
   }
 
@@ -424,9 +427,12 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   });
   document.addEventListener("keydown", function(e){ if (e.key === "Enter" && e.target && e.target.id === "si-e") { document.querySelector('[data-act="si-send"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "si-c") { document.querySelector('[data-act="si-go"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "nm") { $("acct-name-btn").click(); return; }
     if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
-  document.addEventListener("change", function(e){ if (e.target && e.target.id === "g-price") { var v = parseFloat(e.target.value); if (!isNaN(v)) fetch("/api/settings", {method:"POST", body: JSON.stringify({price_per_kg: v})}); } });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   var askedAi = false;
+  document.addEventListener("change", function(e){
+    var k = e.target && e.target.getAttribute && e.target.getAttribute("data-ui");
+    if (k && window.__p3dEnv) { var u = {}; try { u = JSON.parse(window.__p3dEnv.load("ui") || "{}") || {}; } catch (x) {} var n = Math.round(parseFloat(e.target.value)); if (n > 0 && n <= 20000) u[k] = n; else { delete u[k]; e.target.value = ""; } window.__p3dEnv.save("ui", JSON.stringify(u)); }
+  });
   document.addEventListener("change", function(e){ if (e.target && e.target.id === "g-price") { var v = parseFloat(e.target.value); if (!isNaN(v)) fetch("/api/settings", {method:"POST", body: JSON.stringify({price_per_kg: v})}); } });
   P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(drawPrinter, 1500);

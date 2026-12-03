@@ -68,7 +68,6 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
     <div class="stats">
       <div class="glass stat"><div class="lab">Spools</div><div class="v" id="s-count">0</div><div class="s" id="s-loaded">&nbsp;</div></div>
       <div class="glass stat"><div class="lab">On hand</div><div class="v" id="s-kg">0 kg</div><div class="s" id="s-worth">&nbsp;</div></div>
-      <div class="glass stat"><div class="lab">Running low</div><div class="v" id="s-low">0</div><div class="s" id="s-lowname">&nbsp;</div></div>
     </div></div>
   <div class="bar2" id="filters"></div>
   <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
@@ -102,7 +101,10 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function color(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#808080"; }
   function left(it){ return (it.grams === null || it.grams === undefined) ? it.full : it.grams; }
-  function isLow(it){ return it.grams !== null && it.grams !== undefined && it.grams <= Math.max(100, it.full * 0.1); }
+  // The owner's own choices from Settings > General (saved for every printer): when a spool
+  // counts as low, and how big a new spool is assumed to be.
+  function ui(){ try { return JSON.parse((window.__p3dEnv && window.__p3dEnv.load("ui")) || "{}") || {}; } catch (e) { return {}; } }
+  function isLow(it){ var at = Number(ui().low_g); return it.grams !== null && it.grams !== undefined && it.grams <= (at > 0 ? at : Math.max(100, it.full * 0.1)); }
   function slotOf(id){ for (var k in LIB.slots) if (LIB.slots[k] === id) return k; return null; }
   // Where a spool is loaded, as "printer:slot" ("live:A1", "<id>:Ext"), or "".
   function whereIs(id){
@@ -126,9 +128,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     $("s-count").textContent = String(items.length);
     $("s-loaded").textContent = items.length ? loaded + " loaded now" : "\u00a0";
     $("s-kg").textContent = (kg / 1000).toFixed(1) + " kg";
-    $("s-worth").textContent = items.length ? "worth about $" + Math.round(worth) : "\u00a0";
-    $("s-low").textContent = String(lows.length); $("s-low").style.color = lows.length ? "var(--am)" : "";
-    $("s-lowname").textContent = lows.length ? lows[0].name + ", " + lows[0].grams + " g" : "\u00a0";
+    $("s-worth").textContent = items.length ? "Estimated value $" + Math.round(worth) : "\u00a0";
 
     var fs = [["all","All"]]; Object.keys(mats).sort().forEach(function(m){ fs.push(["m:" + m, m]); }); fs.push(["loaded","Loaded now"], ["low","Running low"]);
     if (!fs.some(function(f){ return f[0] === filter; })) filter = "all";
@@ -189,7 +189,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
   function save(){
     var name = $("f-name").value.trim();
     if (!name) { $("p-err").textContent = "Give it a name."; return; }
-    var full = num("f-full", 1000), item = { name: name, brand: $("f-brand").value.trim(), material: $("f-material").value, color: $("f-color").value,
+    var full = num("f-full", Number(ui().spool_g) > 0 ? Number(ui().spool_g) : 1000), item = { name: name, brand: $("f-brand").value.trim(), material: $("f-material").value, color: $("f-color").value,
       price: num("f-price", 18), full: full, grams: Math.min(full, num("f-grams", full)) };
     var slot = $("f-slot").value, was = editing ? whereIs(editing.id) : "", id = editing ? editing.id : null;
     // The printer says another material is in that slot: say so once, and take a second Save as "I know".

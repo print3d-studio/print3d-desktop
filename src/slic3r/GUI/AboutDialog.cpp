@@ -10,6 +10,7 @@
 #include "format.hpp"
 #include "Widgets/Button.hpp"
 #include "libslic3r_version.h"
+#include "PrintedPolicy.hpp"
 
 #include "slic3r/GUI/GUI_Utils.hpp"
 #include "libslic3r/libslic3r.h"
@@ -228,156 +229,69 @@ void CopyrightsDialog::onCloseDialog(wxEvent &)
 }
 
 AboutDialog::AboutDialog()
-    : DPIDialog(static_cast<wxWindow *>(wxGetApp().mainframe),wxID_ANY,from_u8((boost::format(_utf8(L("About %s"))) % (wxGetApp().is_editor() ? SLIC3R_APP_FULL_NAME : GCODEVIEWER_APP_NAME)).str()),wxDefaultPosition,
+    : DPIDialog(static_cast<wxWindow *>(wxGetApp().mainframe), wxID_ANY, _L("About PRINT3D"), wxDefaultPosition,
         wxDefaultSize, /*wxCAPTION*/wxDEFAULT_DIALOG_STYLE)
 {
+    // One dark grey sheet, everything centred: the mark, the version, the credits, then the
+    // licence line with its button on a row of its own.
+    const wxColour sheet(21, 24, 26), soft(163, 169, 173), body(208, 212, 215);
     SetFont(wxGetApp().normal_font());
-	SetBackgroundColour(*wxWHITE);
+    SetBackgroundColour(sheet);
+    auto main_sizer = new wxBoxSizer(wxVERTICAL);
 
-    wxPanel* m_panel = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(FromDIP(560), FromDIP(125)), wxTAB_TRAVERSAL);
+    m_logo_bitmap = ScalableBitmap(this, "OrcaSlicer_about_dark", 125);
+    m_logo = new wxStaticBitmap(this, wxID_ANY, m_logo_bitmap.bmp(), wxDefaultPosition, wxDefaultSize, 0);
+    main_sizer->AddSpacer(FromDIP(22));
+    main_sizer->Add(m_logo, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT, FromDIP(40));
 
-    wxBoxSizer *panel_versizer = new wxBoxSizer(wxVERTICAL);
-    wxBoxSizer *vesizer  = new wxBoxSizer(wxVERTICAL);
+    std::vector<wxStaticText*> lines;
+    auto line = [this, &lines, &main_sizer](const wxString& text, const wxFont& font, const wxColour& colour, int gap_above) {
+        auto* t = new wxStaticText(this, wxID_ANY, text, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
+        t->SetFont(font);
+        t->SetForegroundColour(colour);
+        t->Wrap(FromDIP(600));
+        main_sizer->Add(t, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP | wxLEFT | wxRIGHT, FromDIP(gap_above));
+        lines.push_back(t);
+    };
+    // TRN %s is PRINT3D's own version number
+    line(wxString::Format(_L("Version %s"), printed_version), GetFont().Scaled(1.3f), body, 6);
+    // TRN %s is the commit the application was built from
+    line(wxString::Format(_L("Build %s"), build_commit_label), Label::Body_12, soft, 4);
 
-    m_panel->SetSizer(panel_versizer);
+    line(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, and SuperSlicer extended it with community-driven enhancements. Each project carried the work of its predecessors forward, crediting those who came before."), Label::Body_12, soft, 24);
+    line(_L("OrcaSlicer, by SoftFever and its contributors, grew out of that same tradition and added advanced calibration tools, precise wall and seam control and hundreds of other features."), Label::Body_12, soft, 12);
+    line(_L("PRINT3D is built on OrcaSlicer. The slicing engine, 3D view and painting tools are theirs, and PRINT3D adds printer control, a filament library and a connection for your AI. PRINT3D is not affiliated with OrcaSlicer or Bambu Lab. Its source code is published under the GNU AGPL v3."), Label::Body_12, body, 12);
+    line(_L("PRINT3D is free software under the GNU AGPL v3. Based on OrcaSlicer, Copyright (C) OrcaSlicer contributors."), Label::Body_12, soft, 24);
 
-    wxBoxSizer *ver_sizer = new wxBoxSizer(wxVERTICAL);
-
-	auto main_sizer = new wxBoxSizer(wxVERTICAL);
-    main_sizer->Add(m_panel, 1, wxEXPAND | wxALL, 0);
-    main_sizer->Add(ver_sizer, 0, wxEXPAND | wxALL, 0);
-
-	bool is_dark = wxGetApp().app_config->get("dark_color_mode") == "1";
-
-    // logo
-    m_logo_bitmap = ScalableBitmap(this, is_dark ? "OrcaSlicer_about_dark" : "OrcaSlicer_about", 125);
-    m_logo = new wxStaticBitmap(this, wxID_ANY, m_logo_bitmap.bmp(), wxDefaultPosition,wxDefaultSize, 0);
-    m_logo->SetSizer(vesizer);
-
-    panel_versizer->Add(m_logo, 1, wxALL | wxEXPAND, 0);
-
-    // version
+    m_html = new wxHtmlWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxHW_SCROLLBAR_NEVER);
     {
-
-        auto _build_string_font = Label::Body_12;
-        // _build_string_font.SetStyle(wxFONTSTYLE_ITALIC);
-
-        vesizer->Add(0, 0, 1, wxEXPAND, FromDIP(5));
-        auto          version_string = std::string(SoftFever_VERSION); // _L("PRINT3D ") + " " + std::string(SoftFever_VERSION);
-        wxStaticText* version = new wxStaticText(this, wxID_ANY, version_string.c_str(), wxDefaultPosition, wxDefaultSize);
-        // TRN %s is the commit the application was built from
-        wxStaticText* credits_string = new wxStaticText(this, wxID_ANY, wxString::Format(_L("Build %s"), build_commit_label), wxDefaultPosition, wxDefaultSize);
-        credits_string->SetFont(_build_string_font);
-        wxFont version_font = GetFont();
-        version_font = version_font.Scaled(1.85f); // SetPointSize(20) not works on macOS because it uses a 72 PPI reference
-        version->SetFont(version_font);
-        version->SetForegroundColour(wxColour("#949494"));
-        credits_string->SetForegroundColour(wxColour("#949494"));
-        version->SetBackgroundColour(wxColour("#FFFFFF"));
-        credits_string->SetBackgroundColour(wxColour("#FFFFFF"));
-
-        vesizer->Add(version, 0, wxRIGHT | wxALIGN_RIGHT, FromDIP(20));
-        vesizer->AddSpacer(FromDIP(5));
-        vesizer->Add(credits_string, 0, wxRIGHT | wxALIGN_RIGHT, FromDIP(20));
-        vesizer->Add(0, 0, 1, wxEXPAND, FromDIP(5));
+        wxFont font = get_default_font(this);
+        const int fs = font.GetPointSize() - 1;
+        int size[] = {fs, fs, fs, fs, fs, fs, fs};
+        m_html->SetFonts(font.GetFaceName(), font.GetFaceName(), size);
+        m_html->SetMinSize(wxSize(FromDIP(300), FromDIP(20)));
+        m_html->SetBorders(2);
+        const auto bgr_clr_str = encode_color(ColorRGB(sheet.Red(), sheet.Green(), sheet.Blue()));
+        m_html->SetPage(from_u8("<html><body bgcolor=\"" + bgr_clr_str + "\"><center><a style=\"color:#5BE38A\" href=\"https://www.orcaslicer.com\">https://www.orcaslicer.com</a></center></body></html>"));
+        m_html->Bind(wxEVT_HTML_LINK_CLICKED, &AboutDialog::onLinkClicked, this);
     }
+    main_sizer->Add(m_html, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, FromDIP(6));
 
-    wxBoxSizer *text_sizer_horiz = new wxBoxSizer(wxHORIZONTAL);
-    wxBoxSizer *text_sizer = new wxBoxSizer(wxVERTICAL);
-    text_sizer_horiz->Add( 0, 0, 0, wxLEFT, FromDIP(20));
-
-    std::vector<wxString> text_list;
-    text_list.push_back(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, and SuperSlicer extended it with community-driven enhancements. Each project carried the work of its predecessors forward, crediting those who came before."));
-    text_list.push_back(_L("OrcaSlicer, by SoftFever and its contributors, grew out of that same tradition and added advanced calibration tools, precise wall and seam control and hundreds of other features."));
-    text_list.push_back(_L("PRINT3D is built on OrcaSlicer. The slicing engine, 3D view and painting tools are theirs, and PRINT3D adds printer control, a filament library and a connection for your AI. PRINT3D is not affiliated with OrcaSlicer or Bambu Lab. Its source code is published under the GNU AGPL v3."));
-
-    text_sizer->Add( 0, 0, 0, wxTOP, FromDIP(33));
-    bool is_zh = wxGetApp().app_config->get("language") == "zh_CN";
-    for (int i = 0; i < text_list.size(); i++)
-    {
-        auto staticText = new wxStaticText( this, wxID_ANY, wxEmptyString,wxDefaultPosition,wxSize(FromDIP(520), -1), wxALIGN_LEFT );
-        staticText->SetForegroundColour(wxColour(107, 107, 107));
-        staticText->SetBackgroundColour(*wxWHITE);
-        staticText->SetMinSize(wxSize(FromDIP(520), -1));
-        staticText->SetFont(Label::Body_12);
-        if (is_zh) {
-            wxString find_txt = "";
-            wxString count_txt = "";
-            for (auto  o = 0; o < text_list[i].length(); o++) {
-                auto size = staticText->GetTextExtent(count_txt);
-                if (size.x < FromDIP(506)) {
-                    find_txt += text_list[i][o];
-                    count_txt += text_list[i][o];
-                } else {
-                    find_txt += "\n";
-                    find_txt += text_list[i][o];
-                    count_txt = text_list[i][o];
-                }
-            }
-            staticText->SetLabel(find_txt);
-        } else {
-            staticText->SetLabel(text_list[i]);
-            staticText->Wrap(FromDIP(520));
-        }
-
-        text_sizer->Add( staticText, 0, wxUP | wxDOWN, FromDIP(3));
-    }
-
-    text_sizer_horiz->Add(text_sizer, 1, wxALL,0);
-    ver_sizer->Add(text_sizer_horiz, 0, wxALL,0);
-    ver_sizer->Add( 0, 0, 0, wxTOP, FromDIP(43));
-
-    wxBoxSizer *copyright_ver_sizer = new wxBoxSizer(wxVERTICAL);
-    wxBoxSizer *copyright_hor_sizer = new wxBoxSizer(wxHORIZONTAL);
-
-    copyright_hor_sizer->Add(copyright_ver_sizer, 0, wxLEFT, FromDIP(20));
-
-    wxStaticText *html_text = new wxStaticText(this, wxID_ANY, _L("PRINT3D is free software under the GNU AGPL v3. Based on OrcaSlicer, Copyright (C) OrcaSlicer contributors."), wxDefaultPosition, wxDefaultSize);
-    html_text->SetForegroundColour(wxColour(107, 107, 107));
-
-    copyright_ver_sizer->Add(html_text, 0, wxALL , 0);
-
-    m_html = new wxHtmlWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxHW_SCROLLBAR_NEVER /*NEVER*/);
-      {
-          wxFont font = get_default_font(this);
-          const int fs = font.GetPointSize()-1;
-          int size[] = {fs,fs,fs,fs,fs,fs,fs};
-          m_html->SetFonts(font.GetFaceName(), font.GetFaceName(), size);
-          m_html->SetMinSize(wxSize(FromDIP(-1), FromDIP(16)));
-          m_html->SetBorders(2);
-          wxColour   bgr_clr = GetBackgroundColour();
-          const auto bgr_clr_str = encode_color(ColorRGB(bgr_clr.Red(), bgr_clr.Green(), bgr_clr.Blue()));
-          const auto text = from_u8(
-              (boost::format(
-              "<html>"
-              "<body bgcolor= \"" + bgr_clr_str + "\" >"
-              "<p style=\"text-align:left\"><a style=\"color:#009789\" href=\"https://www.orcaslicer.com\">https://www.orcaslicer.com</ a></p>"
-              "</body>"
-              "</html>")
-            ).str());
-          m_html->SetPage(text);
-          copyright_ver_sizer->Add(m_html, 0, wxEXPAND, 0);
-          m_html->Bind(wxEVT_HTML_LINK_CLICKED, &AboutDialog::onLinkClicked, this);
-      }
-    //Add "Portions copyright" button
-    Button* button_portions = new Button(this,_L("License Info"));
+    Button* button_portions = new Button(this, _L("License Info"));
     button_portions->SetStyle(ButtonStyle::Regular, ButtonType::Window);
-
-    wxBoxSizer *copyright_button_ver = new wxBoxSizer(wxVERTICAL);
-    copyright_button_ver->Add( 0, 0, 0, wxTOP, FromDIP(10));
-    copyright_button_ver->Add(button_portions, 0, wxALL,0);
-
-    copyright_hor_sizer->AddStretchSpacer();
-    copyright_hor_sizer->Add(copyright_button_ver, 0, wxRIGHT, FromDIP(20));
-
-    ver_sizer->Add(copyright_hor_sizer, 0, wxEXPAND ,0);
-    ver_sizer->Add( 0, 0, 0, wxTOP, FromDIP(30));
     button_portions->Bind(wxEVT_BUTTON, &AboutDialog::onCopyrightBtn, this);
+    main_sizer->Add(button_portions, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, FromDIP(18));
+    main_sizer->AddSpacer(FromDIP(26));
 
     wxGetApp().UpdateDlgDarkUI(this);
-	SetSizer(main_sizer);
-    Layout();
-    Fit();
+    // The app's dark pass paints its own greys: put the sheet's colour back on what sits on it.
+    SetBackgroundColour(sheet);
+    m_logo->SetBackgroundColour(sheet);
+    m_html->SetBackgroundColour(sheet);
+    for (wxStaticText* t : lines)
+        t->SetBackgroundColour(sheet);
+
+    SetSizerAndFit(main_sizer);
     CenterOnParent();
 }
 
