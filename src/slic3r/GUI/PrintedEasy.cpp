@@ -18,6 +18,7 @@
 #include <boost/log/trivial.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <exception>
 #include <vector>
@@ -424,6 +425,39 @@ void printed_easy_message(const json& data)
                 if (tab->select_preset(value))
                     p->on_config_change(bundle.full_config());
                 printed_easy_after_switch();
+            }
+            tell_panel();
+            return;
+        }
+        if (set == "printer_model") {
+            // The live printer changed (another one was chosen or set up): prepare for that
+            // model, on a 0.4 nozzle, unless Prepare is on that model already.
+            Tab*          tab    = wxGetApp().get_tab(Preset::TYPE_PRINTER);
+            Plater*       p      = plater();
+            PresetBundle& bundle = *wxGetApp().preset_bundle;
+            auto model_of = [](const Preset& preset) {
+                const auto* opt = preset.config.option<ConfigOptionString>("printer_model");
+                std::string m;
+                for (const char c : opt != nullptr ? opt->value : std::string())
+                    if (c != ' ')
+                        m += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return m;
+            };
+            if (tab != nullptr && p != nullptr && !value.empty() && !p->is_background_process_slicing() &&
+                model_of(bundle.printers.get_edited_preset()).find(value) == std::string::npos) {
+                std::string pick;
+                for (size_t i = 0; i < bundle.printers.size() && pick.empty(); ++i) {
+                    const Preset& preset = bundle.printers.preset(i);
+                    if (preset.is_system && !preset.is_default && preset.name.find("0.4 nozzle") != std::string::npos &&
+                        model_of(preset).find(value) != std::string::npos)
+                        pick = preset.name;
+                }
+                if (!pick.empty()) {
+                    printed_easy_before_switch();
+                    if (tab->select_preset(pick))
+                        p->on_config_change(bundle.full_config());
+                    printed_easy_after_switch();
+                }
             }
             tell_panel();
             return;

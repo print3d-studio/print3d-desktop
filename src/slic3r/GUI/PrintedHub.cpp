@@ -302,6 +302,7 @@ bool PrintedHub::make_live(const std::string& id)
             m_state = "connecting";
             connect();
         }
+        call_app("printed_easy", {{"set", "printer_model"}, {"value", text_of(m_data, "model")}});
         return true;
     }
     return false;
@@ -425,6 +426,7 @@ void PrintedHub::on_message(const std::string& text)
             m_data["id"] = std::to_string(wxGetUTCTimeMillis().GetValue());
         save();
         watch_camera();
+        call_app("printed_easy", {{"set", "printer_model"}, {"value", text_of(m_data, "model")}});
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
     } else if (command == "printed_forget") {
         // Forgets the live printer, or a parked one when its id is given. With the live one
