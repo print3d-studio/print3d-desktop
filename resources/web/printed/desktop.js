@@ -141,7 +141,7 @@
       // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
       // The printer said no: pass on its reason.
       else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
-      else if (!boxHot && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 15000; boxWant = ""; boxSaid = true; }
+      else if (!boxHot && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 60000; boxWant = ""; boxSaid = true; }
     } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false;
     }
     var key = JSON.stringify([slots, ext, s.ams_env, slots.map(function (a) { return gramsIn(a.slot); }), boxPick, boxNote, boxWant, loaded, extIn, busy]);
