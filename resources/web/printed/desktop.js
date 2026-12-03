@@ -140,7 +140,7 @@
       if (over || Date.now() > boxNoteUntil) { boxNote = ""; boxWant = ""; boxPick = ""; }
       // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
       // The printer said no: pass on its reason.
-      else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
+      else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) + "." : boxReply.raw && boxReply.raw !== "{}" ? " (" + boxReply.raw + ")." : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
       else if (!boxHot && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 60000; boxWant = ""; boxSaid = true; }
     } else if (boxSaid && Date.now() > boxNoteUntil) { boxNote = ""; boxSaid = false;
     }
@@ -446,7 +446,9 @@
           if (m && m.type === "report" && typeof m.text === "string" && m.text.indexOf("ams_change_filament") >= 0) {
             var pr = (JSON.parse(m.text) || {}).print || {};
             if (pr.command === "ams_change_filament" && boxWant && Date.now() - boxSent < 30000) {
-              boxReply = { result: String(pr.result || ""), reason: String(pr.reason || ""), errno: pr.errno === undefined ? (pr.err_code === undefined ? "" : String(pr.err_code)) : String(pr.errno) };
+              boxReply = { result: String(pr.result || ""), reason: String(pr.reason || ""), errno: pr.errno === undefined ? (pr.err_code === undefined ? "" : String(pr.err_code)) : String(pr.errno) , raw: "" };
+              // With no reason given, keep the rest of the answer so it can be read off the card.
+              try { var rest = {}; Object.keys(pr).forEach(function (k) { if (k !== "command" && k !== "sequence_id" && k !== "result") rest[k] = pr[k]; }); boxReply.raw = JSON.stringify(rest).slice(0, 160); } catch (e2) {}
               lastBox = "";
             }
           }
