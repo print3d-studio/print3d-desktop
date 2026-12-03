@@ -232,8 +232,9 @@ FilamentMapDialog::FilamentMapDialog(wxWindow                       *parent,
 {
     SetBackgroundColour(*wxWHITE);
 
-    SetMinSize(wxSize(FromDIP(580), -1));
-    SetMaxSize(wxSize(FromDIP(580), -1));
+    // printed: 20 of room on each side, so nothing runs to the window's edge.
+    SetMinSize(wxSize(FromDIP(620), -1));
+    SetMaxSize(wxSize(FromDIP(620), -1));
 
     // Orca: when a filament track switch is ready, every AMS filament reaches both nozzles, so the
     // Match/Convenience sub-mode is dropped and Auto is presented purely as a filament-saving mode.
@@ -362,7 +363,9 @@ FilamentMapDialog::FilamentMapDialog(wxWindow                       *parent,
     m_manual_btn->Bind(wxEVT_BUTTON, &FilamentMapDialog::on_switch_mode, this);
     if (show_default) m_default_btn->Bind(wxEVT_BUTTON, &FilamentMapDialog::on_switch_mode, this);
 
-    SetSizer(main_sizer);
+    auto* padded_sizer = new wxBoxSizer(wxVERTICAL);
+    padded_sizer->Add(main_sizer, 1, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(20));
+    SetSizer(padded_sizer);
     Layout();
     Fit();
 

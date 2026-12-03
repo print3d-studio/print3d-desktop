@@ -312,6 +312,8 @@
     document.getElementById("p3-cam-full").addEventListener("click", function () { box.classList.toggle("full"); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.classList.remove("full"); });
     setInterval(function () { if (live && window.P3DBridge) window.P3DBridge.post("printed_camera"); }, 1500);
+    // The app asks for Live View when the user chose to watch a print it has just started.
+    window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   }
 
   function poll() {
@@ -335,7 +337,7 @@
     '#p3-connect label{display:flex;flex-direction:column;gap:6px;text-align:left;font-size:12px;color:#A3A9AD}' +
     '#p3-connect input{height:44px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.28);color:#F4F5F5;font-family:Inter,sans-serif;font-size:15px;padding:0 12px;outline:none;-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}' +
     '#p3-connect input:focus{border-color:rgba(91,227,138,0.6)}' +
-    '#p3-connect .warn{width:100%;text-align:left;border-radius:16px;border:1px solid rgba(255,154,77,0.45);background:rgba(255,154,77,0.07);padding:10px 14px;font-size:12.5px;color:#FFD2B0;line-height:1.45;box-sizing:border-box}' +
+    '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid rgba(255,154,77,0.45);background:rgba(255,154,77,0.07);padding:10px 14px;font-size:12.5px;color:#FFD2B0;line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(255,107,94,0.08);padding:10px 14px;font-size:13px;color:#FFB4AC;line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(91,227,138,.9),0 10px 30px rgba(91,227,138,.28);cursor:pointer;border:none;font-family:Inter,sans-serif}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
@@ -378,15 +380,16 @@
     var tiles = MODELS.map(function (m) { return '<div role="button" class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
-      '<div class="ld" id="p3-ld"></div>' +
-      '<div class="hs"><b>1</b>Settings, then Network, then turn on LAN Only Mode</div>' +
-      '<div class="hs"><b>2</b>Turn on Developer Mode</div>' +
-      '<div class="pick" id="p3-fl">On your Wi-Fi</div><div class="found" id="p3-found"></div>' +
+      '<div class="hs"><b>1</b>Go to Settings, then Network, then toggle on LAN Only Mode</div>' +
+      '<div class="hs"><b>2</b>Toggle on Developer Mode</div>' +
+      '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +
+      '<div class="found" id="p3-found"></div>' +
       '<div class="pick" id="p3-tl">Which printer is it?</div><div class="tiles" id="p3-tiles">' + tiles + '</div>' +
+      '<div class="hs" id="p3-s4"><b>4</b>Enter your access code</div>' +
       '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
       '<label>Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
-      '<div class="warn">LAN Only Mode turns off Bambu\'s own app and cloud for this printer. printed works on your home network instead.</div>' +
+      '<div class="warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. printed works on your home network in its place.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div></div>');
     document.body.appendChild(ov);
@@ -429,13 +432,13 @@
     var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model);
     g("p3-tl").style.display = needModel && !pickOnly ? "" : "none";
     g("p3-tiles").style.display = needModel ? "" : "none";
-    g("p3-fl").style.display = pickOnly ? "none" : "";
     g("p3-found").style.display = pickOnly ? "none" : "";
     g("p3-hl").style.display = manual ? "" : "none";
     g("p3-row").classList.toggle("one", !manual);
     g("p3-alt").style.display = pickOnly ? "none" : "";
     g("p3-alt").textContent = manual ? (found.length ? "Pick it from the list instead" : "") : "Type the address instead";
-    g("p3-ld").textContent = manual ? "Two switches on the printer's screen, then type the address and code it shows." : "Two switches on the printer's screen, then type the access code it shows.";
+    g("p3-s3").textContent = manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
+    g("p3-s4").style.display = manual ? "none" : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
     var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
     g("p3-go").classList.toggle("off", !ok);

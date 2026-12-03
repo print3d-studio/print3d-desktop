@@ -303,7 +303,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     else if (a === "close") P3DBridge.post("printed_send_close");
     else if (a === "cancel-send") P3DBridge.post("printed_send_cancel");
     else if (a === "back") { lastRows = ""; show("review"); draw(); }
-    else if (a === "watch") { P3DBridge.post("printed_open_tab", { id: "printer" }); P3DBridge.post("printed_send_close"); }
+    else if (a === "watch") { P3DBridge.post("printed_open_tab", { id: "printer", then: "live" }); P3DBridge.post("printed_send_close"); }
   }
   document.addEventListener("click", function(e){
     var sl = e.target.closest("[data-s]");

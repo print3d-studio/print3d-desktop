@@ -48,6 +48,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pcard input{height:34px;border-radius:10px;border:1px solid rgba(91,227,138,0.6);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;font-weight:600;padding:0 10px;outline:none;width:260px;-webkit-user-select:text;user-select:text}
 .note{font-size:13.5px;color:var(--mu);line-height:1.5}
 .fill{flex:1}
+.pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
+.away{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-size:12.5px;color:var(--mu);text-align:center}
 .hide{display:none!important}
 </style>
 </head>
@@ -81,8 +83,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
-      <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Away from home</div>
-        <div class="row"><div><div class="t">Control printers when you're not home</div><div class="d">Works on your home network today.</div></div><div class="r"><span class="badge">Coming soon</span></div></div></div>
+      <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
     <div class="pg" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How printed looks and behaves on this computer.</div></div>
@@ -106,14 +107,14 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!link.configured || mode) return;
     var status = !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : s.state === "RUNNING" ? "Printing" : s.state === "PAUSE" ? "Paused" : s.state === "FINISH" ? "Finished" : "Ready";
     var since = st.since ? new Date(st.since * 1000) : null;
-    var key = JSON.stringify([info.model, info.host, s.printer_name, status, st.hours, st.prints, st.since]);
+    var key = JSON.stringify([info.model, info.host, s.printer_name, status, st.hours, st.prints, st.since, st.lifetime]);
     if (key === last) return; last = key;
     $("pcard").innerHTML = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
       '<div style="min-width:0"><div class="n" id="pn">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + esc([MODEL[info.model] || "", status, info.host].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="nums"><div><div class="lab">Hours run</div><div class="v">' + (Math.round((st.hours || 0) * 10) / 10) + '</div></div>' +
       '<div><div class="lab">Prints</div><div class="v">' + (st.prints || 0) + '</div></div>' +
-      '<div><div class="lab">Since</div><div class="v">' + (since ? MONTHS[since.getMonth()] + " " + since.getDate() : "") + '</div></div></div></div>' +
-      '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
+      (st.lifetime ? "" : '<div><div class="lab">Since</div><div class="v">' + (since ? MONTHS[since.getMonth()] + " " + since.getDate() : "") + '</div></div>') + '</div></div>' +
+      '<div class="acts"><div role="button" class="btn" data-act="rename">Rename</div><div role="button" class="btn" data-act="totals">Set Totals</div><div role="button" class="btn red" data-act="forget">Forget</div></div>';
   }
   function rename(){
     mode = "rename";
@@ -124,6 +125,15 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   function forget(){
     mode = "forget";
     document.querySelector("#pcard .acts").innerHTML = '<div class="btn red" data-act="forget-yes">Forget Printer</div><div class="btn" data-act="cancel">Keep</div>';
+  }
+  // printed counts only the prints it sees. The owner can type the printer's real totals (its
+  // own screen shows them) and printed counts on from there.
+  function totals(){
+    mode = "totals";
+    var st = P3DHub.state().stats || {};
+    document.querySelector("#pcard .nums").innerHTML = '<div><div class="lab">Hours run</div><input id="th" class="num" inputmode="decimal" maxlength="8"></div><div><div class="lab">Prints</div><input id="tp" class="num" inputmode="numeric" maxlength="7"></div>';
+    $("th").value = Math.round((st.hours || 0) * 10) / 10; $("tp").value = st.prints || 0; $("th").focus(); $("th").select();
+    document.querySelector("#pcard .acts").innerHTML = '<div class="btn green" data-act="totals-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }
   function done(){ mode = ""; last = ""; drawPrinter(); }
   var aiNote = "";
@@ -158,6 +168,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (act === "forget") forget();
     else if (act === "cancel") done();
     else if (act === "rename-save") { var v = $("pninput").value.trim(); if (v) fetch("/api/settings", {method:"POST", body: JSON.stringify({name: v})}).then(done); else done(); }
+    else if (act === "totals") totals();
+    else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0) fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); else done(); }
     else if (act === "forget-yes") fetch("/api/setup/forget", {method:"POST", body:"{}"}).then(done);
     else if (act === "ai-connect") P3DBridge.post("printed_ai_connect", {app: "claude"});
     else if (act === "ai-copy") { P3DBridge.post("printed_ai_copy", {}); var cb = document.getElementById("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
@@ -166,7 +178,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else if (act === "prefs") P3DBridge.post("printed_open_prefs");
     else if (act === "about") P3DBridge.post("printed_open_about");
   });
-  document.addEventListener("keydown", function(e){ if (mode === "rename" && e.key === "Enter") { var b = document.querySelector('[data-act="rename-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
+  document.addEventListener("keydown", function(e){ if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   var askedAi = false;
   P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });

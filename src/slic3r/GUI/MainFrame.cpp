@@ -1691,6 +1691,9 @@ void MainFrame::init_tabpanel() {
                                       id == "settings" ? TAB_ID_PRINTED_SETTINGS : nullptr;
             if (tab != nullptr)
                 select_tab(wxString(tab));
+            // "Watch It Print" opens the Printer page with Live View already on.
+            if (tab != nullptr && id == "printer" && data.value("then", std::string()) == "live")
+                PrintedHub::get().action("live");
         } else if (command == "printed_easy")
             printed_easy_message(data);
         else if (command == "printed_open_prefs")

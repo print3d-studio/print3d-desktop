@@ -634,7 +634,7 @@
     if (out.nozzles.some(function (n) { return n.has_filament === true || n.has_filament === false; }))
       out.ams.forEach(function (a) { a.active = out.nozzles.some(function (n) { return n.feed && n.feed.name === a.slot; }); });
     out.stats = {
-      since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: false,
+      since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: !!stats.manual,
       prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse()
     };
     return out;
@@ -674,6 +674,15 @@
     if (d === null) return reply(400, { error: "bad request" });
     if (path === "/api/settings") return reply(200, applySettings(d));
     if (path === "/api/library") { var r = libraryAction(d); return reply(r[0], r[1]); }
+    if (path === "/api/stats") {
+      // The printer's real totals, typed in by its owner (printed only counts what it sees);
+      // counting carries on from these.
+      var sh = Number(d.hours), sp = Number(d.prints);
+      if (!isFinite(sh) || sh < 0 || sh > 200000 || !isFinite(sp) || sp < 0 || sp > 1000000) return reply(400, { error: "bad totals" });
+      stats.run = sh * 3600; stats.prints = Math.round(sp); stats.manual = true;
+      saveJSON("stats", stats);
+      return reply(200, { ok: true });
+    }
     if (path === "/api/alerts") { var ra = alertAction(d); return reply(ra[0], ra[1]); }
     if (path === "/api/job") return reply(404, { error: "not found" });
 
