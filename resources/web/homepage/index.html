@@ -202,12 +202,16 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   if (window.P3DBridge) P3DBridge.watch(function(){ showUpdate(P3DBridge.update()); });
   window.P3DAi = function(m){
     var on = !!(m && m.ai && m.ai.claude_connected);
+    if (window.__aiShown === on) return;
+    window.__aiShown = on;
     document.getElementById("ailist").innerHTML = on ?
       '<div role="button" class="pr" data-tab="settings" data-then="ai"><div style="min-width:0"><div class="n">Claude</div><div class="s"><span class="dot"></span>Connected</div></div></div>' :
       '<div style="display:flex;justify-content:center;padding:10px 0 4px"><div role="button" tabindex="0" data-tab="settings" data-then="ai" style="height:44px;padding:0 24px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer">Connect Your AI</div></div>';
   };
   var askedAi = false;
   if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
+  // Asked again now and then, so the card never keeps an old answer.
+  setInterval(function(){ if (askedAi && !document.hidden && window.P3DBridge) P3DBridge.post("printed_ai_status"); }, 15000);
   setInterval(showPrinter, 1500);
   if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); showCal(); });
 

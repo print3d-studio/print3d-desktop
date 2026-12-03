@@ -1,5 +1,6 @@
 #include "WebGuideDialog.hpp"
 #include "PrintedApi.hpp"
+#include "PrintedHub.hpp"
 #include "CloudProvider.hpp"
 #include "ConfigWizard.hpp"
 
@@ -790,12 +791,14 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
             this->EndModal(wxID_OK);
 
             if (printed_connect || printed_ai || printed_other)
-                GUI::wxGetApp().CallAfter([printed_connect, printed_ai] {
-                    if (printed_ai)
-                        PrintedApi::get().connect_claude();
-                    // The printer comes first; without one to connect, Settings > Your AI (Claude's state, or the setup to copy).
-                    if (GUI::wxGetApp().mainframe != nullptr)
-                        GUI::wxGetApp().mainframe->select_tab(wxString(printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
+                GUI::wxGetApp().CallAfter([printed_connect] {
+                    // The printer comes first; without one to connect, Settings > Your AI, where
+                    // an AI is connected (the plan is started there).
+                    if (GUI::wxGetApp().mainframe == nullptr)
+                        return;
+                    GUI::wxGetApp().mainframe->select_tab(wxString(printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
+                    if (!printed_connect)
+                        PrintedHub::get().action("settings_ai");
                 });
 
             if (InstallNetplugin)

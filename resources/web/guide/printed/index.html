@@ -89,11 +89,11 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
     <div class="hero">BRING YOUR AI</div>
     <div class="ld">Use the AI you already have. Tell it what to make and it opens models, slices and prints through printed. It asks you before every print.</div>
     <div class="need">
-      <div><b>1</b><span><strong>Claude:</strong> one click. printed adds itself to the Claude desktop app; quit and reopen Claude once.</span></div>
-      <div><b>2</b><span><strong>Any other AI app</strong> that can use tools on your computer: printed opens Settings, where you copy its setup into that app.</span></div>
+      <div><b>1</b><span><strong>Claude:</strong> one click in Settings. printed adds itself to the Claude desktop app; quit and reopen Claude once.</span></div>
+      <div><b>2</b><span><strong>Your AI app must be a desktop app.</strong> Web and phone apps will not work.</span></div>
     </div>
     <div class="fine">Optional. You can connect or disconnect any time in Settings.</div>
-    <div class="pair"><div class="alt" data-pick="ai" data-val="0">Skip</div><div class="alt" data-pick="ai" data-val="other">Another AI</div><div class="go" data-pick="ai" data-val="1">Connect Claude<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
+    <div class="pair"><div class="alt" data-pick="ai" data-val="0">Skip</div><div class="go" data-pick="ai" data-val="other">Connect Your AI<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
   </div>
 </div>
 
@@ -151,7 +151,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
       if (pk.getAttribute("data-pick") === "ai") after.other = pk.getAttribute("data-val") === "other";
       if (pk.getAttribute("data-pick") === "connect") { show("s4"); return; }
       var t = document.getElementById("donetext").getAttribute("data-base") || "";
-      document.getElementById("donetext").textContent = t + (after.connect ? " Next, printed opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.ai ? " Claude is being connected: quit and reopen Claude once." : after.other ? (after.connect ? " For your AI, copy the setup in Settings, under Your AI." : " Settings opens next so you can copy the setup for your AI.") : "");
+      document.getElementById("donetext").textContent = t + (after.connect ? " Next, printed opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.other ? (after.connect ? " Connect your AI after that in Settings, under Your AI." : " Settings opens next so you can connect your AI.") : "");
       show("s5"); return;
     }
     var go = e.target.closest("[data-go]");

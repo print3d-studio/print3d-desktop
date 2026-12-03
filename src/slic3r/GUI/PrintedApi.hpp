@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include "slic3r/Utils/PrintedApiServer.hpp"
 
 #include <nlohmann/json.hpp>
@@ -45,8 +46,14 @@ public:
     // empty string before the API has started.
     std::string camera_url() const;
 
-    // Which AI apps are connected: {api, claude_installed, claude_connected}.
-    nlohmann::json ai_status() const;
+    // Which AI apps are connected, and the plan: {api, claude_installed, claude_connected,
+    // claude_restored, plan: {gate, allowed, price, beta_price}}. Puts printed's entry back in
+    // Claude's settings file when the user connected and it has gone. GUI thread.
+    nlohmann::json ai_status();
+    // The paid plan covers connecting an AI. Until accounts exist it is started on this
+    // computer alone (PrintedPolicy.hpp).
+    bool plan_allowed() const;
+    void start_plan();
     // Adds or removes printed's connector in Claude Desktop's own settings file. Returns an
     // error to show, or an empty string.
     std::string connect_claude();
@@ -59,6 +66,7 @@ private:
     PrintedApiServer m_server;
     int              m_port{0};
     std::string      m_camera_key;
+    std::atomic<bool> m_plan_ok{false};
 };
 
 } // namespace GUI

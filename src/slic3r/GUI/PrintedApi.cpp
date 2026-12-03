@@ -7,6 +7,7 @@
 #include "PartPlate.hpp"
 #include "Plater.hpp"
 #include "PrintedHub.hpp"
+#include "PrintedPolicy.hpp"
 #include "PrintedEasy.hpp"
 #include "PrintedSend.hpp"
 #include "Tab.hpp"
@@ -165,6 +166,63 @@ json read_json(const fs::path& file)
     json j = json::parse(in, nullptr, false);
     return j.is_object() ? j : json();
 }
+
+// Claude's settings file as it stands. Claude rewrites this file while it runs, so a read can
+// land in the middle of a write: an unreadable file is read again a few times before it counts
+// as unreadable, and "unreadable" is never taken to mean "printed is not in it".
+enum class ConfigRead { Ok, Missing, Unreadable };
+ConfigRead read_claude_config(const fs::path& file, json& config)
+{
+    boost::system::error_code ec;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        if (!fs::exists(file, ec)) {
+            config = json::object();
+            return ConfigRead::Missing;
+        }
+        boost::nowide::ifstream in(file.string());
+        if (in.good()) {
+            config = json::parse(in, nullptr, false);
+            if (config.is_object())
+                return ConfigRead::Ok;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(70));
+    }
+    config = json();
+    return ConfigRead::Unreadable;
+}
+
+// Saved under another name first and then moved into place, so no reader ever sees half a file.
+bool write_claude_config(const fs::path& file, const json& config)
+{
+    const fs::path tmp = fs::path(file.string() + ".printed-tmp");
+    {
+        boost::nowide::ofstream out(tmp.string(), std::ios::trunc);
+        out << config.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
+        if (!out.good())
+            return false;
+    }
+    boost::system::error_code ec;
+    fs::rename(tmp, file, ec);
+    if (ec)
+        fs::remove(tmp, ec);
+    return !ec;
+}
+
+json connector_entry()
+{
+    return {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()}, {"args", json::array({"--printed-mcp"})}};
+}
+
+bool has_connector(const json& config)
+{
+    return config.is_object() && config.contains("mcpServers") && config["mcpServers"].is_object() && config["mcpServers"].contains("printed");
+}
+
+// What the user asked for, kept by printed itself: Claude connected, and the plan that allows it.
+bool flag(const char* key) { return wxGetApp().app_config->get(key) == "1"; }
+void set_flag(const char* key, bool on) { wxGetApp().app_config->set(key, on ? "1" : "0"); }
+constexpr const char* WANT_CLAUDE = "printed_ai_claude";
+constexpr const char* PLAN_ON     = "printed_plan_beta";
 
 Plater* plater() { return wxGetApp().mainframe != nullptr ? wxGetApp().plater() : nullptr; }
 
@@ -357,6 +415,8 @@ void PrintedApi::start()
 {
     if (m_port != 0)
         return;
+    // Before anything can ask: is the plan on, and is the connection the user made still there.
+    ai_status();
     const std::string token = PrintedApiServer::new_token();
     // The printer's live video for printed's own pages: one JPEG after another for as long as
     // the page keeps the connection open.
@@ -407,6 +467,10 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     json data = body.empty() ? json::object() : json::parse(body, nullptr, false);
     if (!data.is_object())
         return fail(400, "The request was not understood.");
+    // Connecting an AI is part of the paid plan: without it the connector is told so in words
+    // the AI can pass on.
+    if (!plan_allowed() && path.rfind("/v1/", 0) == 0)
+        return fail(402, "printed's AI connection is not turned on. Open printed, go to Settings, then Your AI, and start the plan.");
     Answer out;
 
     if (method == "GET" && path == "/v1/status") {
@@ -768,27 +832,65 @@ std::string PrintedApi::camera_url() const
     return m_port != 0 ? "http://127.0.0.1:" + std::to_string(m_port) + "/camera.mjpg?k=" + m_camera_key : std::string();
 }
 
-json PrintedApi::ai_status() const
+bool PrintedApi::plan_allowed() const { return !printed_paid_gate || m_plan_ok.load(); }
+
+void PrintedApi::start_plan()
+{
+    set_flag(PLAN_ON, true);
+    m_plan_ok = true;
+}
+
+// GUI thread. Besides reporting, this keeps the connection the user made: when printed's entry
+// has gone from Claude's file (Claude saving its own copy over it, or the app having moved),
+// it is put back. Only Disconnect takes it out for good.
+json PrintedApi::ai_status()
 {
     json                      status = {{"api", m_port != 0}, {"claude_installed", false}, {"claude_connected", false}};
     boost::system::error_code ec;
-    const fs::path            file = claude_config();
-    status["claude_installed"] = fs::is_directory(file.parent_path(), ec);
-    const json config = read_json(file);
-    if (config.is_object() && config.contains("mcpServers") && config["mcpServers"].is_object() && config["mcpServers"].contains("printed"))
-        status["claude_connected"] = true;
+    const fs::path            file      = claude_config();
+    const bool                installed = fs::is_directory(file.parent_path(), ec);
+    status["claude_installed"] = installed;
+
+    json             config;
+    const ConfigRead read   = installed ? read_claude_config(file, config) : ConfigRead::Missing;
+    bool             has    = read == ConfigRead::Ok && has_connector(config);
+    bool             wanted = flag(WANT_CLAUDE);
+    if (has && !wanted) {
+        // Connected by an earlier printed, before it kept its own note. Whoever was connected
+        // before the plan existed keeps what they had.
+        set_flag(WANT_CLAUDE, true);
+        wanted = true;
+        if (!flag(PLAN_ON))
+            set_flag(PLAN_ON, true);
+    }
+    m_plan_ok = flag(PLAN_ON);
+    if (wanted && installed && plan_allowed() && read != ConfigRead::Unreadable && (!has || config["mcpServers"]["printed"] != connector_entry())) {
+        if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
+            config["mcpServers"] = json::object();
+        config["mcpServers"]["printed"] = connector_entry();
+        const bool back = write_claude_config(file, config);
+        BOOST_LOG_TRIVIAL(warning) << "printed: its entry in Claude's settings was " << (has ? "out of date" : "gone") << (back ? "; put back" : "; could not be put back");
+        // Claude starts the connector only when it opens, so a restored entry needs Claude reopened.
+        status["claude_restored"] = back && !has;
+        has = back || has;
+    }
+    // An unreadable file says nothing either way: go by what the user last chose.
+    status["claude_connected"] = installed && plan_allowed() && (has || (wanted && read == ConfigRead::Unreadable));
+    status["plan"] = {{"gate", printed_paid_gate}, {"allowed", plan_allowed()}, {"price", printed_plan_price}, {"beta_price", printed_plan_beta_price}};
     return status;
 }
 
 std::string PrintedApi::connect_claude()
 {
+    if (!plan_allowed())
+        return "Start the plan first, then connect.";
     try {
         boost::system::error_code ec;
         const fs::path            file = claude_config();
         if (!fs::is_directory(file.parent_path(), ec))
             return "Claude was not found on this computer. Install the Claude desktop app, open it once, then connect.";
-        json config = read_json(file);
-        if (!config.is_object())
+        json config;
+        if (read_claude_config(file, config) == ConfigRead::Unreadable)
             return "Claude's settings file could not be read, so printed left it alone.";
         if (fs::exists(file, ec)) {
             // One copy of the file as it was before printed first touched it.
@@ -798,12 +900,10 @@ std::string PrintedApi::connect_claude()
         }
         if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
             config["mcpServers"] = json::object();
-        config["mcpServers"]["printed"] = {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
-                                           {"args", json::array({"--printed-mcp"})}};
-        boost::nowide::ofstream out(file.string(), std::ios::trunc);
-        out << config.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
-        if (!out.good())
+        config["mcpServers"]["printed"] = connector_entry();
+        if (!write_claude_config(file, config))
             return "Claude's settings file could not be saved.";
+        set_flag(WANT_CLAUDE, true);
         return {};
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "printed: could not connect Claude: " << e.what();
@@ -814,14 +914,17 @@ std::string PrintedApi::connect_claude()
 std::string PrintedApi::disconnect_claude()
 {
     try {
-        const fs::path file   = claude_config();
-        json           config = read_json(file);
-        if (!config.is_object() || !config.contains("mcpServers") || !config["mcpServers"].is_object())
+        // Cleared first: from here on a missing entry is what the user wants.
+        set_flag(WANT_CLAUDE, false);
+        const fs::path file = claude_config();
+        json           config;
+        const ConfigRead read = read_claude_config(file, config);
+        if (read == ConfigRead::Unreadable)
+            return "Claude's settings file could not be read, so printed left it alone.";
+        if (read == ConfigRead::Missing || !has_connector(config))
             return {};
         config["mcpServers"].erase("printed");
-        boost::nowide::ofstream out(file.string(), std::ios::trunc);
-        out << config.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
-        return out.good() ? std::string() : std::string("Claude's settings file could not be saved.");
+        return write_claude_config(file, config) ? std::string() : std::string("Claude's settings file could not be saved.");
     } catch (const std::exception&) {
         return "Claude's settings file could not be changed.";
     }

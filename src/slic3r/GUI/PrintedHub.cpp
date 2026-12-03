@@ -612,7 +612,7 @@ void PrintedHub::on_message(const std::string& text)
             if (make_live(id))
                 restart_pages();
         }
-    } else if (command == "printed_ai_copy") {
+    } else if (command == "printed_ai_copy" && PrintedApi::get().plan_allowed()) {
         // Any AI app that runs local tools (MCP) can use printed's connector: hand the user the
         // few lines such an app asks for, on the clipboard.
         const json setup = {{"mcpServers", {{"printed", {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
@@ -653,13 +653,15 @@ void PrintedHub::on_message(const std::string& text)
             m_asked.erase(it);
             done(data.value("status", 500), text_of(data, "body"));
         }
-    } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect") {
+    } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect" || command == "printed_plan_start") {
         std::string error;
+        if (command == "printed_plan_start")
+            PrintedApi::get().start_plan();
         if (command == "printed_ai_connect")
             error = PrintedApi::get().connect_claude();
         else if (command == "printed_ai_disconnect")
             error = PrintedApi::get().disconnect_claude();
-        broadcast({{"type", "ai"}, {"ai", PrintedApi::get().ai_status()}, {"error", error}, {"changed", command != "printed_ai_status"}});
+        broadcast({{"type", "ai"}, {"ai", PrintedApi::get().ai_status()}, {"error", error}, {"changed", command == "printed_ai_connect" || command == "printed_ai_disconnect"}});
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {
