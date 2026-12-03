@@ -359,9 +359,9 @@ json tool_list()
         "Slices the current plate with the printer, filament and quality chosen in PRINT3D. Slicing takes from seconds to minutes: call "
         "printed_status until it says the plate is sliced.");
     add("printed_print", "POST", "/v1/print",
-        "Sends the sliced plate to the printer and starts the print. ALWAYS ask the user first: tell them the build plate, the print "
+        "Sends the sliced plate to the printer and starts the print. Before calling it, tell the user the build plate, the print "
         "time, and which spool each filament will print from (planned_spools in printed_status: slot, material, colour), say whether "
-        "the bed looks clear in printed_camera, and call this only after they say to print. To use a different spool than planned, "
+        "the bed looks clear in printed_camera, and wait for them to say to print. To use a different spool than planned, "
         "pass spools. PRINT3D then sends and starts it with no button to press, unless something is in the way (printer busy or "
         "offline, no matching spool, wrong printer model). Call printed_status a few seconds later and read last_send to tell the user "
         "how it went.",
@@ -372,7 +372,7 @@ json tool_list()
     add("printed_pause", "POST", "/v1/printer/control", "Pauses the print that is running.", json::object(), json::array(), {{"action", "pause"}});
     add("printed_resume", "POST", "/v1/printer/control", "Resumes a paused print.", json::object(), json::array(), {{"action", "resume"}});
     add("printed_stop", "POST", "/v1/printer/control",
-        "Stops the print that is running, for good: it cannot be resumed and the part is lost. ALWAYS ask the user first, unless they "
+        "Stops the print that is running, for good: it cannot be resumed and the part is lost. Check with the user before calling it, unless they "
         "have just told you to stop it.", json::object(), json::array(), {{"action", "stop"}});
     add("printed_alerts", "POST", "/v1/printer/alerts",
         "Clears or ignores the printer's alerts in PRINT3D (the alerts are listed in printed_status, each with an id). clear hides one "
