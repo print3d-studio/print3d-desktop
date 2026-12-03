@@ -82,12 +82,12 @@
     var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0" } };
     if (slot === "EXT") {
-      // The external spool: always sent as position 255, slot 0, as the maker's software and
-      // OrcaSlicer send it, whichever nozzle it feeds (the X2D ignored its reported number, 254).
-      var unit = 255, mid = midTemp(s.ext);
+      // The external spool, exactly as the maker's own software sends it: the position's own
+      // number (254 or 255), slot 0 to load, 255 to unload, 210 degrees for an unload.
+      var unit = extLoaded(s) || (s.ext && s.ext.unit) || 255, mid = midTemp(s.ext);
       msg.print.ams_id = unit;
       if (load) { msg.print.curr_temp = -1; msg.print.tar_temp = mid; msg.print.target = unit; msg.print.slot_id = 0; }
-      else { msg.print.curr_temp = mid > 0 ? mid : 210; msg.print.tar_temp = mid > 0 ? mid : 210; msg.print.target = 255; msg.print.slot_id = 255; }
+      else { msg.print.curr_temp = 210; msg.print.tar_temp = 210; msg.print.target = 255; msg.print.slot_id = 255; }
     } else {
       var box = slot.charCodeAt(0) - 65, tray = parseInt(slot.slice(1), 10) - 1, n = box * 4 + tray;
       msg.print.ams_id = box;
@@ -446,7 +446,7 @@
           if (m && m.type === "report" && typeof m.text === "string" && m.text.indexOf("ams_change_filament") >= 0) {
             var pr = (JSON.parse(m.text) || {}).print || {};
             if (pr.command === "ams_change_filament" && boxWant && Date.now() - boxSent < 30000) {
-              boxReply = { result: String(pr.result || ""), reason: String(pr.reason || ""), errno: pr.errno === undefined ? "" : String(pr.errno) };
+              boxReply = { result: String(pr.result || ""), reason: String(pr.reason || ""), errno: pr.errno === undefined ? (pr.err_code === undefined ? "" : String(pr.err_code)) : String(pr.errno) };
               lastBox = "";
             }
           }
