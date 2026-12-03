@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>printed</title>
+<title>PRINT3D</title>
 <style>
 @font-face{font-family:Inter;src:url(../../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:Michroma;src:url(../../print3d/fonts/michroma.woff2) format('woff2');font-display:block}
@@ -44,7 +44,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
 <div class="stage on" id="s1">
   <div class="bars"><i class="on"></i><i></i><i></i><i></i><i></i></div>
   <div class="box">
-    <img src="logo-wordmark.svg" style="height:34px;margin-bottom:8px" alt="printed">
+    <img src="logo-wordmark.svg" style="height:34px;margin-bottom:8px" alt="PRINT3D">
     <div class="ld">Slice, print and watch every printer you own, from one app.</div>
     <div class="go" style="margin-top:14px" data-go="s2">Get Started<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
@@ -71,10 +71,10 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
   <div class="box">
     <div class="stag">STEP 2 OF 4</div>
     <div class="hero">CONNECT YOUR PRINTER</div>
-    <div class="ld">printed talks to your printer over your home Wi-Fi and finds it by itself. You will need two things from the printer's own screen.</div>
+    <div class="ld">PRINT3D talks to your printer over your home Wi-Fi and finds it by itself. You will need two things from the printer's own screen.</div>
     <div class="need">
       <div><b>1</b><span>Turn on <strong>LAN Only Mode</strong> and <strong>Developer Mode</strong> in the printer's network settings.</span></div>
-      <div><b>2</b><span>Note its <strong>access code</strong> from the same screen. You type it into printed yourself.</span></div>
+      <div><b>2</b><span>Note its <strong>access code</strong> from the same screen. You type it into PRINT3D yourself.</span></div>
     </div>
     <div class="fine">This turns off the printer maker's own app for that printer.</div>
     <div class="pair"><div class="alt" data-pick="connect" data-val="0">Later</div><div class="go" data-pick="connect" data-val="1">Connect After Setup<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -87,9 +87,9 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
   <div class="box">
     <div class="stag">STEP 3 OF 4</div>
     <div class="hero">BRING YOUR AI</div>
-    <div class="ld">Use the AI you already have. Tell it what to make and it opens models, slices and prints through printed. It asks you before every print.</div>
+    <div class="ld">Use the AI you already have. Tell it what to make and it opens models, slices and prints through PRINT3D. It asks you before every print.</div>
     <div class="need">
-      <div><b>1</b><span><strong>Claude:</strong> one click in Settings. printed adds itself to the Claude desktop app; quit and reopen Claude once.</span></div>
+      <div><b>1</b><span><strong>Claude:</strong> one click in Settings. PRINT3D adds itself to the Claude desktop app; quit and reopen Claude once.</span></div>
       <div><b>2</b><span><strong>Your AI app must be a desktop app.</strong> Web and phone apps will not work.</span></div>
     </div>
     <div class="fine">Optional. You can connect or disconnect any time in Settings.</div>
@@ -105,7 +105,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
     <div class="hero">YOU'RE ALL SET</div>
     <div class="done" id="done"></div>
     <div class="ld" id="donetext"></div>
-    <div class="go" id="finish">Open printed<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="go" id="finish">Open PRINT3D<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
@@ -151,7 +151,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
       if (pk.getAttribute("data-pick") === "ai") after.other = pk.getAttribute("data-val") === "other";
       if (pk.getAttribute("data-pick") === "connect") { show("s4"); return; }
       var t = document.getElementById("donetext").getAttribute("data-base") || "";
-      document.getElementById("donetext").textContent = t + (after.connect ? " Next, printed opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.other ? (after.connect ? " Connect your AI after that in Settings, under Your AI." : " Settings opens next so you can connect your AI.") : "");
+      document.getElementById("donetext").textContent = t + (after.connect ? " Next, PRINT3D opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.") + (after.other ? (after.connect ? " Connect your AI after that in Settings, under Your AI." : " Settings opens next so you can connect your AI.") : "");
       show("s5"); return;
     }
     var go = e.target.closest("[data-go]");
@@ -162,7 +162,7 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,rgba(255,255,255,
       for (var i = 0; i < models.length; i++) { names.push(SHORT[models[i]]); imgs += '<img src="' + IMG[models[i]] + '" alt="">'; }
       var done = document.getElementById("done");
       done.innerHTML = imgs; done.classList.toggle("two", models.length > 1);
-      document.getElementById("donetext").setAttribute("data-base", "printed is set up for your " + names.join(" and ") + ".");
+      document.getElementById("donetext").setAttribute("data-base", "PRINT3D is set up for your " + names.join(" and ") + ".");
       show("s3"); return;
     }
     if (e.target.closest("#finish")) {

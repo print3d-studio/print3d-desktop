@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>printed Settings</title>
+<title>PRINT3D Settings</title>
 <script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script>
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
@@ -94,7 +94,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
     <div role="button" tabindex="0" class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
-    <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="printed Pro"><img src="logo-wordmark-pro.svg" alt="printed Pro"></div>
+    <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="PRINT3D Pro"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"></div>
   </div>
   <div class="main">
     <div class="pg" id="pg-ai">
@@ -104,11 +104,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
         <div class="row"><div><div class="t">ChatGPT**</div><div class="d">It will design and slice with you. Printing from ChatGPT is not confirmed.</div></div><div class="r"><span class="badge">Not Yet</span></div></div>
         <div class="row"><div><div class="t">Grok**</div><div class="d">Not tested yet.</div></div><div class="r"><span class="badge">Not Yet</span></div></div>
-        <div class="row"><div><div class="t">Another AI App</div><div class="d" id="ai-other-d">For a desktop AI app that can use tools on your computer. Copy printed's setup and paste it into that app's settings.</div></div>
+        <div class="row"><div><div class="t">Another AI App</div><div class="d" id="ai-other-d">For a desktop AI app that can use tools on your computer. Copy PRINT3D's setup and paste it into that app's settings.</div></div>
           <div class="r"><div role="button" tabindex="0" class="btn" id="ai-copy" data-act="ai-copy">Copy Setup</div></div></div>
-        <div class="star">*The Claude desktop app. Claude on the web or a phone will not work.<br>**These reach printed over the internet. That link is not open yet.</div>
+        <div class="star">*The Claude desktop app. Claude on the web or a phone will not work.<br>**These reach PRINT3D over the internet. That link is not open yet.</div>
       </div>
-      <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep printed open. Your AI asks before every print.</div></div>
+      <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep PRINT3D open. Your AI asks before every print.</div></div>
         <div class="steps">
           <div class="stp"><b>1</b><div class="t">Press Connect</div></div>
           <div class="stp"><b>2</b><div class="t">Reopen your AI app</div></div>
@@ -129,7 +129,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div class="pg" id="pg-pro">
       <div class="glass card pro" id="pro">
         <div class="pro-m">
-          <img class="wm" src="logo-wordmark-pro.svg" alt="printed Pro">
+          <img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro">
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect your AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
           <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
@@ -143,7 +143,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
       <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
-        <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="printed Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
+        <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
         <div class="row"><div><div class="t">Next Bill</div><div class="d">&ndash;</div></div></div>
         <div class="row"><div><div class="t">Card</div><div class="d">&ndash;</div></div><div class="r"><div class="btn off">Update Card</div></div></div>
         <div class="row"><div><div class="t">Receipts</div><div class="d">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="plan-stop">Cancel Subscription</div></div></div>
@@ -155,7 +155,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       </div>
     </div>
     <div class="pg on" id="pg-printers">
-      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printers printed knows, and the one it is connected to.</div></div>
+      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printers PRINT3D knows, and the one it is connected to.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div id="pothers"></div>
@@ -164,7 +164,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
     <div class="pg" id="pg-general">
-      <div><h1>GENERAL</h1><div class="lead">How printed looks and behaves on this computer.</div></div>
+      <div><h1>GENERAL</h1><div class="lead">How PRINT3D looks and behaves on this computer.</div></div>
       <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Menu</div>
         <div class="row"><div><div class="t">Show Preview as its own tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div role="switch" aria-label="Show Preview as its own tab" class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
         <div class="row"><div><div class="t">Slicer settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
@@ -228,7 +228,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var card = id ? $("pc-" + id) : $("pcard"), st = P3DHub.state().stats || {};
     var o = id ? ((P3DBridge.info().others || []).filter(function(x){ return x.id === id; })[0] || {}) : st;
     card.querySelector(".nums").innerHTML = '<div><div class="lab">Hours Run</div><input id="th" class="num" inputmode="decimal" maxlength="8"></div><div><div class="lab">Prints</div><input id="tp" class="num" inputmode="numeric" maxlength="7"></div>';
-    card.querySelector(".nums").insertAdjacentHTML("afterend", '<div class="hint">Type what the printer\'s own screen shows. printed counts on from there while it is open.</div>');
+    card.querySelector(".nums").insertAdjacentHTML("afterend", '<div class="hint">Type what the printer\'s own screen shows. PRINT3D counts on from there while it is open.</div>');
     $("th").value = Math.round((o.hours || 0) * 10) / 10; $("tp").value = o.prints || 0; $("th").focus(); $("th").select();
     card.querySelector(".acts").innerHTML = '<div class="btn green" data-act="totals-save">Save</div><div class="btn" data-act="cancel">Cancel</div>';
   }

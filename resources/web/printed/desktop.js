@@ -421,7 +421,7 @@
       '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
       '<label>Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
-      '<div class="warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. printed works on your home network in its place.</div>' +
+      '<div class="warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);

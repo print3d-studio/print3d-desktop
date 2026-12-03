@@ -158,9 +158,9 @@
       else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }
       else if (m.type === "api") {
         // The app's local API asking what a page would ask (PrintedApi.cpp).
-        var st = 503, body = '{"error":"printed is still starting."}';
+        var st = 503, body = '{"error":"PRINT3D is still starting."}';
         if (ready && hub() && m.path === "/desk/plan") { try { st = 200; body = JSON.stringify({ spools: plan(JSON.parse(m.body || "[]")) }); } catch (e) { st = 400; body = '{"error":"bad request"}'; } }
-        else if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"printed could not answer."}'; } }
+        else if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"PRINT3D could not answer."}'; } }
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }
       else if (m.type === "send") { if (typeof window.P3DSend === "function") window.P3DSend(m); }
@@ -215,7 +215,7 @@
     var path = url.split("?")[0], status, text;
     if (path.indexOf("/api/setup/") === 0) { var r = setup(method, path, body); status = r[0]; text = JSON.stringify(r[1]); }
     else if (hub()) { var h = hub().handle(method, path, body); status = h.status; text = h.body; }
-    else { status = 500; text = '{"error":"printed could not answer"}'; }
+    else { status = 500; text = '{"error":"PRINT3D could not answer"}'; }
     return new Response(text, { status: status, headers: { "Content-Type": "application/json" } });
   }
 
