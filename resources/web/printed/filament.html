@@ -30,13 +30,14 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .sc{padding:14px 16px 16px;position:relative;cursor:pointer}
 .sc:hover{border-color:rgba(255,255,255,0.22)}
-.sc .sv{height:104px;display:grid;place-items:center;margin:-2px 0 6px}
+.sc .sv{height:104px;display:grid;place-items:center;margin:2px 0 6px}
 .sc .sv svg{height:104px;width:auto}
 .sc .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc .br{font-size:12px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meter{height:6px;border-radius:999px;background:rgba(255,255,255,0.08);margin:12px 0 8px;overflow:hidden}.meter i{display:block;height:100%;border-radius:999px;background:var(--gr)}
 .sc .ln{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
 .sc .ln b{font-family:Michroma,sans-serif;font-weight:400;font-size:13px;color:var(--tx)}
-.badge{position:absolute;top:12px;right:12px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
+.badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sc .bd{height:22px;display:flex;justify-content:flex-end;align-items:center}
 .in{background:var(--gr);color:#06130b}.low{background:rgba(245,183,89,0.15);color:var(--am);border:1px solid rgba(245,183,89,0.4)}
 .emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:360px;text-wrap:balance;line-height:1.5}
@@ -103,6 +104,13 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
   function left(it){ return (it.grams === null || it.grams === undefined) ? it.full : it.grams; }
   function isLow(it){ return it.grams !== null && it.grams !== undefined && it.grams <= Math.max(100, it.full * 0.1); }
   function slotOf(id){ for (var k in LIB.slots) if (LIB.slots[k] === id) return k; return null; }
+  // Where a spool is loaded, as "printer:slot" ("live:A1", "<id>:Ext"), or "".
+  function whereIs(id){
+    var k = slotOf(id); if (k) return "live:" + k;
+    var o = ((window.P3DBridge && P3DBridge.info()) || {}).others || [], hit = "";
+    o.forEach(function(x){ for (var s in (x.slots || {})) if (!hit && x.slots[s] === id) hit = x.id + ":" + s; });
+    return hit;
+  }
   // True when the spool is in a slot of another saved printer.
   function elsewhere(id){ var o = ((window.P3DBridge && P3DBridge.info()) || {}).others || []; return o.some(function(x){ for (var k in (x.slots || {})) if (x.slots[k] === id) return true; return false; }); }
   function slotKeys(){ var k = []; if (STATE && STATE.connected) { (STATE.ams || []).forEach(function(a){ k.push(a.slot); }); if (STATE.ext) k.push("Ext"); } return k; }
@@ -143,7 +151,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
       function at(k){ return k === "Ext" ? "External" : "In " + esc(k); }
       var badge = slot ? '<span class="badge in">' + at(slot) + (oth.length ? " \u00b7 " + esc(inf.name || "My printer") : "") + '</span>' :
         away ? '<span class="badge in" style="opacity:.75">' + at(away[0]) + " \u00b7 " + esc(away[1]) + '</span>' : (low ? '<span class="badge low">Low</span>' : "");
-      return '<div class="glass sc" data-id="' + it.id + '">' + badge + '<div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
+      return '<div class="glass sc" data-id="' + it.id + '"><div class="bd">' + badge + '</div><div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
         '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
         '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +
         '<div class="ln"><span><b>' + Math.round(g) + ' g</b> left</span><span>$' + (it.price || 0) + '/kg</span></div></div>';
@@ -160,9 +168,19 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     if (it && $("f-material").value !== it.material) { var o = document.createElement("option"); o.textContent = it.material; $("f-material").appendChild(o); $("f-material").value = it.material; }
     $("f-color").value = it ? color(it.color).toLowerCase() : "#f2f2f2"; $("f-price").value = it ? it.price : "";
     $("f-full").value = it ? it.full : ""; $("f-grams").value = it ? left(it) : "";
-    var keys = slotKeys(), cur = it ? slotOf(it.id) : null;
-    $("f-slot").innerHTML = '<option value="">Not loaded</option>' + keys.map(function(k){ return '<option value="' + esc(k) + '"' + (k === cur ? " selected" : "") + '>' + esc(k === "Ext" ? "Spool holder" : "Slot " + k) + '</option>'; }).join("");
-    $("l-slot").classList.toggle("hide", keys.length === 0);
+    // Every slot of every saved printer: the live one's as the printer reports them, the
+    // others' by what that model has. The value is "printer:slot" ("live" for the live one).
+    var keys = slotKeys(), cur = it ? whereIs(it.id) : "", inf = (window.P3DBridge && P3DBridge.info()) || {}, oth = inf.others || [];
+    function opts(owner, ks){ return ks.map(function(k){ var v = owner + ":" + k; return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + '>' + esc(k === "Ext" ? "External Spool" : "Slot " + k) + '</option>'; }).join(""); }
+    function group(name, body){ return body ? (oth.length ? '<optgroup label="' + esc(name || "My printer") + '">' + body + '</optgroup>' : body) : ""; }
+    var html = group(inf.name, opts("live", keys));
+    oth.forEach(function(o){
+      var ks = o.model === "x2d" ? ["A1", "A2", "A3", "A4", "Ext"] : ["Ext"];
+      Object.keys(o.slots || {}).forEach(function(k){ if (ks.indexOf(k) < 0) ks.push(k); });
+      html += group(o.name, opts(o.id, ks));
+    });
+    $("f-slot").innerHTML = '<option value="">Not Loaded</option>' + html;
+    $("l-slot").classList.toggle("hide", !html);
     $("p-del").classList.toggle("hide", !it); $("p-err").textContent = "";
     $("panel").classList.add("on"); $("dim").classList.add("on"); $("f-name").focus();
   }
@@ -173,15 +191,22 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     if (!name) { $("p-err").textContent = "Give it a name."; return; }
     var full = num("f-full", 1000), item = { name: name, brand: $("f-brand").value.trim(), material: $("f-material").value, color: $("f-color").value,
       price: num("f-price", 18), full: full, grams: Math.min(full, num("f-grams", full)) };
-    var slot = $("f-slot").value, was = editing ? slotOf(editing.id) : null, id = editing ? editing.id : null;
+    var slot = $("f-slot").value, was = editing ? whereIs(editing.id) : "", id = editing ? editing.id : null;
     var p = editing ? api("/api/library", {action:"update", id: id, item: item}) : api("/api/library", {action:"add", item: item});
     p.then(function(d){
       if (d && d.error) { $("p-err").textContent = d.error; return null; }
       LIB = d;
       if (id === null) id = d.items.reduce(function(m, x){ return Math.max(m, x.id); }, 0);
       if (slot !== (was || "")) {
-        var chain = was ? api("/api/library", {action:"assign", slot: was, id: null}) : Promise.resolve(null);
-        return chain.then(function(){ return slot ? api("/api/library", {action:"assign", slot: slot, id: id}) : api("/api/library"); }).then(function(d2){ LIB = d2; return d2; });
+        // Out of where it was, into where it is now: on the live printer through the library,
+        // on another saved printer through the app (which keeps that printer's record).
+        var put = function(where, spool){
+          var owner = where.slice(0, where.indexOf(":")), k = where.slice(where.indexOf(":") + 1);
+          if (owner === "live") return api("/api/library", {action:"assign", slot: k, id: spool});
+          P3DBridge.post("printed_other_slot", {id: owner, slot: k, spool: spool}); return Promise.resolve(null);
+        };
+        var chain = was ? put(was, null) : Promise.resolve(null);
+        return chain.then(function(){ return slot ? put(slot, id) : null; }).then(function(){ return api("/api/library"); }).then(function(d2){ LIB = d2; return d2; });
       }
       return d;
     }).then(function(d){ if (d) { close(); draw(); } });

@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <utility>
 
 namespace Slic3r {
@@ -563,6 +564,32 @@ void PrintedHub::on_message(const std::string& text)
                 stats["manual"]         = true;
                 other["store"]["stats"] = stats.dump();
             }
+            save();
+            broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+            break;
+        }
+    } else if (command == "printed_other_slot") {
+        // The filament library put a spool into (or took it out of) a slot of a saved printer
+        // that is not the live one: {id, slot, spool} with spool a library id or null.
+        const std::string id = text_of(data, "id"), slot = text_of(data, "slot").substr(0, 4);
+        for (json& other : m_data["parked"]) {
+            if (text_of(other, "id") != id || slot.empty())
+                continue;
+            if (!other.contains("store") || !other["store"].is_object())
+                other["store"] = json::object();
+            json mine = json::parse(text_of(other["store"], "slots"), nullptr, false);
+            if (!mine.is_object())
+                mine = json::object();
+            if (!mine.contains("slots") || !mine["slots"].is_object())
+                mine["slots"] = json::object();
+            if (data.contains("spool") && data["spool"].is_number_integer()) {
+                // A spool sits in one slot only.
+                for (auto it = mine["slots"].begin(); it != mine["slots"].end();)
+                    it = *it == data["spool"] ? mine["slots"].erase(it) : std::next(it);
+                mine["slots"][slot] = data["spool"];
+            } else
+                mine["slots"].erase(slot);
+            other["store"]["slots"] = mine.dump();
             save();
             broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
             break;

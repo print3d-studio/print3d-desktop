@@ -61,13 +61,13 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 <div class="body">
   <div class="glass nav">
     <div class="lab">Settings</div>
-    <div role="button" tabindex="0" class="ni on" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
-    <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
+    <div role="button" tabindex="0" class="ni on" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
+    <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
     <div role="button" tabindex="0" class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
   </div>
   <div class="main">
-    <div class="pg on" id="pg-ai">
+    <div class="pg" id="pg-ai">
       <div><h1>YOUR AI</h1><div class="lead">Connect the AI you already use, and tell it what to make and print.</div></div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Connect an AI</div>
         <div class="row"><div><div class="t">Claude</div><div class="d" id="ai-d">The Claude desktop app on this computer.</div></div>
@@ -82,7 +82,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
         <div class="row"><div><div class="t">Ask me before every print</div><div class="d">Always on. Your AI asks in chat, and prints when you say so.</div></div><div class="r"><div class="tog on" style="opacity:.55;pointer-events:none" aria-label="Ask me before every print, always on"><i></i></div></div></div>
       </div>
     </div>
-    <div class="pg" id="pg-printers">
+    <div class="pg on" id="pg-printers">
       <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printers printed knows, and the one it is connected to.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
@@ -196,6 +196,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
   }
   if (/^#(ai|printers|general)$/.test(location.hash)) openSection(location.hash.slice(1));
+  // Home's "Connect Your AI" opens this page on its AI section.
+  window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
     if (n) { openSection(n.getAttribute("data-pg")); return; }

@@ -202,8 +202,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   if (window.P3DBridge) P3DBridge.watch(function(){ showUpdate(P3DBridge.update()); });
   window.P3DAi = function(m){
     var on = !!(m && m.ai && m.ai.claude_connected);
-    document.getElementById("ailist").innerHTML = '<div role="button" class="pr" data-tab="settings"><div style="min-width:0"><div class="n">' + (on ? "Claude" : "Connect your AI") + '</div><div class="s">' +
-      (on ? '<span class="dot"></span>Connected' : "Tell it what to make and print.") + '</div></div></div>';
+    document.getElementById("ailist").innerHTML = on ?
+      '<div role="button" class="pr" data-tab="settings" data-then="ai"><div style="min-width:0"><div class="n">Claude</div><div class="s"><span class="dot"></span>Connected</div></div></div>' :
+      '<div style="display:flex;justify-content:center;padding:10px 0 4px"><div role="button" tabindex="0" data-tab="settings" data-then="ai" style="height:44px;padding:0 24px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);border:1px solid rgba(91,227,138,.9);cursor:pointer">Connect Your AI</div></div>';
   };
   var askedAi = false;
   if (window.P3DBridge) P3DBridge.watch(function(){ if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
@@ -214,7 +215,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var ps = e.target.closest("#pswitch");
     if (ps) { P3DBridge.printerMenu(ps); return; }
     var t = e.target.closest("[data-tab]");
-    if (t) { send("printed_open_tab", {id: t.getAttribute("data-tab")}); return; }
+    if (t) { send("printed_open_tab", {id: t.getAttribute("data-tab"), then: t.getAttribute("data-then") || ""}); return; }
     var c = e.target.closest("[data-cmd]");
     if (c) { send(c.getAttribute("data-cmd")); return; }
     var k = e.target.closest("[data-cal]");
