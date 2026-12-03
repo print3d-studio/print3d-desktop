@@ -53,14 +53,15 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .fill{flex:1}
 #pothers:empty{display:none}
 .pcard input.num{width:96px;margin-top:5px;font-family:Michroma,sans-serif;font-size:14px;font-weight:400}
-.away{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-size:12.5px;color:var(--mu);text-align:center}
+.away{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;border-radius:20px;font-size:14px;color:var(--tx)}
 .pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
 .pro .trial{font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#6EF09A}
 .pro .price.cut b{color:var(--dim);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#A3A9AD}.pro .price.cut span{color:var(--dim)}
 .pro-r .d{text-align:center;line-height:1.55}
-.ni.nipro{margin-top:auto;height:36px;align-self:center;padding:0 16px;border-radius:999px;transition:background .18s,border-color .18s,transform .18s}
+.ni.nipro{margin-top:auto;height:36px;align-self:center;padding:0 16px;border-radius:999px;background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);transition:background .18s,border-color .18s,transform .18s}
 .ni.nipro img{height:9px;display:block}
 .ni.nipro:active{transform:scale(.96)}
+.ni.nipro:hover{background:rgba(255,255,255,0.10)}
 .ni.nipro.on{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5)}
 .pro{display:flex;align-items:center;justify-content:space-between;gap:34px;padding:22px 24px}
 .pro.need{border-color:rgba(91,227,138,0.45);justify-content:center;gap:90px;position:relative;padding-bottom:128px}
@@ -69,8 +70,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .pro.need .plus{display:flex}
 .plus .hd{display:flex;align-items:center;gap:12px}.plus .hd img{height:13px}
 .plus .hd b{font-family:Michroma,sans-serif;font-weight:400;font-size:10px;line-height:1;color:#6EF09A;margin-left:-9px;transform:translateY(2px)}
-.plus .all{font-size:12.5px;color:var(--mu)}
-.plus .ft{display:flex;align-items:center;gap:22px;font-size:13px;font-weight:600}.plus .ft span{display:inline-flex;align-items:center;gap:7px}.plus .ft svg{color:var(--gr);flex:none}
+.plus .all{font-size:11px;color:var(--dim)}
+.plus .ft{display:flex;align-items:center;gap:26px;font-size:14.5px;font-weight:600}.plus .ft span{display:inline-flex;align-items:center;gap:7px}.plus .ft svg{color:var(--gr);flex:none}
 .pro-m{min-width:0;display:flex;flex-direction:column;gap:16px}
 .pro-r{flex:none;display:flex;flex-direction:column;gap:12px;align-items:center}
 .pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
@@ -105,10 +106,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 <div class="body">
   <div class="glass nav">
     <div class="lab">Settings</div>
-    <div role="button" tabindex="0" class="ni on" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printers</div>
+    <div role="button" tabindex="0" class="ni on" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
+    <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printer</div>
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Your AI</div>
-    <div role="button" tabindex="0" class="ni" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
-    <div role="button" tabindex="0" class="ni" data-act="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
+    <div role="button" tabindex="0" class="ni" data-pg="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
     <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="PRINT3D Pro"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"></div>
   </div>
   <div class="main">
@@ -166,8 +167,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="d hide" id="pro-msg"></div>
         </div>
         <div class="plus"><div class="lf"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
-          <div class="all">Everything in PRINT3D Pro, and more for print farms.</div></div>
-          <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>5+ printers</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print scheduling</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print farm tools</span><span><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software integration</span></div></div>
+          <div class="all">*Includes everything in PRINT3D Pro</div></div>
+          <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Up to 10 printers</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print scheduler</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print farm tools</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software integration</span></div></div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
       <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
@@ -181,20 +182,38 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
       </div>
     </div>
-    <div class="pg on" id="pg-printers">
-      <div style="display:flex;align-items:flex-end"><div><h1>PRINTERS</h1><div class="lead">The printers PRINT3D knows, and the one it is connected to.</div></div>
+    <div class="pg" id="pg-printers">
+      <div style="display:flex;align-items:flex-end"><div><h1>PRINTER</h1><div class="lead">The printers PRINT3D knows, and the one it is connected to.</div></div>
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div id="pothers"></div>
       <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother" id="addbtn"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg><span id="addlbl">Add Another Printer</span></div><div class="hide" id="addnote" style="margin-top:10px;font-size:12.5px;color:var(--mu)">Must have PRINT3D Pro to add a second printer.</div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
-      <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
+      <div class="glass away hide" id="away"><span>Control and view your printer remotely from your phone.</span><div role="button" tabindex="0" class="btn" data-act="gopro" style="height:34px;padding:0 16px;font-size:13px">Get PRINT3D Pro</div></div>
     </div>
-    <div class="pg" id="pg-general">
+    <div class="pg on" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How PRINT3D looks and behaves on this computer.</div></div>
-      <div class="glass card fill"><div class="lab" style="margin-bottom:4px">Menu</div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Menu</div>
         <div class="row"><div><div class="t">Show Preview as its own tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div role="switch" aria-label="Show Preview as its own tab" class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
-        <div class="row"><div><div class="t">Slicer settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
+      </div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Printing</div>
+        <div class="row"><div><div class="t">Hide Ludicrous Speed</div><div class="d">Takes the fastest, roughest speed off the Printer page.</div></div><div class="r"><div role="switch" aria-label="Hide Ludicrous Speed" class="tog" id="t-ludi" data-set="hide_ludicrous"><i></i></div></div></div>
+        <div class="row"><div><div class="t">Filament Price</div><div class="d">Dollars per kilogram, used for a spool that has no price of its own.</div></div><div class="r"><input class="nm" id="g-price" inputmode="decimal" maxlength="6" style="width:90px;margin-top:0;text-align:center;border-color:var(--hl2)"></div></div>
+      </div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Slicer</div>
+        <div class="row"><div><div class="t">Slicer Settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
+      </div>
+    </div>
+    <div class="pg" id="pg-about">
+      <div><h1>ABOUT</h1><div class="lead">What PRINT3D is and what it is built on.</div></div>
+      <div class="glass card" style="display:flex;align-items:center;gap:16px;padding:22px 24px"><div style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em">PRINT3D</div><span class="badge" id="ab-ver">Version</span></div>
+      <div class="glass card"><div class="lab" style="margin-bottom:10px">Built On</div>
+        <div class="d" style="font-size:13.5px;line-height:1.6;color:#D0D4D7;max-width:760px">PRINT3D is built on OrcaSlicer. The slicing engine, 3D view and painting tools are theirs. PRINT3D adds printer control, a filament library and a connection for your AI.</div>
+        <div class="d" style="font-size:12.5px;line-height:1.6;margin-top:10px;max-width:760px">PRINT3D is not affiliated with OrcaSlicer or Bambu Lab.</div>
+      </div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">License</div>
+        <div class="row"><div><div class="t">Free Software</div><div class="d">PRINT3D is published under the GNU AGPL v3, and so is its source code.</div></div></div>
+        <div class="row"><div><div class="t">Credits And Libraries</div><div class="d">Everyone whose open-source work PRINT3D stands on.</div></div><div class="r"><div role="button" class="btn" data-act="about">Open</div></div></div>
       </div>
     </div>
   </div>
@@ -212,6 +231,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function showLimit(){
     var link = P3DBridge.link(), info = P3DBridge.info() || {};
     var lim = info.printer_limit || 1000, over = (link.configured ? 1 : 0) + (info.others || []).length >= lim, full = over && !locked();
+    $("away").classList.toggle("hide", !locked());
     $("addbtn").classList.toggle("off", over); $("addlbl").textContent = full ? "Up To " + lim + " Printers With PRINT3D Pro" : "Add Another Printer";
     if (!over || full) $("addnote").classList.add("hide");
   }
@@ -342,6 +362,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function showPrefs(local){
     var p = (P3DBridge.prefs && P3DBridge.prefs()) || {};
     if (!local) $("t-preview").classList.toggle("on", !!p.preview_tab);
+    // The printer-side settings (kept by the hub) and the app's version.
+    var st = (window.P3DHub && P3DHub.state()) || {}, inf = P3DBridge.info() || {};
+    if (!local) { $("t-ludi").classList.toggle("on", !!st.hide_ludicrous); if (document.activeElement !== $("g-price")) $("g-price").value = st.price_per_kg === undefined ? "" : st.price_per_kg; }
+    $("ab-ver").textContent = inf.version ? "Version " + inf.version : "Version";
   }
 
   // The section that is open is kept in the address, so the page comes back to it when it
@@ -352,12 +376,14 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + name);
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
   }
-  if (/^#(ai|pro|printers|general)$/.test(location.hash)) openSection(location.hash.slice(1));
+  if (/^#(ai|pro|printers|general|about)$/.test(location.hash)) openSection(location.hash.slice(1));
   // Home's "Connect Your AI" opens this page on its AI section.
   window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { openSection("pro"); if (!acctNow().signed_in) { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
     if (n) { openSection(n.getAttribute("data-pg")); return; }
+    var gs = e.target.closest("[data-set]");
+    if (gs) { var gon = !gs.classList.contains("on"), body = {}; gs.classList.toggle("on", gon); body[gs.getAttribute("data-set")] = gon; fetch("/api/settings", {method:"POST", body: JSON.stringify(body)}); return; }
     var t = e.target.closest("[data-pref]");
     if (t) { var on = !t.classList.contains("on"); t.classList.toggle("on", on); P3DBridge.post("printed_pref", {key: t.getAttribute("data-pref"), value: t.getAttribute("data-inv") ? !on : on}); showPrefs(true); return; }
     var a = e.target.closest("[data-act]"); if (!a) return;
@@ -394,11 +420,14 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "addprinter") P3DBridge.post("printed_open_tab", {id:"printer"});
     else if (act === "prefs") P3DBridge.post("printed_open_prefs");
     else if (act === "about") P3DBridge.post("printed_open_about");
+    else if (act === "gopro") openSection("pro");
   });
   document.addEventListener("keydown", function(e){ if (e.key === "Enter" && e.target && e.target.id === "si-e") { document.querySelector('[data-act="si-send"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "si-c") { document.querySelector('[data-act="si-go"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "nm") { $("acct-name-btn").click(); return; }
     if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
+  document.addEventListener("change", function(e){ if (e.target && e.target.id === "g-price") { var v = parseFloat(e.target.value); if (!isNaN(v)) fetch("/api/settings", {method:"POST", body: JSON.stringify({price_per_kg: v})}); } });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   var askedAi = false;
+  document.addEventListener("change", function(e){ if (e.target && e.target.id === "g-price") { var v = parseFloat(e.target.value); if (!isNaN(v)) fetch("/api/settings", {method:"POST", body: JSON.stringify({price_per_kg: v})}); } });
   P3DBridge.watch(function(){ last = ""; drawPrinter(); showPrefs(false); showAi(); if (!askedAi) { askedAi = true; P3DBridge.post("printed_ai_status"); } });
   setInterval(drawPrinter, 1500);
   // Claude's own settings file can change under printed: ask again while this section is open.

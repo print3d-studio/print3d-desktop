@@ -464,6 +464,7 @@ json PrintedHub::info_json() const
             {"name", printer_name()},
             {"others", others_json()},
             {"printer_limit", printer_limit()},
+            {"version", printed_version},
             {"configured", configured()}};
 }
 
