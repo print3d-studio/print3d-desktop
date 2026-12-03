@@ -185,7 +185,7 @@
     var r = document.getElementById("tc-right-nozzle"), l = document.getElementById("tc-left-nozzle");
     var br = document.getElementById("bv-right"), bl = document.getElementById("bv-left");
     if (r && r.parentNode && r.parentNode.parentNode) r.parentNode.parentNode.style.display = one ? "none" : "";
-    if (l && l.previousElementSibling) l.previousElementSibling.textContent = one ? "Nozzle" : "Left nozzle";
+    if (l && l.previousElementSibling) l.previousElementSibling.textContent = one ? "Nozzle" : "Left Nozzle";
     if (br && br.parentNode) br.parentNode.style.display = one ? "none" : "";
     if (bl && bl.previousElementSibling) bl.previousElementSibling.textContent = one ? "Nozzle" : "Left";
   }
