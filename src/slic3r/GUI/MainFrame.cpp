@@ -4651,6 +4651,7 @@ void MainFrame::add_to_recent_projects(const wxString& filename)
         wxGetApp().app_config->set_recent_projects(recent_projects);
         if (WebViewPanel* home = WebViewPanel::if_built())
             home->SendRecentList(0);
+        PrintedHub::get().send_recent();
     }
 }
 
@@ -4792,6 +4793,7 @@ void MainFrame::remove_recent_project(size_t file_id, wxString const &filename)
     wxGetApp().app_config->set_recent_projects(recent_projects);
     if (WebViewPanel* home = WebViewPanel::if_built())
         home->SendRecentList(-1);
+    PrintedHub::get().send_recent();
 }
 
 void MainFrame::load_url(wxString url)

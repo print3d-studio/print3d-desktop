@@ -44,6 +44,10 @@ public:
     // One message from a page (window.wx.postMessage), as JSON text.
     void on_message(const std::string& text);
 
+    // Sends the recent projects to the pages ({type: "recent", list}). Home lists them; Orca's
+    // own way of sending them (WebViewPanel::SendRecentList) did not reach printed's Home.
+    void send_recent();
+
     // Sends one message to every page ({type: ...}; bridge.js hands it on).
     void tell_pages(const nlohmann::json& message) { broadcast(message); }
 

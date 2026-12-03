@@ -240,6 +240,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 
   showProjects([]);
   send("get_recent_projects");
+  // Also through printed's own channel (PrintedHub::send_recent), which also tells Home when a
+  // project is saved or opened.
+  window.P3DRecent = showProjects;
+  if (window.P3DBridge) P3DBridge.watch(function(){ if (!window.__askedRecent) { window.__askedRecent = true; P3DBridge.post("printed_recent", {}); } });
 })();
 </script>
 </body>

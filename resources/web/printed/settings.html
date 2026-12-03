@@ -73,6 +73,12 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .plus .all{font-size:11px;color:var(--dim)}
 .plus .ft{display:flex;align-items:center;gap:26px;font-size:14.5px;font-weight:600}.plus .ft span{display:inline-flex;align-items:center;gap:7px}.plus .ft svg{color:var(--gr);flex:none}
 .pro-m{min-width:0;display:flex;flex-direction:column;gap:16px}
+/* With Pro on: the ticks two by two, the badge beside the wordmark, Plan and Account side by side, so the page fits without scrolling. */
+.pro:not(.need){align-items:flex-start}
+.pro:not(.need) .pro-m{display:grid;grid-template-columns:1fr 1fr;gap:14px 34px;flex:1}
+.pro:not(.need) .pro-m .wm{grid-column:1 / -1;margin-bottom:0}
+.acctrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+.acctrow:not(:has(> .card:not(.hide))){display:none}
 .pro-r{flex:none;display:flex;flex-direction:column;gap:12px;align-items:center}
 .pro img.wm{height:19px;align-self:flex-start;margin-bottom:8px}
 img.wmi{height:11px;display:block;margin:3px 0 5px}
@@ -106,10 +112,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
 .row.lk .d,.row.lk .pn{white-space:nowrap}
 .pn{font-size:11px;color:var(--dim);margin-top:3px}
-.grp{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:240px}
-.r>.grp:only-child{padding-left:15px}
+.grp{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .grp+.grp{margin-left:14px;padding-left:14px;border-left:1px solid var(--hl)}
-.gl{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-right:auto;padding-right:10px}
+.gl{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding-right:2px}
 .qm{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:8px;vertical-align:1px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);font-size:11px;font-weight:600;color:var(--mu);cursor:pointer}
 .qm:hover{color:var(--tx,#F4F5F5);border-color:rgba(255,255,255,0.4)}
 .modal .sheet.help{width:700px;align-items:stretch;gap:8px;padding:22px 24px 20px}.modal .sheet.help h2{text-align:center;margin-bottom:2px}
@@ -153,7 +158,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect AI</div>
         <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect AI</div></div>
         <div class="row lk own" data-app="Claude"><div><div class="t">Claude<span class="badge rec">Recommended</span><div role="button" tabindex="0" class="qm" data-act="help" data-app="Claude" aria-label="How to connect Claude">?</div></div><div class="d" id="ai-d">Full control through the desktop app or a private link.</div><div class="pn">*Works on any Claude plan.</div></div>
-          <div class="r"><div class="grp"><span class="gl">Desktop App</span><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
+          <div class="r"><div class="grp"><span class="gl">Desktop App</span><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link."><div><div class="t">ChatGPT<div role="button" tabindex="0" class="qm" data-act="help" data-app="ChatGPT" aria-label="How to connect ChatGPT">?</div></div><div class="d"></div><div class="pn">*Requires ChatGPT Plus or higher.</div></div>
           <div class="r"><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="newlink hide" id="nl">
@@ -205,15 +210,16 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Up To 10 Printers</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Scheduler</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Farm Tools</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software Integration</span></div></div>
         <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
       </div>
-      <div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
+      <div class="acctrow"><div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
         <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" id="acct-badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
         <div class="row"><div><div class="t">Card And Receipts</div><div class="d" id="acct-bill">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-manage" data-act="acct-manage">Manage Billing</div></div></div>
         <div class="row"><div><div class="t">Cancel</div><div class="d" id="acct-cancel-d">You keep PRINT3D Pro until the date you have paid to.</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="acct-cancel">Cancel Subscription</div></div></div>
       </div>
-      <div class="glass card tight fill hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge hide" id="acct-out" style="margin-left:auto">Not Signed In</span></div>
+      <div class="glass card tight hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge hide" id="acct-out" style="margin-left:auto">Not Signed In</span></div>
         <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
         <div class="row"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
+      </div>
       </div>
     </div>
     <div class="pg" id="pg-printers">

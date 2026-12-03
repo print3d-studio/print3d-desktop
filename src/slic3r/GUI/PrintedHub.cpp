@@ -6,6 +6,8 @@
 #include "PrintedAccount.hpp"
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
+#include "GUI_App.hpp"
+#include "MainFrame.hpp"
 #include "slic3r/Utils/Http.hpp"
 #include "PrintedPolicy.hpp"
 #include "Widgets/WebView.hpp"
@@ -19,8 +21,10 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/log/trivial.hpp>
+#include <boost/property_tree/ptree.hpp>
 #include <boost/nowide/fstream.hpp>
 
+#include <climits>
 #include <cstdlib>
 #include <vector>
 #include <cstddef>
@@ -484,6 +488,26 @@ void PrintedHub::attach(wxWebView* view)
 
 void PrintedHub::detach(wxWebView* view) { m_views.erase(std::remove(m_views.begin(), m_views.end(), view), m_views.end()); }
 
+void PrintedHub::send_recent()
+{
+    MainFrame* frame = wxGetApp().mainframe;
+    if (frame == nullptr)
+        return;
+    boost::property_tree::wptree data;
+    frame->get_recent_projects(data, INT_MAX);
+    json list = json::array();
+    for (const auto& kv : data) {
+        json one = json::object();
+        for (const wchar_t* key : {L"project_name", L"path", L"time", L"image"}) {
+            const std::wstring value = kv.second.get<std::wstring>(key, L"");
+            if (!value.empty())
+                one[into_u8(wxString(key))] = into_u8(wxString(value));
+        }
+        list.push_back(std::move(one));
+    }
+    broadcast({{"type", "recent"}, {"list", std::move(list)}});
+}
+
 void PrintedHub::broadcast(const json& message)
 {
     if (m_views.empty())
@@ -709,6 +733,8 @@ void PrintedHub::on_message(const std::string& text)
             m_asked.erase(it);
             done(data.value("status", 500), text_of(data, "body"));
         }
+    } else if (command == "printed_recent") {
+        send_recent();
     } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect" || command == "printed_plan_start" || command == "printed_plan_stop") {
         std::string error;
         if (command == "printed_plan_start" || command == "printed_plan_stop")
