@@ -440,7 +440,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   // Left on the sign-in page when the page started again: carry on there.
   var resumeSignin = location.hash === "#signin";
   // Home's "Connect Your AI" opens this page on its AI section.
-  window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { document.title = "PRINT3D Settings (sign in)"; if (acctNow().signed_in) openSection("pro"); else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
+  window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { if (acctNow().signed_in) openSection("pro"); else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
     var n = e.target.closest("[data-pg]");
     if (n) { openSection(n.getAttribute("data-pg")); return; }
