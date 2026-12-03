@@ -5679,10 +5679,16 @@ std::string GUI_App::handle_web_request(std::string cmd)
                     const char* tab = id == "printer" ? TAB_ID_PRINTED_PRINTER : id == "filament" ? TAB_ID_FILAMENT :
                                       id == "prepare" ? TAB_ID_PREPARE : id == "home" ? TAB_ID_HOME :
                                       id == "settings" ? TAB_ID_PRINTED_SETTINGS : nullptr;
+                    // "then": what the page should do once it is open (Settings on its AI section).
+                    const std::string then = root.get_child("data").get<std::string>("then", std::string());
                     if (tab != nullptr)
-                        CallAfter([this, tab] {
+                        CallAfter([this, tab, id, then] {
                             if (mainframe != nullptr)
                                 mainframe->select_tab(wxString(tab));
+                            if (id == "settings" && then == "ai")
+                                PrintedHub::get().action("settings_ai");
+                            else if (id == "printer" && then == "live")
+                                PrintedHub::get().action("live");
                         });
                 }
             }
