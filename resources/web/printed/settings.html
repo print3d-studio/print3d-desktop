@@ -104,6 +104,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .says{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .say{border-radius:13px;background:rgba(255,255,255,0.045);border:1px solid var(--hl);padding:9px 14px;font-size:13.5px;color:#D0D4D7}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
+.badge.rec{margin-left:8px;vertical-align:2px;font-size:10.5px;padding:2px 8px}
 .badge.on{background:rgba(91,227,138,0.14);color:#6EF09A}
 .row .d.bad{color:#FFB4AC}.row .d.warn{color:var(--am)}
 .newlink{margin:0 0 13px;padding:14px 16px;border-radius:16px;background:var(--sunk);border:1px solid rgba(91,227,138,0.45);display:flex;flex-direction:column;gap:11px}
@@ -134,20 +135,16 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div><h1>YOUR AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
       <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect Your AI</div>
         <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect Your AI</div></div>
-        <div class="row"><div><div class="t">Claude*</div><div class="d" id="ai-d">Full control. It designs your part, slices it and prints it.</div></div>
+        <div class="row"><div><div class="t">Claude<span class="badge rec">Recommended</span></div><div class="d" id="ai-d">Full control. It designs your part, slices it and prints it.</div></div>
           <div class="r"><span class="badge hide" id="ai-on" style="background:rgba(91,227,138,0.14);color:#6EF09A">Connected</span><div role="button" tabindex="0" class="btn green hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div></div>
-        <div class="row lk" data-app="ChatGPT" data-d="It will design and slice with you. Printing from ChatGPT is not confirmed."><div><div class="t">ChatGPT**</div><div class="d"></div></div>
-          <div class="r"><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
-        <div class="row lk" data-app="Grok" data-d="Not tested yet."><div><div class="t">Grok**</div><div class="d"></div></div>
+        <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link. It designs your part, slices it and prints it."><div><div class="t">ChatGPT</div><div class="d"></div></div>
           <div class="r"><span class="badge on hide">Link On</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div>
         <div class="newlink hide" id="nl">
           <div class="lab" id="nl-t">Your Link</div>
           <div class="top"><div class="url" id="nl-url"></div><div role="button" tabindex="0" class="btn green" id="nl-copy" data-act="link-copy">Copy Link</div><div role="button" tabindex="0" class="btn" data-act="link-done">Done</div></div>
           <div class="d" id="nl-how"></div>
         </div>
-        <div class="row"><div><div class="t">Another AI App</div><div class="d" id="ai-other-d">For a desktop AI app that can use tools on your computer. Copy PRINT3D's setup and paste it into that app's settings.</div></div>
-          <div class="r"><div role="button" tabindex="0" class="btn" id="ai-copy" data-act="ai-copy">Copy Setup</div></div></div>
-        <div class="star">*The Claude desktop app. Claude on the web or a phone will not work.<br>**These reach PRINT3D over the internet through a private link. Keep PRINT3D open on this computer.</div>
+        <div class="star">Claude needs the Claude desktop app on this computer. Claude on the web or a phone will not work.<br>ChatGPT needs ChatGPT Plus or higher, used on chatgpt.com in a browser.<br>Keep PRINT3D open on this computer. More AI apps are coming soon.</div>
       </div>
       <div class="glass card"><div style="display:flex;align-items:baseline"><div class="lab">How It Works</div><div style="margin-left:auto;font-size:12px;color:var(--mu)">Keep PRINT3D open. Your AI asks before every print.</div></div>
         <div class="steps">
@@ -338,7 +335,6 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       if (linkErr && linkErr.app === app) { line = linkErr.text; cls = "bad"; }
       else if (have && ac.line === "replaced") { line = "Another computer signed in to your account is answering this link."; cls = "warn"; }
       else if (have && ac.line !== "up") { line = "PRINT3D is not connected to its service right now, so this link cannot reach it."; cls = "warn"; }
-      else if (have) line = "Made " + dayOf(have.created) + "." + (have.seen ? " Last used " + dayOf(have.seen) + "." : " Not used yet.") + (have.printed ? " Last started a print " + dayOf(have.printed) + "." : "");
       d.textContent = line; d.className = "d" + (cls ? " " + cls : "");
       row.querySelector(".badge").classList.toggle("hide", !have);
       var mk = row.querySelector('[data-act="link-make"]'), rv = row.querySelector('[data-act="link-revoke"]');
