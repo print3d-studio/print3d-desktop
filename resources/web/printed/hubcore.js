@@ -646,7 +646,7 @@
       out.ams.forEach(function (a) { a.active = out.nozzles.some(function (n) { return n.feed && n.feed.name === a.slot; }); });
     out.stats = {
       since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: !!stats.manual,
-      prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse()
+      prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse(), log: stats.history.slice().reverse()
     };
     return out;
   }

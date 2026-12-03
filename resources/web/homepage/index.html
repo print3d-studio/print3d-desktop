@@ -33,6 +33,29 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .bd .th img{max-width:100%;max-height:92px;object-fit:contain}
 .bd .meta{padding:10px 12px}.bd .meta b{font-size:13.5px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd .meta span{font-size:11.5px;color:var(--mu)}
 .bd.gone{opacity:.45;cursor:default}
+/* Projects and Print History: one row each that scrolls sideways, arrows and View All in the header. */
+.shelf{padding:14px 18px 16px;flex:1;min-height:0;display:flex;flex-direction:column}
+.shelf .hd{display:flex;align-items:center;gap:8px}
+.shelf .hd .lab{margin-right:auto}
+.arw{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,0.06);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer}
+.arw.off{opacity:.3;pointer-events:none}
+.vall{height:28px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7;cursor:pointer;margin-left:4px}
+.arw:hover,.vall:hover{border-color:rgba(255,255,255,0.22);color:#F4F5F5}
+.strip{flex:1;min-height:0;margin-top:12px;display:grid;grid-auto-flow:column;grid-auto-columns:184px;gap:12px;overflow-x:auto;scroll-behavior:smooth;scroll-snap-type:x mandatory}
+.strip::-webkit-scrollbar{height:0}
+.strip .bd{scroll-snap-align:start;display:flex;flex-direction:column}
+.strip .bd .th{flex:1;height:auto;min-height:80px}
+.shelf .none{flex:1;display:grid;place-items:center;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
+.bd.h{cursor:default}
+.bd.h .th{position:relative}
+.res{position:absolute;top:9px;right:9px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
+.res.done{background:rgba(91,227,138,0.14);color:#6EF09A}.res.stopped{background:rgba(245,183,89,0.14);color:#F5B759}.res.failed{background:rgba(255,107,94,0.14);color:#FF8A7E}
+/* View All: a full page over Home. */
+#all{position:fixed;inset:0;z-index:30;background:var(--bg);padding:10px 24px 20px;display:flex;flex-direction:column;gap:14px}
+#all .top{display:flex;align-items:center;gap:12px}
+#all h1{font-family:Michroma,sans-serif;font-weight:400;font-size:20px;letter-spacing:.06em;margin:0}
+#all .bg{flex:1;margin-top:0;align-content:start}
+#all .bg .bd .th{height:120px}
 .emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:340px;text-wrap:balance;line-height:1.5}
 .pc{padding:16px 18px}
@@ -62,19 +85,28 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 </style>
 </head>
 <body>
+<div id="all" class="hide"><div class="top"><div role="button" tabindex="0" class="vall" data-all="" style="margin-left:0"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" style="margin-right:4px"><path d="M15 6l-6 6 6 6"/></svg>Back</div><h1 id="alltitle">PROJECTS</h1></div><div class="bg" id="allgrid"></div></div>
 <div class="body">
   <div class="col">
     <div class="starts">
       <div role="button" class="glass st drop" data-cmd="printed_open_model"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></div><b>Open a Model</b><span>Pick a 3MF, STL, STEP or OBJ from your computer.</span></div>
       <div role="button" class="glass st" data-cmd="homepage_openproject"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div><b>Open a Project</b><span>Pick up a saved project where you left off.</span></div>
     </div>
-    <div class="glass builds" id="projects">
-      <div class="lab">Your projects</div>
-      <div class="bg" id="grid"></div>
+    <div class="glass shelf" id="projects">
+      <div class="hd"><div class="lab">Projects</div>
+        <div role="button" tabindex="0" class="arw" data-scroll="grid" data-dir="-1" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg></div>
+        <div role="button" tabindex="0" class="arw" data-scroll="grid" data-dir="1" aria-label="More"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></div>
+        <div role="button" tabindex="0" class="vall" data-all="projects">View All</div></div>
+      <div class="strip" id="grid"></div>
+      <div class="none hide" id="noprojects">Everything you open or save shows up here, with a picture.</div>
     </div>
-    <div class="glass emp hide" id="noprojects">
-      <svg class="ic" style="color:#6F767B;stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
-      <b>No projects yet</b><span>Everything you open or save shows up here with a picture, so you can get back to it in one click.</span>
+    <div class="glass shelf" id="history">
+      <div class="hd"><div class="lab">Print History</div>
+        <div role="button" tabindex="0" class="arw" data-scroll="hgrid" data-dir="-1" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg></div>
+        <div role="button" tabindex="0" class="arw" data-scroll="hgrid" data-dir="1" aria-label="More"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></div>
+        <div role="button" tabindex="0" class="vall" data-all="history">View All</div></div>
+      <div class="strip" id="hgrid"></div>
+      <div class="none hide" id="nohistory">Prints on this printer show up here once PRINT3D has watched one finish.</div>
     </div>
   </div>
   <div class="col">
@@ -143,8 +175,55 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       grid.appendChild(card);
     });
     var none = list.length === 0;
-    document.getElementById("projects").classList.toggle("hide", none);
+    grid.classList.toggle("hide", none);
     document.getElementById("noprojects").classList.toggle("hide", !none);
+    arrows("grid");
+    if (allShown === "projects") showAll("projects");
+  }
+  // Print history: what PRINT3D watched finish on this printer (hubcore's stats), newest first.
+  var lastHist = "", allShown = "";
+  var RES = {done: "Done", stopped: "Stopped", failed: "Failed"};
+  function histCard(h){
+    var d = h.end ? new Date(h.end * 1000) : null, two = function(n){ return (n < 10 ? "0" : "") + n; };
+    var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
+    var len = h.seconds > 0 && !h.partial ? " \u00b7 " + mins(h.seconds / 60) : "";
+    return '<div class="bd h"><div class="th">' + CUBE + '<span class="res ' + esc(h.result) + '">' + esc(RES[h.result] || h.result) + '</span></div>' +
+      '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b><span>' + esc(day + len) + '</span></div></div>';
+  }
+  function showHistory(){
+    if (!window.P3DHub) return;
+    var st = P3DHub.state() || {}, log = (st.stats && st.stats.log) || [], key = JSON.stringify(log);
+    if (key === lastHist) return; lastHist = key;
+    var g = document.getElementById("hgrid");
+    g.innerHTML = log.map(histCard).join("");
+    g.classList.toggle("hide", !log.length);
+    document.getElementById("nohistory").classList.toggle("hide", !!log.length);
+    arrows("hgrid");
+    if (allShown === "history") showAll("history");
+  }
+  // The arrows go dim at either end of a row.
+  function arrows(id){
+    var g = document.getElementById(id), btns = document.querySelectorAll('[data-scroll="' + id + '"]');
+    for (var i = 0; i < btns.length; i++) {
+      var back = btns[i].getAttribute("data-dir") === "-1";
+      btns[i].classList.toggle("off", g.classList.contains("hide") || (back ? g.scrollLeft <= 2 : g.scrollLeft + g.clientWidth >= g.scrollWidth - 2));
+    }
+  }
+  ["grid", "hgrid"].forEach(function(id){ document.getElementById(id).addEventListener("scroll", function(){ arrows(id); }); });
+  window.addEventListener("resize", function(){ arrows("grid"); arrows("hgrid"); });
+  function showAll(which){
+    allShown = which;
+    document.getElementById("all").classList.toggle("hide", !which);
+    if (!which) return;
+    document.getElementById("alltitle").textContent = which === "history" ? "PRINT HISTORY" : "PROJECTS";
+    var src = document.getElementById(which === "history" ? "hgrid" : "grid"), dst = document.getElementById("allgrid");
+    dst.textContent = "";
+    for (var i = 0; i < src.children.length; i++) {
+      var c = src.children[i].cloneNode(true), path = src.children[i].title;
+      if (path && !src.children[i].classList.contains("gone")) c.addEventListener("click", function(p){ return function(){ send("homepage_open_recentfile", {path: p}); }; }(path));
+      dst.appendChild(c);
+    }
+    if (!src.children.length) dst.innerHTML = '<div class="note">' + (which === "history" ? "No prints yet." : "No projects yet.") + '</div>';
   }
 
   // The app talks back two ways: window.postMessage(obj) and direct calls to these globals.
@@ -224,9 +303,14 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // Asked again now and then, so the card never keeps an old answer.
   setInterval(function(){ if (askedAi && !document.hidden && window.P3DBridge) P3DBridge.post("printed_ai_status"); }, 15000);
   setInterval(showPrinter, 1500);
-  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); showCal(); });
+  setInterval(showHistory, 3000);
+  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; lastHist = ""; showPrinter(); showCal(); showHistory(); });
 
   document.addEventListener("click", function(e){
+    var sc = e.target.closest("[data-scroll]");
+    if (sc) { var g = document.getElementById(sc.getAttribute("data-scroll")); g.scrollBy({left: Number(sc.getAttribute("data-dir")) * Math.max(196, g.clientWidth - 196), behavior: "smooth"}); return; }
+    var va = e.target.closest("[data-all]");
+    if (va) { showAll(va.getAttribute("data-all")); return; }
     var ps = e.target.closest("#pswitch");
     if (ps) { P3DBridge.printerMenu(ps); return; }
     var t = e.target.closest("[data-tab]");
