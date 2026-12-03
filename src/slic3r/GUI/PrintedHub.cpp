@@ -341,6 +341,8 @@ void PrintedHub::account_changed(const std::string& note)
 {
     const json status = PrintedApi::get().ai_status();
     broadcast({{"type", "ai"}, {"ai", status}, {"error", ""}, {"changed", false}, {"account_note", note}});
+    // The plan also sets how many printers may be kept: the pages read that with the printer's facts.
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
     call_app("printed_pro_state", {{"on", status["plan"].value("gate", false) && status["plan"].value("allowed", false)}});
 }
 
@@ -461,7 +463,16 @@ json PrintedHub::info_json() const
             {"camera", PrintedApi::get().camera_url()},
             {"name", printer_name()},
             {"others", others_json()},
+            {"printer_limit", printer_limit()},
             {"configured", configured()}};
+}
+
+// How many printers the user's plan lets them keep (PrintedPolicy.hpp).
+int PrintedHub::printer_limit() const
+{
+    if (!printed_paid_gate)
+        return 1000;
+    return PrintedApi::get().plan_allowed() ? printed_printers_pro : printed_printers_free;
 }
 
 void PrintedHub::attach(wxWebView* view)
@@ -644,6 +655,16 @@ void PrintedHub::on_message(const std::string& text)
             break;
         }
     } else if (command == "printed_add_printer") {
+        // The plan says how many printers may be kept. On the free plan a second one opens the
+        // PRINT3D Pro page with the reason; with Pro the pages already show the limit instead.
+        const int have = (configured() ? 1 : 0) + int(m_data["parked"].size());
+        if (have >= printer_limit()) {
+            if (!PrintedApi::get().plan_allowed()) {
+                call_app("printed_open_tab", {{"id", "settings"}, {"then", "pro"}});
+                account_changed("The free plan includes one printer. Get PRINT3D Pro to add a second.");
+            }
+            return;
+        }
         // Sets the live printer aside so the Printer page shows its connect screen for a new one.
         park_live();
         save();

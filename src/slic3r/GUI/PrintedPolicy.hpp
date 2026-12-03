@@ -22,6 +22,10 @@ inline constexpr const char* printed_update_url = "https://print3d.studio/deskto
 // on this computer with one click and nothing is charged; the relay replaces that step.
 inline constexpr bool        printed_paid_gate       = true;
 inline constexpr const char* printed_plan_price      = "9.99";
+// How many printers a plan may keep: the free plan one, PRINT3D Pro five. (Pro+, not on sale
+// yet, will be ten.) Only adding is held to it: printers already saved are never taken away.
+inline constexpr int         printed_printers_free   = 1;
+inline constexpr int         printed_printers_pro    = 5;
 inline constexpr const char* printed_plan_beta_price = "4.99";
 // PRINT3D's relay: accounts, sign-in and PRINT3D Pro (the private printed-relay project).
 inline constexpr const char* printed_relay_url = "https://printed-relay.print3dstudio.workers.dev";

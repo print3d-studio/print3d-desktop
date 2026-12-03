@@ -74,6 +74,7 @@ public:
     // A print sent with ASAP that has not reached its first layer loses its Sport request
     // when the live printer changes (only the live printer can be told): refused unless forced.
     std::string switch_printer(const std::string& id, bool force);
+    int         printer_limit() const;
     // "x2d", "a1mini" or empty: the printer that was set up.
     std::string printer_model() const;
 

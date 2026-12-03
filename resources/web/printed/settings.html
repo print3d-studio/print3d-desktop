@@ -174,7 +174,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="btn green hide" id="addprinter" style="margin-left:auto;height:40px;padding:0 18px;font-size:14px" data-act="addprinter"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div></div>
       <div class="glass pcard hide" id="pcard"></div>
       <div id="pothers"></div>
-      <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div></div>
+      <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother" id="addbtn"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg><span id="addlbl">Add Another Printer</span></div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
       <div class="glass away"><span>Away from home: control your printer when you're not there.</span><span class="badge">Coming soon</span></div>
     </div>
@@ -208,6 +208,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       }).join("");
     }
     $("addmore").classList.toggle("hide", !link.configured);
+    // With Pro and every printer the plan allows already saved, the button says so. (On the
+    // free plan it stays live: pressing it opens the PRINT3D Pro page.)
+    var lim = info.printer_limit || 1000, full = !locked() && (link.configured ? 1 : 0) + (info.others || []).length >= lim;
+    $("addbtn").classList.toggle("off", full); $("addlbl").textContent = full ? "Up To " + lim + " Printers With PRINT3D Pro" : "Add Another Printer";
     if (!link.configured || mode) return;
     var status = !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : s.state === "RUNNING" ? "Printing" : s.state === "PAUSE" ? "Paused" : s.state === "FINISH" ? "Finished" : "Ready";
     var since = st.since ? new Date(st.since * 1000) : null;
@@ -345,7 +349,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "rename-other") renameOther(a.getAttribute("data-id"));
     else if (act === "totals-other") totals(a.getAttribute("data-id"));
     else if (act === "totals") totals();
-    else if (act === "addanother") P3DBridge.post("printed_add_printer", {});
+    else if (act === "addanother") { if (!a.classList.contains("off")) P3DBridge.post("printed_add_printer", {}); }
     else if (act === "use") P3DBridge.post("printed_switch", {id: a.getAttribute("data-id")});
     else if (act === "forget-other") { if (a.getAttribute("data-sure")) P3DBridge.post("printed_forget", {id: a.getAttribute("data-id")}); else { a.setAttribute("data-sure", "1"); a.textContent = "Forget For Good"; } }
     else if (act === "totals-save") { var th = parseFloat($("th").value), tp = parseInt($("tp").value, 10); if (!(isFinite(th) && th >= 0 && isFinite(tp) && tp >= 0)) done(); else if (editing) { P3DBridge.post("printed_other_totals", {id: editing, hours: th, prints: tp}); done(); } else fetch("/api/stats", {method:"POST", body: JSON.stringify({hours: th, prints: tp})}).then(done); }
