@@ -188,7 +188,12 @@ json run_tool(const std::string& name, const json& args)
         const Reply r = call(method, path, method == "POST" ? body : json());
         const std::string image = t.value("image", std::string());
         if (!image.empty() && r.ok() && r.body.is_object() && r.body.contains(image) && r.body[image].is_string())
-            return {{"content", json::array({{{"type", "image"}, {"data", r.body[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+        {
+            json out = {{"content", json::array({{{"type", "image"}, {"data", r.body[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+            if (t.contains("image_note") && t["image_note"].is_string())
+                out["content"].push_back({{"type", "text"}, {"text", t["image_note"]}});
+            return out;
+        }
         return text_result(r.text(), !r.ok());
     }
     return text_result("PRINT3D has no tool called " + name + ".", true);

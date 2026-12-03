@@ -286,7 +286,13 @@ json tool_list()
         "to follow a slice or a print.");
     add("printed_camera", "GET", "/v1/camera",
         "A picture from the printer's own camera, taken now: look at the bed and the print. Use it to check the bed is clear before a "
-        "print, or how a running print looks.", json::object(), json::array(), json(), "jpeg_base64");
+        "print, or how a running print looks. The picture is for you only: the user's AI app does not show it to them. Say what you "
+        "see, and if they want to see the printer themselves, tell them to open PRINT3D and press Live View on the Printer page.",
+        json::object(), json::array(), json(), "jpeg_base64");
+    // Said beside every picture, because AI apps show a tool's picture to the AI and not to the user.
+    list.back()["image_note"] = "This picture reached you, not the user: their AI app does not display it. Describe what you see. "
+                                "If they want to see the printer for themselves, tell them: \"For a live view, open PRINT3D and press "
+                                "Live View on the Printer page.\" Do not say you are showing them the picture.";
     add("printed_look", "GET", "/v1/window",
         "A picture of PRINT3D's own window as the user sees it now: the plate with the models on it, the sliced preview, or whatever "
         "page is open. Use it to check how a model sits on the plate before slicing, or to see what PRINT3D is showing the user.",
@@ -917,7 +923,11 @@ std::string PrintedApi::link_call(const std::string& tool, const std::string& ar
         const json   got  = json::parse(a.body, nullptr, false);
         const std::string image = t.value("image", std::string());
         if (!image.empty() && ok && got.is_object() && got.contains(image) && got[image].is_string())
+        {
             result = {{"content", json::array({{{"type", "image"}, {"data", got[image]}, {"mimeType", "image/jpeg"}}})}, {"isError", false}};
+            if (t.contains("image_note") && t["image_note"].is_string())
+                result["content"].push_back({{"type", "text"}, {"text", t["image_note"]}});
+        }
         else if (got.is_object() && got.contains("error") && got["error"].is_string())
             result = said(got["error"].get<std::string>(), !ok);
         else
