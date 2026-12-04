@@ -678,6 +678,8 @@
       }
       if (path === "/api/library") return reply(200, libraryBody({ price_per_kg: settings.price_per_kg }));
       if (path === "/api/jobs") return reply(200, { jobs: [], price_per_kg: settings.price_per_kg });
+      // The printer's last answer to a load or unload (the filament card reads it).
+      if (path === "/api/filament") return reply(200, { reply: filReply, t: filReplyAt });
       if (path === "/api/alerts/ignored") return reply(200, { ignored: Object.keys(alertStore.ignored).map(function (c) {
         return { id: c, title: describeAlert(c).title };
       }) });
@@ -739,6 +741,50 @@
         param: "M211 S \nM211 X1 Y1 Z1\nM1002 push_ref_mode\nG91 \nG1 " + axis + dist.toFixed(1) + " F" + feed + "\nM1002 pop_ref_mode\nM211 R\n" } });
       return reply(200, { ok: true });
     }
+    if (path === "/api/filament") {
+      // Load, unload and the printer's mid-change questions, for the Printer page's filament card
+      // (the phone's, at home or through the computer). Only these filament commands go through.
+      if (working) return reply(409, { error: "Load and Unload are locked while it prints." });
+      var fd = String(d["do"] || ""), fs = String(d.slot || "");
+      var ftemp = function (v, dflt) { v = parseInt(v, 10); return isFinite(v) && v >= -1 && v <= 320 ? v : dflt; };
+      if (fd === "load" || fd === "unload") {
+        var fmsg = { command: "ams_change_filament", sequence_id: "0" }, fext = /^EXT(254|255)$/.exec(fs), fams = /^([A-D])([1-4])$/.exec(fs);
+        if (fext) {
+          var funit = parseInt(fext[1], 10); fmsg.ams_id = funit;
+          if (fd === "load") { var fm = ftemp(d.temp, 220); fmsg.curr_temp = fm; fmsg.tar_temp = fm; fmsg.target = funit; fmsg.slot_id = 0; }
+          else { fmsg.curr_temp = 210; fmsg.tar_temp = 210; fmsg.target = 255; fmsg.slot_id = 255; }
+        } else if (fams) {
+          var fbox = fams[1].charCodeAt(0) - 65, ftray = parseInt(fams[2], 10) - 1, fn = fbox * 4 + ftray; fmsg.ams_id = fbox;
+          if (fd === "load") { fmsg.curr_temp = ftemp(d.from_temp, -1); fmsg.tar_temp = ftemp(d.temp, -1); fmsg.target = fn === 0 ? fbox : fn; fmsg.slot_id = ftray; }
+          else { fmsg.curr_temp = 210; fmsg.tar_temp = 210; fmsg.target = 255; fmsg.slot_id = 255; }
+        } else return reply(400, { error: "Which slot?" });
+        filReply = null; filReplyAt = 0;
+        publish({ print: fmsg });
+        return reply(200, { ok: true });
+      }
+      if (fd === "answer") {
+        var fp = String(d.param || "");
+        if (["resume", "done", "abort"].indexOf(fp) < 0) return reply(400, { error: "bad answer" });
+        publish({ print: { command: "ams_control", sequence_id: "0", param: fp } });
+        return reply(200, { ok: true });
+      }
+      if (fd === "confirm") {
+        // The yes the printer asked for before pushing an external spool's filament out: its own
+        // answer handed back with the warning marked as read. Built from the answer kept here,
+        // never from what the page sends.
+        if (!filReply || Number(filReply.err_code) !== 0x0502C033 || filReply.err_index === undefined) return reply(409, { error: "The printer is not asking anything now." });
+        var back = JSON.parse(JSON.stringify(filReply)), fidx = back.err_index;
+        back.err_code = 0;
+        if (!Array.isArray(back.err_ignored)) back.err_ignored = [];
+        back.err_ignored.push(fidx);
+        back.rm_idx = back.err_ignored.map(function (i) { return { idx: i, mode: 0 }; });
+        back.sequence_id = "0";
+        filReply = null;
+        publish({ print: back });
+        return reply(200, { ok: true });
+      }
+      return reply(400, { error: "bad request" });
+    }
     if (path === "/api/print") {
       // Starts a sliced file that the app has just copied onto the printer's storage.
       if (working) return reply(409, { error: "The printer is already busy" });
@@ -776,11 +822,13 @@
   }
 
   // ---- host entry points --------------------------------------------------
+  var filReply = null, filReplyAt = 0;   // the printer's last answer to ams_change_filament
   function onMessage(text) {
     var data;
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     merge(raw, data);
+    if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();
     try { trackStats(raw.print || {}, meta.last_msg); } catch (e) {}
   }
