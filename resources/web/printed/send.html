@@ -291,7 +291,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
           var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: picks[f.index] > 3 ? "Ext" : "A" + (picks[f.index] + 1), grams: f.grams }; });
           fetch("/api/library", { method: "POST", body: JSON.stringify({ action: uses.length ? "usage" : "skip", uses: uses }) }).catch(function(){});
           // The plate's picture, for this print's card in Home's Print History.
-          if (job.history_thumb) fetch("/api/history_thumb", { method: "POST", body: JSON.stringify({ thumb: job.history_thumb }) }).catch(function(){}); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
+          if (job.history_thumb || job.history_file) fetch("/api/history_thumb", { method: "POST", body: JSON.stringify({ thumb: job.history_thumb || "", file: job.history_file || "", project: job.history_project || "" }) }).catch(function(){}); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }
         else fail((r.d && r.d.error ? String(r.d.error).replace(/^the printer/, "The printer") + ". " : "") + "The file is on the printer, but the print was not started.", "The Print Did Not Start");
       })
       .catch(function(){ fail("The file is on the printer, but the print was not started.", "The Print Did Not Start"); });

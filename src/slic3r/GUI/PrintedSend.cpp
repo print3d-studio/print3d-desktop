@@ -16,9 +16,11 @@
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/ProjectTask.hpp"
 
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/log/trivial.hpp>
+#include <boost/nowide/fstream.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -36,6 +38,7 @@
 #include <ctime>
 #include <exception>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -144,6 +147,51 @@ public:
     }
 };
 
+// Print History's kept files: <time>.png, <time>.gcode.3mf and <time>.json for each send.
+fs::path history_dir() { return fs::path(data_dir()) / "printed" / "history"; }
+
+void prune_history(const fs::path& dir)
+{
+    boost::system::error_code ec;
+    std::set<std::string>     stamps;
+    std::vector<fs::path>     files;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        files.push_back(it->path());
+        stamps.insert(name.substr(0, name.find('.')));
+    }
+    if (stamps.size() <= 40)
+        return;
+    // Same-length decimal times sort in time order.
+    std::vector<std::string> order(stamps.begin(), stamps.end());
+    std::sort(order.begin(), order.end(), [](const std::string& a, const std::string& b) { return a.size() != b.size() ? a.size() < b.size() : a < b; });
+    const std::set<std::string> old(order.begin(), order.end() - 40);
+    for (const fs::path& f : files) {
+        const std::string name = f.filename().string();
+        if (old.count(name.substr(0, name.find('.'))) != 0)
+            fs::remove(f, ec);
+    }
+}
+
+// The window that shows what will be printed, until it is sent or closed.
+void open_send_window(const json& job, const fs::path& file)
+{
+    PrintedHub& hub = PrintedHub::get();
+    hub.set_job(job, file.string());
+    PrintedSendDialog dialog(wxGetApp().mainframe, static_cast<int>(job.value("filaments", json::array()).size()));
+    // The page asks to be closed through the hub; the flag covers a request that is still
+    // on its way when the window has already gone.
+    auto open = std::make_shared<bool>(true);
+    hub.set_job_closer([open, &dialog] {
+        if (*open && dialog.IsModal())
+            dialog.EndModal(wxID_OK);
+    });
+    dialog.ShowModal();
+    *open = false;
+    hub.set_job_closer(nullptr);
+    hub.clear_job();
+}
+
 } // namespace
 
 json printed_plate_json(Plater* plater)
@@ -214,7 +262,8 @@ void printed_send_plate(Plater* plater, int plate_idx)
         return;
     }
 
-    int rows = 1;
+    json     to_send;
+    fs::path sliced_file;
     try {
         PartPlate* sliced = plater->get_partplate_list().get_plate(plate_idx);
         if (sliced == nullptr || !sliced->is_slice_result_valid()) {
@@ -242,23 +291,33 @@ void printed_send_plate(Plater* plater, int plate_idx)
         fs::path picture = file;
         picture.replace_extension("send.png");
         job["thumb"] = save_thumbnail(plate->thumbnail_data, picture);
-        // A copy kept for Home's Print History (the picture above is overwritten by the next
-        // send). The newest 40 are kept, as many as the history holds.
-        if (!job["thumb"].get<std::string>().empty()) {
+        // Kept for Print History, so the print can be opened or sent again later: the plate's
+        // picture, the sliced file, and what this window is shown, all named by the time of the
+        // send (the picture above is overwritten by the next send). The newest 40 sends are kept,
+        // as many as the history holds.
+        {
             boost::system::error_code ec;
-            const fs::path            dir = fs::path(data_dir()) / "printed" / "history";
+            const fs::path            dir = history_dir();
             fs::create_directories(dir, ec);
-            const fs::path kept = dir / (std::to_string(std::time(nullptr)) + ".png");
-            fs::copy_file(picture, kept, fs::copy_options::overwrite_existing, ec);
-            if (!ec)
-                job["history_thumb"] = file_url_from_path(kept).utf8_string();
-            std::vector<fs::path> old;
-            for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-                if (it->path().extension() == ".png")
-                    old.push_back(it->path());
-            std::sort(old.begin(), old.end());
-            for (size_t i = 0; i + 40 < old.size(); ++i)
-                fs::remove(old[i], ec);
+            const std::string stamp = std::to_string(std::time(nullptr));
+            if (!job["thumb"].get<std::string>().empty()) {
+                const fs::path kept = dir / (stamp + ".png");
+                fs::copy_file(picture, kept, fs::copy_options::overwrite_existing, ec);
+                if (!ec)
+                    job["history_thumb"] = file_url_from_path(kept).utf8_string();
+            }
+            const wxString project = plater->get_project_filename(".3mf");
+            if (!project.empty())
+                job["history_project"] = into_u8(project);
+            ec.clear();
+            const fs::path sliced = dir / (stamp + ".gcode.3mf");
+            fs::copy_file(file, sliced, fs::copy_options::overwrite_existing, ec);
+            if (!ec) {
+                job["history_file"] = sliced.string();
+                boost::nowide::ofstream out((dir / (stamp + ".json")).string());
+                out << job.dump();
+            }
+            prune_history(dir);
         }
 
         // One filament, and a spool picked on the Easy panel: that is the spool to print with.
@@ -270,26 +329,43 @@ void printed_send_plate(Plater* plater, int plate_idx)
             job["picks_soft"] = true;
         }
 
-        rows = static_cast<int>(job["filaments"].size());
-        hub.set_job(job, file.string());
+        to_send     = job;
+        sliced_file = file;
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "printed: could not prepare the file to send: " << e.what();
         show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
         return;
     }
+    open_send_window(to_send, sliced_file);
+}
 
-    PrintedSendDialog dialog(wxGetApp().mainframe, rows);
-    // The page asks to be closed through the hub; the flag covers a request that is still
-    // on its way when the window has already gone.
-    auto open = std::make_shared<bool>(true);
-    hub.set_job_closer([open, &dialog] {
-        if (*open && dialog.IsModal())
-            dialog.EndModal(wxID_OK);
-    });
-    dialog.ShowModal();
-    *open = false;
-    hub.set_job_closer(nullptr);
-    hub.clear_job();
+void printed_send_again(const std::string& path)
+{
+    Plater* plater = wxGetApp().plater();
+    if (!PrintedHub::get().has_printer()) {
+        if (wxGetApp().mainframe != nullptr)
+            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PRINTED_PRINTER));
+        return;
+    }
+    // The page names the file; only one Print History kept is sent.
+    boost::system::error_code ec, ec_dir;
+    const fs::path    file = fs::canonical(fs::path(path), ec);
+    const fs::path    dir  = fs::canonical(history_dir(), ec_dir);
+    const std::string name = file.filename().string();
+    json              job;
+    if (!ec && !ec_dir && file.parent_path() == dir && boost::algorithm::ends_with(name, ".gcode.3mf")) {
+        boost::nowide::ifstream in((dir / (name.substr(0, name.find('.')) + ".json")).string());
+        job = json::parse(in, nullptr, false);
+    }
+    if (!job.is_object() || !job.contains("filaments")) {
+        show_error(plater, _L("This print's file is no longer kept. Open the project and send it again."));
+        return;
+    }
+    // The spools are chosen afresh for what is loaded now.
+    job.erase("picks");
+    job.erase("picks_soft");
+    job["thumb"] = job.value("history_thumb", std::string());
+    open_send_window(job, file);
 }
 
 } // namespace GUI

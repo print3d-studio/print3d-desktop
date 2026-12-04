@@ -424,13 +424,13 @@
         // ls === "" means the app connected after the job started, so the length is only what it saw
         cur = stats.cur = { task: task, name: name, start: t, partial: ls === "" };
         // The plate's picture from the send that started this print, if it was sent in the last 15 minutes.
-        if (stats.next_thumb && t - stats.next_thumb.t < 900) cur.thumb = stats.next_thumb.thumb;
+        if (stats.next_thumb && t - stats.next_thumb.t < 900) { cur.thumb = stats.next_thumb.thumb; cur.sent = stats.next_thumb; }
         stats.next_thumb = null;
         event = true;
       } else if (name && !cur.name) cur.name = name;
     } else if (cur && (st === "FINISH" || st === "FAILED" || st === "IDLE")) {
       var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
-      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "" });
+      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "" });
       stats.history = stats.history.slice(-40);
       stats.prints += 1;
       if (result !== "done") stats.failed += 1;
@@ -698,12 +698,15 @@
       return reply(200, { ok: true });
     }
     if (path === "/api/history_thumb") {
-      // printed desktop: a print was just sent; its plate picture goes on the history card of the
-      // print that starts next (or the one already running, if the printer was quicker).
-      var th = String(d.thumb || "");
-      if (!/^file:\/\//.test(th) || th.length > 1024) return reply(400, { error: "bad picture" });
-      if (stats.cur && !stats.cur.thumb && now() - stats.cur.start < 900) stats.cur.thumb = th;
-      else stats.next_thumb = { thumb: th, t: now() };
+      // printed desktop: a print was just sent; its plate picture, the sliced file kept for Print
+      // Again and the project to open go on the history card of the print that starts next (or
+      // the one already running, if the printer was quicker).
+      var th = String(d.thumb || ""), fi = String(d.file || ""), pj = String(d.project || "");
+      if ((th && !/^file:\/\//.test(th)) || th.length > 1024) return reply(400, { error: "bad picture" });
+      if ((fi && !/\.gcode\.3mf$/i.test(fi)) || fi.length > 1024 || (pj && !/\.3mf$/i.test(pj)) || pj.length > 1024) return reply(400, { error: "bad file" });
+      var sent = { thumb: th, file: fi, project: pj };
+      if (stats.cur && !stats.cur.sent && now() - stats.cur.start < 900) { stats.cur.sent = sent; stats.cur.thumb = th; }
+      else stats.next_thumb = { thumb: th, file: fi, project: pj, t: now() };
       saveJSON("stats", stats);
       return reply(200, { ok: true });
     }

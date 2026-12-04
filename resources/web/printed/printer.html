@@ -858,6 +858,7 @@ function render(s){
         +'<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere">'+esc(x.name||'Unnamed job')+'</span>'
         +'<span style="font-size: 12px; color: '+M+'; white-space: nowrap">'+dur(x.seconds)+(x.partial?'+':'')+' <span style="color: '+col+'; margin-left: 6px">'+(ok?'Done':x.result==='failed'?'Failed':'Stopped')+'</span></span></div></div>'
         +(j&&j.file?'<a href="/queue#'+encodeURIComponent(k)+'" style="display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); color: '+T+'; font-size: 13px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Reprint</a>'
+          :x.file&&window.P3DBridge?'<button type="button" data-again="'+esc(x.file)+'" style="display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); color: '+T+'; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Print Again</button>'
           :'<span style="display: flex; align-items: center; justify-content: center; min-height: 36px; border-radius: 12px; border: 1px dashed rgba(255,255,255,0.12); color: '+M+'; font-size: 12px">File Not Saved</span>')
         +'</article>';});
     if($('recent').innerHTML!==rh)$('recent').innerHTML=rh;$('recent-card').style.display=rh?'flex':'none';sdots($('recent'));}
@@ -878,6 +879,8 @@ document.addEventListener('DOMContentLoaded',function(){
   $('pb-stop').addEventListener('click',function(){var b=this;if(!b.dataset.sure){b.dataset.sure='1';b.lastChild.textContent='Tap again to stop';setTimeout(function(){if(b.dataset.sure){delete b.dataset.sure;b.lastChild.textContent='Stop';}},5000);return;}
     delete b.dataset.sure;b.lastChild.textContent='Stopping';ctl('stop',b);});
   $('pb-light').addEventListener('click',function(){if(!live)return;post('/api/light',{on:!lightOn});});
+  // Desktop: a print sent from this computer kept its sliced file; Print Again opens Send To Printer with it.
+  $('recent').addEventListener('click',function(e){var a=e.target.closest('[data-again]');if(a&&window.P3DBridge)P3DBridge.post('printed_print_again',{file:a.getAttribute('data-again')});});
   tick();setInterval(tick,2000);
 });
 })();

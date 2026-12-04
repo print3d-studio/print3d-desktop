@@ -48,6 +48,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .shelf .none{flex:1;display:grid;place-items:center;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
 .bd.h{cursor:default}
 .bd.h .th{position:relative}
+.bd.h .acts{display:flex;gap:6px;padding:0 10px 10px}
+.ha{flex:1;height:28px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,0.06);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer}
+.ha:hover{border-color:rgba(255,255,255,0.22);color:#F4F5F5}
+.ha.go{color:#03140A;background:#5BE38A;border-color:#5BE38A}.ha.go:hover{color:#03140A;filter:brightness(1.06)}
 .res{position:absolute;top:9px;right:9px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
 .res.done{background:rgba(91,227,138,0.14);color:#6EF09A}.res.stopped{background:rgba(245,183,89,0.14);color:#F5B759}.res.failed{background:rgba(255,107,94,0.14);color:#FF8A7E}
 /* View All: a full page over Home. */
@@ -189,7 +193,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var len = h.seconds > 0 && !h.partial ? " \u00b7 " + mins(h.seconds / 60) : "";
     var pic = /^file:\/\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
     return '<div class="bd h"><div class="th">' + pic + '<span class="res ' + esc(h.result) + '">' + esc(RES[h.result] || h.result) + '</span></div>' +
-      '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b><span>' + esc(day + len) + '</span></div></div>';
+      '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b><span>' + esc(day + len) + '</span></div>' +
+      // Prints sent from this computer keep their sliced file: open the project, or send it again.
+      (h.file ? '<div class="acts"><div role="button" tabindex="0" class="ha" data-open="' + esc(h.project || h.file) + '">Open</div>' +
+        '<div role="button" tabindex="0" class="ha go" data-again="' + esc(h.file) + '">Print Again</div></div>' : '') + '</div>';
   }
   function showHistory(){
     if (!window.P3DHub) return;
@@ -310,6 +317,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   document.addEventListener("click", function(e){
     var sc = e.target.closest("[data-scroll]");
     if (sc) { var g = document.getElementById(sc.getAttribute("data-scroll")); g.scrollBy({left: Number(sc.getAttribute("data-dir")) * Math.max(196, g.clientWidth - 196), behavior: "smooth"}); return; }
+    var ho = e.target.closest("[data-open]");
+    if (ho) { send("homepage_open_recentfile", {path: ho.getAttribute("data-open")}); return; }
+    var ha = e.target.closest("[data-again]");
+    if (ha) { send("printed_print_again", {file: ha.getAttribute("data-again")}); return; }
     var va = e.target.closest("[data-all]");
     if (va) { showAll(va.getAttribute("data-all")); return; }
     var ps = e.target.closest("#pswitch");

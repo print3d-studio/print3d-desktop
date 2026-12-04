@@ -1,6 +1,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <string>
 
 namespace Slic3r {
 namespace GUI {
@@ -17,6 +18,10 @@ nlohmann::json printed_plate_json(Plater* plater);
 // this computer until the user presses Send And Print in that window. With no printer set
 // up yet it opens the Printer tab, where one is added.
 void printed_send_plate(Plater* plater, int plate_idx);
+
+// Print History's Print Again: the same window, for a print sent before. path is the sliced
+// file Print History kept for it; anything else is refused.
+void printed_send_again(const std::string& path);
 
 } // namespace GUI
 } // namespace Slic3r

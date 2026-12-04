@@ -10,6 +10,7 @@
 #include "MainFrame.hpp"
 #include "slic3r/Utils/Http.hpp"
 #include "PrintedPolicy.hpp"
+#include "PrintedSend.hpp"
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedKeychain.hpp"
@@ -689,6 +690,10 @@ void PrintedHub::on_message(const std::string& text)
         save();
         restart_pages();
         call_app("printed_open_tab", {{"id", "printer"}});
+    } else if (command == "printed_print_again") {
+        // Print History's Print Again: the Send To Printer window for a print sent before.
+        const std::string file = text_of(data, "file");
+        wxGetApp().CallAfter([file] { printed_send_again(file); });
     } else if (command == "printed_switch") {
         // Makes another saved printer the live one. A new printer half set up is dropped.
         switch_printer(text_of(data, "id"), true);
