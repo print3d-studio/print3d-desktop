@@ -66,6 +66,9 @@ public:
     // Carries out one of them, exactly as the connector on this computer would, and gives the
     // result an AI app expects ({"content": [...], "isError": bool}) as JSON text. Any thread.
     std::string link_call(const std::string& tool, const std::string& args);
+    // One ask from the PRINT3D phone app, away from home, through the relay: {"ok", "data",
+    // "error"} as JSON text. Any thread. Only what the phone's own screens do is allowed.
+    std::string phone_ask(const std::string& what, const std::string& args);
 
 private:
     PrintedApi() = default;

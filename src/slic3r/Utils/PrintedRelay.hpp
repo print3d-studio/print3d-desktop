@@ -10,7 +10,9 @@ namespace Slic3r {
 // carrying this computer's device key) and holds the connection open; nothing on this
 // computer or network is opened to the internet. What an AI app asks over a connection link
 // comes down this line as {"t":"call","id","tool","args","link","link_id"} and goes back as
-// {"t":"reply","id","result"}. When the line drops it is dialled again, slowly at first and
+// {"t":"reply","id","result"}. The PRINT3D phone app, away from home, reaches this computer
+// the same way: its asks come down as {"t":"ask","id","what","args","device"} and go back as
+// {"t":"answer","id","ok","data","error"}. When the line drops it is dialled again, slowly at first and
 // then once a minute.
 //
 // Everything runs on the line's own thread; each request is carried out on a thread of its
@@ -35,6 +37,9 @@ public:
         // link it came on; returns the result as JSON text ({"content": [...], "isError": bool}).
         std::function<std::string(const std::string& tool, const std::string& args, const std::string& link_id, const std::string& link_name)> call;
         std::function<void(State)> on_state;
+        // Carries out one ask from a phone: what it is ("api", "camera" ...), its arguments
+        // (JSON text) and which phone. Returns {"ok": bool, "data": ..., "error": "..."} as JSON text.
+        std::function<std::string(const std::string& what, const std::string& args, const std::string& device)> ask;
     };
 
     PrintedRelay();

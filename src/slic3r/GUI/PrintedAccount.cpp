@@ -162,6 +162,7 @@ void PrintedAccount::hold_line()
                 wxTheApp->CallAfter([this, link_id] { link_printed(link_id); });
             return result;
         };
+        cb.ask = [](const std::string& what, const std::string& args, const std::string&) { return PrintedApi::get().phone_ask(what, args); };
         const std::string key = m_token;
         cb.on_state = [this, key](PrintedRelay::State state) {
             if (wxTheApp != nullptr)
