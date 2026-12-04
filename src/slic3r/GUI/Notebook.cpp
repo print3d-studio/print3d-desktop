@@ -118,8 +118,8 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     // printed: the wordmark on the left is a way home, as on most sites (Ian, 2026-12-04).
     this->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& e) {
         const wxRect logo(FromDIP(P3D_SIDE_PAD), 0, m_logo.GetBmpWidth() + FromDIP(8), GetSize().y);
-        if (logo.Contains(e.GetPosition()) && wxGetApp().mainframe != nullptr)
-            wxGetApp().mainframe->request_select_tab(wxString(TAB_ID_HOME));
+        if (logo.Contains(e.GetPosition()) && Slic3r::GUI::wxGetApp().mainframe != nullptr)
+            Slic3r::GUI::wxGetApp().mainframe->request_select_tab(wxString(TAB_ID_HOME));
         e.Skip();
     });
     this->Bind(wxEVT_MOTION, [this](wxMouseEvent& e) {
