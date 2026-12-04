@@ -8,6 +8,7 @@
 #include "Widgets/Label.hpp"
 #include "Widgets/StateColor.hpp"
 #include "I18N.hpp"
+#include "MainFrame.hpp"
 
 //BBS set font size
 
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <wx/button.h>
 #include <wx/colour.h>
+#include <wx/cursor.h>
 #include <wx/dcclient.h>
 #include <wx/dcbuffer.h>
 #include <wx/dcgraph.h>
@@ -113,6 +115,18 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
 
     this->Bind(wxEVT_PAINT, &ButtonsListCtrl::OnPaint, this);
     this->Bind(wxEVT_SIZE, [this](wxSizeEvent& e) { UpdateLayout(); e.Skip(); });
+    // printed: the wordmark on the left is a way home, as on most sites (Ian, 2026-12-04).
+    this->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& e) {
+        const wxRect logo(FromDIP(P3D_SIDE_PAD), 0, m_logo.GetBmpWidth() + FromDIP(8), GetSize().y);
+        if (logo.Contains(e.GetPosition()) && wxGetApp().mainframe != nullptr)
+            wxGetApp().mainframe->request_select_tab(wxString(TAB_ID_HOME));
+        e.Skip();
+    });
+    this->Bind(wxEVT_MOTION, [this](wxMouseEvent& e) {
+        const wxRect logo(FromDIP(P3D_SIDE_PAD), 0, m_logo.GetBmpWidth() + FromDIP(8), GetSize().y);
+        SetCursor(logo.Contains(e.GetPosition()) ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
+        e.Skip();
+    });
     Bind(wxEVT_SYS_COLOUR_CHANGED, [](auto& e){
     });
 }

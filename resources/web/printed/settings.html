@@ -146,6 +146,34 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .lockcta{display:none;position:absolute;inset:0;z-index:2;place-items:center}
 #ai-card.lockd .lockcta{display:grid}
 .lockcta .btn{height:48px;padding:0 30px;font-size:15px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+/* Plan page (Ian, 2026-12-04): the three plans side by side; the one you are on is outlined. Ultra is orange and not for sale yet. */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.plan{padding:24px 24px 22px;display:flex;flex-direction:column;gap:14px;min-width:0;position:relative}
+.plans .pro,.plans .pro.need{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:24px 24px 22px}
+.plan img.wm{height:17px;align-self:flex-start;margin:0}
+.plan .amt{display:flex;align-items:baseline;gap:9px}.plan .amt b{font-family:Michroma,sans-serif;font-weight:400;font-size:34px;line-height:1;color:var(--tx);text-decoration:none}.plan .amt span{font-size:13px;color:var(--mu)}
+.plans .price.cut b{color:var(--tx);text-decoration:none}.plans .price.cut span{color:var(--mu)}
+.plan .tags{display:flex}.plan .tag{height:28px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;font-size:12.5px;color:#D0D4D7;border:1px solid var(--hl2);background:rgba(255,255,255,0.03)}
+.plan .tag.gr{color:#6EF09A;border-color:rgba(91,227,138,0.55);background:rgba(91,227,138,0.07)}
+.tks{display:flex;flex-direction:column;gap:11px;margin-top:4px}.tk{display:flex;align-items:flex-start;gap:10px;font-size:13.5px;line-height:1.35;color:#E3E6E8}.tk svg{flex:none;color:var(--gr);margin-top:1px}
+.plan .pf{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.plan .pf .pro-r{gap:10px}.plan .pf .pro-r .d{max-width:250px}
+.plan .badge.cur{display:none;background:rgba(91,227,138,0.14);color:#6EF09A;font-size:12px;padding:5px 12px}
+.plan.cur{border-color:rgba(91,227,138,0.55);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 0 0 1px rgba(91,227,138,0.18),0 30px 70px rgba(0,0,0,0.6)}
+.plan.cur .badge.cur{display:inline-flex}
+.plan.ultra .tk svg{color:#FF9A4D}
+.plan.soon .wm,.plan.soon .amt,.plan.soon .tags,.plan.soon .tks{opacity:.42}
+.badge.soonb{background:rgba(255,154,77,0.12);color:#FFB27A;font-size:12px;padding:5px 12px}
+/* The bottom of the menu: the plan you are on, and the next one up. */
+.tier{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px 4px}
+.tier img{height:9px;display:block}
+.tier .btn{height:34px;padding:0 16px;font-size:12.5px}
+/* Drawn like the selected menu item: the colour as outline, faint fill and text, never solid (Ian). */
+.tier .btn.up{background:rgba(91,227,138,0.12);border-color:rgba(91,227,138,0.5);color:#6EF09A;font-weight:600}
+.tier .btn.up:hover{background:rgba(91,227,138,0.18)}
+.tier .btn.up.or{background:rgba(255,154,77,0.12);border-color:rgba(255,154,77,0.5);color:#FFB27A}
+.tier .btn.up.or:hover{background:rgba(255,154,77,0.18)}
+.plans .pro.need{border-color:var(--hl)}
 .hide{display:none!important}
 </style>
 </head>
@@ -154,10 +182,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   <div class="glass nav">
     <div class="lab">Settings</div>
     <div role="button" tabindex="0" class="ni on" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
+    <div role="button" tabindex="0" class="ni hide" data-pg="pro" id="ni-plan"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/></svg>Plan</div>
     <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printer</div>
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
-    <div role="button" tabindex="0" class="ni nipro hide" data-pg="pro" aria-label="PRINT3D Pro"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"></div>
+    <div class="tier hide" id="tier"><img id="tier-wm" src="logo-wordmark.svg" alt="PRINT3D"><div role="button" tabindex="0" class="btn up" data-pg="pro" id="tier-up">Get PRINT3D Pro</div></div>
   </div>
   <div class="main">
     <div class="pg" id="pg-ai">
@@ -187,18 +216,12 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       </div>
     </div>
     <div class="pg" id="pg-pro">
-      <div class="glass card pro" id="pro">
-        <div class="pro-m">
-          <img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro">
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Add up to 5 printers</div><div class="d">Keep them all in one app and switch in one click.</div></div></div>
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Connect AI</div><div class="d">Connect the popular AI models you already have or pay for.</div></div></div>
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Control your printer from your phone</div><div class="d">Start, pause and stop a print when you are away from home.</div></div></div>
-          <div class="inc"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="t">Watch from your phone</div><div class="d">See the camera and how your print is going, from anywhere.</div></div></div>
-        </div>
+      <div><h1>PLAN</h1><div class="lead">What each plan includes, and the one you are on.</div></div>
+      <div class="plans">
+        <div class="glass plan" id="plan-free"><img class="wm" src="logo-wordmark.svg" alt="PRINT3D"><div class="amt"><b>$0</b></div><div class="tags"><span class="tag">Free Forever</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>The desktop app and the iPhone app</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>One printer</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Simple and Advanced slicing</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Live view, controls and alerts</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Filament library</span></div></div><div class="pf"><span class="badge cur">Your Plan</span></div></div>
+        <div class="glass plan pro" id="pro"><img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="amt price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div><div class="tags"><span class="tag gr" id="pro-trial">7-Day Free Trial</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Everything in PRINT3D</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Up to 5 printers</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Connect Claude or ChatGPT</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Control and watch from your phone, away from home</span></div></div><div class="pf">
         <div class="pro-r" id="pro-offer">
-          <div class="trial" id="pro-trial">7-Day Free Trial</div>
-          <div class="price cut" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div>
-          <div class="signin hide" id="si-email"><div class="d" id="si-hint">Your email. No password: we send you a code.</div>
+                              <div class="signin hide" id="si-email"><div class="d" id="si-hint">Your email. No password: we send you a code.</div>
             <input id="si-e" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" spellcheck="false">
             <div role="button" tabindex="0" class="btn green" data-act="si-send">Send Code</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-cancel">Back</div></div>
@@ -212,10 +235,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div role="button" tabindex="0" class="lnk" id="pro-have" data-act="si-open">Already have Pro? Sign In</div>
           <div class="d hide" id="pro-msg"></div>
         </div>
-        <div class="plus"><div class="lf"><div class="hd"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><b>+</b><span class="badge">Coming Soon</span></div>
-          <div class="all">*Includes everything in PRINT3D Pro</div></div>
-          <div class="ft"><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Up To 10 Printers</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Scheduler</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Print Farm Tools</span><span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Software Integration</span></div></div>
-        <div class="pro-r hide" id="pro-on"><span class="badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">You Have Pro</span></div>
+        <div class="pro-r hide" id="pro-on"><span class="badge cur">Your Plan</span></div></div></div>
+        <div class="glass plan ultra soon" id="plan-ultra"><img class="wm" src="logo-wordmark-ultra.svg" alt="PRINT3D Ultra"><div class="amt"><b>$19.99</b><span>a month</span></div><div class="tags"><span class="tag">Everything in Pro</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Up to 10 printers</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Print scheduler</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Print farm tools</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Software integration</span></div></div><div class="pf"><span class="badge soonb">Coming Soon</span></div></div>
       </div>
       <div class="acctrow"><div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
         <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" id="acct-badge" style="background:rgba(91,227,138,0.14);color:#6EF09A">On</span></div></div>
@@ -402,7 +423,12 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function showAi(){
     var a = (P3DBridge.ai && P3DBridge.ai()) || null, on = !!(a && a.claude_connected), lock = locked(), gate = !!(a && a.plan && a.plan.gate);
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
-    document.querySelector('.ni[data-pg="pro"]').classList.toggle("hide", !gate);
+    $("ni-plan").classList.toggle("hide", !gate);
+    // The plan you are on is outlined on the Plan page; the menu's foot shows it and offers the next one up.
+    $("plan-free").classList.toggle("cur", lock); $("pro").classList.toggle("cur", !lock);
+    $("tier").classList.toggle("hide", !gate);
+    $("tier-wm").src = lock ? "logo-wordmark.svg" : "logo-wordmark-pro.svg"; $("tier-wm").alt = lock ? "PRINT3D" : "PRINT3D Pro";
+    $("tier-up").textContent = lock ? "Get PRINT3D Pro" : "Get PRINT3D Ultra"; $("tier-up").classList.toggle("or", !lock);
     var ac = (a && a.account) || {}, local = !!(a && a.plan && a.plan.local), price = a && a.plan ? "$" + a.plan.price : "$9.99";
     $("pro").classList.toggle("need", lock); $("pro").classList.toggle("fill", lock);
     $("pro-offer").classList.toggle("hide", !lock); $("pro-on").classList.toggle("hide", lock);
@@ -411,7 +437,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     // The offer: a trial once per account; then sign-in by emailed code; then Stripe's page.
     var trial = ac.trial_available !== false;
     if (ac.signed_in && step) step = "";
-    $("pro-trial").classList.toggle("hide", !trial); $("pro-pr").classList.toggle("cut", trial);
+    // The trial tag is for people who might start one: hidden once someone has Pro.
+    $("pro-trial").classList.toggle("hide", !trial || !lock); $("pro-pr").classList.toggle("cut", trial);
     $("si-email").classList.toggle("hide", step !== "email"); $("si-code").classList.toggle("hide", step !== "code");
     $("pro-get").classList.toggle("off", !!(ac.busy || ac.waiting));
     $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
