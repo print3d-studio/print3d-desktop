@@ -48,3 +48,19 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 #p3-switch{white-space:nowrap;flex:none}
 #p3-cam img{object-fit:cover}
 #p3-cam.full img{object-fit:contain}
+/* A window dragged very small: the cards stack (phone layout) and the page scrolls, rather than squeezing them on top of each other. */
+@media (max-width:879px),(max-height:520px){
+html,body{height:auto;overflow:auto}
+body>div:first-of-type{height:auto!important;min-height:100vh!important}
+body>div:first-of-type>div{height:auto!important}
+.g12{flex:none!important}
+.g12>div,.g12>section,.g12 section{min-height:auto!important;overflow:visible}
+}
+@media (max-width:879px){
+.g12>*,.g12>.c5,.g12>.c4,.g12>.c3,.g12 section{grid-column:1/-1!important}
+html body section[aria-label="Printer view"]>div[style*="position: relative"]{max-width:440px!important}
+.g12 section[aria-label="Printer view"]{order:1!important}
+.g12 section[aria-label="Temperature targets"]{order:2!important}
+.g12 section[aria-label="Print controls"]{order:3!important}
+.g12 section[aria-label="Move"]{order:4!important}
+}
