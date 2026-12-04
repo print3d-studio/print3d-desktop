@@ -425,11 +425,18 @@ function sdots(el){if(!el)return;var d=el.nextElementSibling;if(!d||d.className!
 function phoneSlots(){return window.matchMedia('(max-width:700px),(min-width:880px) and (max-width:1010px)').matches;}
 // Desktop: the green rim marks the slot in use. Phone: it marks the slot card you have scrolled to.
 var LIDS=null,lidK=0,lidRaf=0,lidWant=-1;
+// The open lid tips back behind the spools: its lines go behind them then, and come back in front when it
+// closes (each to its own place, kept by a marker).
+var lidBack=false;
+function lidBehind(b){if(b===lidBack||!LIDS)return;lidBack=b;var first=document.querySelector('#amsbox [class^="amsg-"]');if(!first)return;
+  LIDS.forEach(function(L){if(b){if(!L.m){L.m=document.createComment('lid');}L.e.parentNode.insertBefore(L.m,L.e);first.parentNode.insertBefore(L.e,first);}
+    else if(L.m&&L.m.parentNode){L.m.parentNode.insertBefore(L.e,L.m);L.m.parentNode.removeChild(L.m);}});}
 function lidSet(open){var w=open?1:0;if(w===lidWant)return;lidWant=w;
   if(!LIDS){var pz=function(t){return t.trim().split(/[ ,]+/).map(Number);};LIDS=[].slice.call(document.querySelectorAll('#amsbox .amslid')).map(function(e){return {e:e,c:pz(e.getAttribute('data-c')),o:pz(e.getAttribute('data-o'))};});}
   cancelAnimationFrame(lidRaf);var from=lidK,t0=performance.now();
   (function step(now){var t=Math.min(1,Math.max(0,(now-t0)/420)),k=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;lidK=from+(w-from)*k;
     LIDS.forEach(function(L){var q='';for(var i=0;i<L.c.length;i+=2)q+=(L.c[i]+(L.o[i]-L.c[i])*lidK).toFixed(1)+','+(L.c[i+1]+(L.o[i+1]-L.c[i+1])*lidK).toFixed(1)+' ';L.e.setAttribute('points',q);});
+    lidBehind(lidK>0.35);
     if(t<1)lidRaf=requestAnimationFrame(step);})(t0);}
 function paintAms(){if(!S)return;var sl=slots(),use=busy(),box=$('amsbox'),ph=phoneSlots();
   var exI=-1;sl.forEach(function(x,i){if(x.ext){exI=i;box.style.setProperty('--extc',lift(x.color));}});
