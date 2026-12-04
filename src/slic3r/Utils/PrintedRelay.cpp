@@ -164,6 +164,10 @@ private:
     void took(const std::string& text)
     {
         const json m = json::parse(text, nullptr, false);
+        if (m.is_object() && m.value("t", std::string()) == "ask" && m.contains("id") && m["id"].is_string()) {
+            took_ask(m);
+            return;
+        }
         if (!m.is_object() || m.value("t", std::string()) != "call" || !m.contains("id") || !m["id"].is_string())
             return;
         const std::string id      = m["id"].get<std::string>();
@@ -184,6 +188,33 @@ private:
                 result = {{"content", json::array({{{"type", "text"}, {"text", "PRINT3D could not do that."}}})}, {"isError", true}};
             const std::string reply = dump({{"t", "reply"}, {"id", id}, {"result", result}});
             asio::post(*self->m_io, [self, reply] { self->write(reply); });
+        }).detach();
+    }
+
+    // A phone's ask, carried out on its own thread like a call.
+    void took_ask(const json& m)
+    {
+        const std::string id     = m["id"].get<std::string>();
+        const std::string what   = m.contains("what") && m["what"].is_string() ? m["what"].get<std::string>() : std::string();
+        const std::string args   = m.contains("args") && m["args"].is_object() ? dump(m["args"]) : std::string("{}");
+        const std::string device = m.contains("device") && m["device"].is_string() ? m["device"].get<std::string>() : std::string();
+        auto self = this->shared_from_this();
+        std::thread([self, id, what, args, device] {
+            json got;
+            try {
+                got = json::parse(self->m_callbacks.ask ? self->m_callbacks.ask(what, args, device) : std::string(), nullptr, false);
+            } catch (const std::exception&) {
+                got = json();
+            }
+            json answer = {{"t", "answer"}, {"id", id}, {"ok", got.is_object() && got.value("ok", false)}};
+            if (got.is_object() && got.contains("data"))
+                answer["data"] = got["data"];
+            if (!got.is_object())
+                answer["error"] = "failed";
+            else if (got.contains("error") && got["error"].is_string())
+                answer["error"] = got["error"];
+            const std::string text = dump(answer);
+            asio::post(*self->m_io, [self, text] { self->write(text); });
         }).detach();
     }
 

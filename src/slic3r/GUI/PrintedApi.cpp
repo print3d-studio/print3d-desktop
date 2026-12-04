@@ -24,6 +24,7 @@
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Utils.hpp"
 
+#include <set>
 #include <thread>
 #include <cctype>
 #include <boost/algorithm/string/case_conv.hpp>
@@ -996,6 +997,68 @@ std::string PrintedApi::link_call(const std::string& tool, const std::string& ar
         break;
     }
     return result.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+// The phone app away from home. Its screens are the same pages as at home, run by the same
+// hub logic (hubcore.js), so most of what it asks is one of those pages' own requests ("api"),
+// answered by this computer's pages: the printer as this computer sees it, and this computer's
+// filament library (one library, shared). Only the requests the phone's screens make are let
+// through. Nothing here sends a file or starts a print: the phone has no Upload.
+std::string PrintedApi::phone_ask(const std::string& what, const std::string& args)
+{
+    auto out = [](bool ok, const json& data, const std::string& error = {}) {
+        json j = {{"ok", ok}};
+        if (!data.is_null())
+            j["data"] = data;
+        if (!error.empty())
+            j["error"] = error;
+        return j.dump(-1, ' ', false, json::error_handler_t::replace);
+    };
+    if (!plan_allowed())
+        return out(false, json(), "pro");
+    json a = json::parse(args, nullptr, false);
+    if (!a.is_object())
+        a = json::object();
+    if (what == "api") {
+        static const std::set<std::string> gets  = {"/api/state", "/api/settings", "/api/library", "/api/alerts", "/api/alerts/ignored", "/api/stats", "/api/jobs"};
+        static const std::set<std::string> posts = {"/api/control", "/api/light", "/api/speed", "/api/move", "/api/library", "/api/alerts", "/api/settings"};
+        const std::string method = a.value("method", std::string("GET"));
+        std::string       path   = a.value("path", std::string());
+        path = path.substr(0, path.find('?'));
+        const bool allowed = (method == "GET" && gets.count(path)) || (method == "POST" && posts.count(path));
+        if (!allowed)
+            return out(false, json(), "not_allowed");
+        const std::string body = a.contains("body") && a["body"].is_string() ? a["body"].get<std::string>() : std::string();
+        if (body.size() > 32 * 1024)
+            return out(false, json(), "too_large");
+        const PrintedApiServer::Answer r = ask_page(method, path, method == "POST" ? body : std::string());
+        return out(r.status >= 200 && r.status < 300, json{{"status", r.status}, {"body", r.body}});
+    }
+    if (what == "camera") {
+        const PrintedApiServer::Answer r   = handle("GET", "/v1/camera", "");
+        const json                     got = json::parse(r.body, nullptr, false);
+        if (r.status == 200 && got.is_object() && got.contains("jpeg_base64") && got["jpeg_base64"].is_string())
+            return out(true, json{{"jpeg_base64", got["jpeg_base64"]}});
+        return out(false, json(), got.is_object() && got.contains("error") && got["error"].is_string() ? got["error"].get<std::string>() : std::string("camera"));
+    }
+    if (what == "printers" || what == "switch" || what == "ai") {
+        PrintedApiServer::Answer r;
+        const bool ran = on_gui_wait([this, what, a]() -> PrintedApiServer::Answer {
+            if (what == "printers")
+                return answer(200, json{{"printers", PrintedHub::get().saved_printers()}, {"limit", PrintedHub::get().printer_limit()}});
+            if (what == "ai")
+                return answer(200, ai_status());
+            const std::string why = PrintedHub::get().switch_printer(a.value("id", std::string()), a.value("force", false));
+            return why.empty() ? answer(200, json{{"ok", true}}) : fail(409, why);
+        }, r, 10);
+        if (!ran)
+            return out(false, json(), "busy");
+        const json got = json::parse(r.body, nullptr, false);
+        if (r.status != 200)
+            return out(false, json(), got.is_object() && got.contains("error") && got["error"].is_string() ? got["error"].get<std::string>() : std::string("failed"));
+        return out(true, got);
+    }
+    return out(false, json(), "unknown");
 }
 
 std::string PrintedApi::camera_url() const
