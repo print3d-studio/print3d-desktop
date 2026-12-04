@@ -40,6 +40,8 @@ public:
         // Carries out one ask from a phone: what it is ("api", "camera" ...), its arguments
         // (JSON text) and which phone. Returns {"ok": bool, "data": ..., "error": "..."} as JSON text.
         std::function<std::string(const std::string& what, const std::string& args, const std::string& device)> ask;
+        // The relay says whether any phone is watching live video ({"t":"video","on"}). On the line's thread.
+        std::function<void(bool on)> video;
     };
 
     PrintedRelay();
@@ -51,6 +53,10 @@ public:
     // during development). Replaces any connection already held.
     void start(const std::string& url, const std::string& key, Callbacks callbacks);
     void stop();
+    // One live-video frame for the watching phones, sent as a binary message. Safe from any
+    // thread; dropped when the line is down, and dropped until the next key frame when the line
+    // cannot keep up.
+    void send_video(std::string frame, bool key);
 
 private:
     class Impl;

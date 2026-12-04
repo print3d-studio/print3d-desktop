@@ -164,6 +164,11 @@ private:
     void took(const std::string& text)
     {
         const json m = json::parse(text, nullptr, false);
+        if (m.is_object() && m.value("t", std::string()) == "video") {
+            if (m_callbacks.video)
+                m_callbacks.video(m.value("on", false));
+            return;
+        }
         if (m.is_object() && m.value("t", std::string()) == "ask" && m.contains("id") && m["id"].is_string()) {
             took_ask(m);
             return;
@@ -221,16 +226,35 @@ private:
     // On the line's thread only.
     void write(std::string text)
     {
-        m_out.push_back(std::move(text));
+        m_out.push_back({std::move(text), false});
         if (m_out.size() == 1)
             write_next();
     }
 
+public:
+    // A live-video frame, on the line's thread. If frames are piling up (a slow upload), the
+    // rest are dropped until the next key frame, so the phone never sees a broken picture.
+    void write_video(std::string frame, bool key)
+    {
+        size_t queued = 0;
+        for (const auto& o : m_out)
+            queued += o.second ? 1 : 0;
+        if (queued >= 6)
+            m_skip_to_key = true;
+        if (m_skip_to_key && (!key || queued >= 6))
+            return;
+        m_skip_to_key = false;
+        m_out.push_back({std::move(frame), true});
+        if (m_out.size() == 1)
+            write_next();
+    }
+
+private:
     void write_next()
     {
         auto self = this->shared_from_this();
-        m_ws.text(true);
-        m_ws.async_write(asio::buffer(m_out.front()), [self](error_code ec, std::size_t) {
+        m_ws.binary(m_out.front().second);
+        m_ws.async_write(asio::buffer(m_out.front().first), [self](error_code ec, std::size_t) {
             if (ec) {
                 error_code ignored;
                 beast::get_lowest_layer(self->m_ws).socket().close(ignored);
@@ -251,7 +275,8 @@ private:
     Ended&                             m_ended; // outlives the session's run: the dialling loop owns it
     beast::flat_buffer                 m_buffer;
     websocket::response_type           m_answer;
-    std::deque<std::string>            m_out;
+    std::deque<std::pair<std::string, bool>> m_out; // text, or binary (video)
+    bool                               m_skip_to_key{false};
 };
 
 using Plain  = websocket::stream<beast::tcp_stream>;
@@ -360,18 +385,36 @@ private:
             // Stopping the loop ends the attempt wherever it has got to (looking the relay up,
             // connecting, or connected); the relay sees the line drop.
             m_hang_up = [io] { io->stop(); };
+            m_send_video = [io, weak = std::weak_ptr<T>(session)](std::string frame, bool key) {
+                asio::post(*io, [weak, frame = std::move(frame), key]() mutable {
+                    if (auto s = weak.lock())
+                        s->write_video(std::move(frame), key);
+                });
+            };
         }
         session->run();
         io->run();
         std::lock_guard<std::mutex> lock(m_mutex);
-        m_hang_up = nullptr;
+        m_hang_up    = nullptr;
+        m_send_video = nullptr;
     }
+
+public:
+    void send_video(std::string frame, bool key)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_send_video)
+            m_send_video(std::move(frame), key);
+    }
+
+private:
 
     std::thread             m_thread;
     std::mutex              m_mutex;
     std::condition_variable m_wake;
     std::atomic<bool>       m_stop{true};
     std::function<void()>   m_hang_up;
+    std::function<void(std::string, bool)> m_send_video;
 };
 
 PrintedRelay::PrintedRelay() : m_impl(std::make_shared<Impl>()) {}
@@ -379,5 +422,6 @@ PrintedRelay::~PrintedRelay() { m_impl->stop(); }
 
 void PrintedRelay::start(const std::string& url, const std::string& key, Callbacks callbacks) { m_impl->start(url, key, std::move(callbacks)); }
 void PrintedRelay::stop() { m_impl->stop(); }
+void PrintedRelay::send_video(std::string frame, bool key) { m_impl->send_video(std::move(frame), key); }
 
 } // namespace Slic3r

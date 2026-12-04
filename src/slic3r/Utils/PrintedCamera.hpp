@@ -40,6 +40,14 @@ public:
     // Waits up to `ms` for a picture newer than `number`.
     Frame wait_newer(std::uint64_t number, int ms);
 
+    // Live video for the PRINT3D phone away from home: while a tap is set, each whole picture
+    // of the printer's H.264 video goes to it as it arrives, packed as
+    //   'V', flags (1 = key frame), the RTP time (4 bytes), then for each unit its length
+    //   (4 bytes) and the unit; a key frame starts with the SPS and PPS units.
+    // The tap is called on the camera's thread and keeps the camera running. Pass nullptr to
+    // stop. Printers that send pictures instead of video (port 6000) never call it.
+    void set_video(std::function<void(std::string frame, bool key)> tap);
+
 private:
     PrintedCamera();
     class Impl;

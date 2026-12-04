@@ -6,6 +6,7 @@
 
 #include "libslic3r/AppConfig.hpp"
 #include "slic3r/Utils/Http.hpp"
+#include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedKeychain.hpp"
 
 #include <boost/log/trivial.hpp>
@@ -169,14 +170,25 @@ void PrintedAccount::hold_line()
             return result;
         };
         cb.ask = [](const std::string& what, const std::string& args, const std::string&) { return PrintedApi::get().phone_ask(what, args); };
+        // Live video for the phone away from home: the printer's own H.264 frames go up the line
+        // as they come, only while the relay says a phone is watching (and only with Pro).
+        cb.video = [this](bool on) {
+            if (on && PrintedApi::get().plan_allowed())
+                PrintedCamera::get().set_video([this](std::string frame, bool key) { m_relay.send_video(std::move(frame), key); });
+            else
+                PrintedCamera::get().set_video(nullptr);
+        };
         const std::string key = m_token;
         cb.on_state = [this, key](PrintedRelay::State state) {
+            if (state != PrintedRelay::State::Up)
+                PrintedCamera::get().set_video(nullptr);
             if (wxTheApp != nullptr)
                 wxTheApp->CallAfter([this, state, key] { line_said(state, key); });
         };
         m_relay.start(printed_relay_url, m_token, std::move(cb));
     } else if (!want && !m_line_key.empty()) {
         m_line_key.clear();
+        PrintedCamera::get().set_video(nullptr);
         m_relay.stop();
         m_line = PrintedRelay::State::Off;
     }

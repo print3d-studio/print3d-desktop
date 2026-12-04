@@ -156,6 +156,17 @@ public:
         return current();
     }
 
+    void set_video(std::function<void(std::string, bool)> tap)
+    {
+        const bool on = static_cast<bool>(tap);
+        {
+            std::lock_guard<std::mutex> lock(m_tap_mutex);
+            m_tap = std::move(tap);
+        }
+        if (on)
+            asked();
+    }
+
     Frame wait_newer(std::uint64_t number, int ms)
     {
         asked();
@@ -613,6 +624,7 @@ private:
             return;
         const bool          marker = (p[1] & 0x80) != 0;
         const unsigned char kind   = p[off] & 0x1F;
+        m_stamp = (static_cast<uint32_t>(p[4]) << 24) | (static_cast<uint32_t>(p[5]) << 16) | (static_cast<uint32_t>(p[6]) << 8) | p[7];
         if (kind >= 1 && kind <= 23) {
             nal(Bytes(p + off, p + n));
         } else if (kind == 24) { // several small units in one packet
@@ -724,6 +736,7 @@ private:
         bool has_key = false;
         for (const Bytes& n : nals)
             has_key = has_key || (n[0] & 0x1F) == 5;
+        tap(nals, has_key);
 
         if (m_format == nullptr) {
             const uint8_t* sets[]  = {m_sps.data(), m_pps.data()};
@@ -796,6 +809,39 @@ private:
         CFRelease(block);
     }
 
+    // Hands one whole picture to the phone's live view, if one is watching (see set_video).
+    void tap(const std::vector<Bytes>& nals, bool key)
+    {
+        std::function<void(std::string, bool)> to;
+        {
+            std::lock_guard<std::mutex> lock(m_tap_mutex);
+            to = m_tap;
+        }
+        if (!to)
+            return;
+        m_last_ask = Clock::now(); // someone is watching: keep the camera running
+        auto put32 = [](std::string& s, uint32_t v) {
+            s.push_back(static_cast<char>(v >> 24)); s.push_back(static_cast<char>(v >> 16));
+            s.push_back(static_cast<char>(v >> 8));  s.push_back(static_cast<char>(v));
+        };
+        std::string frame;
+        frame.reserve(16 + (key ? m_sps.size() + m_pps.size() + 8 : 0));
+        frame.push_back('V');
+        frame.push_back(key ? 1 : 0);
+        put32(frame, m_stamp);
+        auto unit = [&](const Bytes& n) {
+            put32(frame, static_cast<uint32_t>(n.size()));
+            frame.append(reinterpret_cast<const char*>(n.data()), n.size());
+        };
+        if (key) {
+            unit(m_sps);
+            unit(m_pps);
+        }
+        for (const Bytes& n : nals)
+            unit(n);
+        to(std::move(frame), key);
+    }
+
     CMVideoFormatDescriptionRef m_format{nullptr};
     VTDecompressionSessionRef   m_decoder{nullptr};
 #else
@@ -826,6 +872,9 @@ private:
     bool              m_tried_auth{false}, m_stranger{false}, m_saw_keyframe{false};
     bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
+    uint32_t          m_stamp{0}; // RTP time of the packet being read
+    std::mutex        m_tap_mutex;
+    std::function<void(std::string, bool)> m_tap;
     Bytes             m_sps, m_pps, m_fragment;
     std::vector<Bytes> m_unit;
 
@@ -856,5 +905,6 @@ void PrintedCamera::configure(const std::string& host, const std::string& code, 
 
 PrintedCamera::Frame PrintedCamera::frame() { return m_impl->frame(); }
 PrintedCamera::Frame PrintedCamera::wait_newer(std::uint64_t number, int ms) { return m_impl->wait_newer(number, ms); }
+void PrintedCamera::set_video(std::function<void(std::string, bool)> tap) { m_impl->set_video(std::move(tap)); }
 
 } // namespace Slic3r
