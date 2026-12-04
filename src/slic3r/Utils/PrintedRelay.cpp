@@ -239,9 +239,12 @@ public:
         size_t queued = 0;
         for (const auto& o : m_out)
             queued += o.second ? 1 : 0;
-        if (queued >= 6)
+        // A slow line drops pictures until the next key frame, which shows as a skip of a few
+        // seconds; about a second of video may wait before that happens (was 6 pictures).
+        constexpr size_t most = 24;
+        if (queued >= most)
             m_skip_to_key = true;
-        if (m_skip_to_key && (!key || queued >= 6))
+        if (m_skip_to_key && (!key || queued >= most))
             return;
         m_skip_to_key = false;
         m_out.push_back({std::move(frame), true});
