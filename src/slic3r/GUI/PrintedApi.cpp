@@ -36,6 +36,8 @@
 
 #include <wx/app.h>
 #include <wx/base64.h>
+#include <wx/image.h>
+#include <wx/mstream.h>
 #include <wx/event.h>
 #include <wx/stdpaths.h>
 #include <wx/string.h>
@@ -1033,6 +1035,38 @@ std::string PrintedApi::phone_ask(const std::string& what, const std::string& ar
             return out(false, json(), "too_large");
         const PrintedApiServer::Answer r = ask_page(method, path, method == "POST" ? body : std::string());
         return out(r.status >= 200 && r.status < 300, json{{"status", r.status}, {"body", r.body}});
+    }
+    if (what == "camera" && a.contains("w")) {
+        // Live view away from home: the newest picture after the one the phone already has (waiting up to
+        // a second for it), made phone-sized so a minute of watching stays around 10 MB of mobile data.
+        if (!PrintedHub::get().has_printer())
+            return out(false, json(), "No printer is set up in PRINT3D yet.");
+        const std::uint64_t after = a.contains("after") && a["after"].is_number_unsigned() ? a["after"].get<std::uint64_t>() : 0;
+        const int           w     = std::max(160, std::min(1280, a["w"].is_number_integer() ? a["w"].get<int>() : 640));
+        PrintedCamera::Frame f = PrintedCamera::get().frame();
+        for (int i = 0; i < 12 && !f.jpeg; ++i) // the camera may have been asleep
+            f = PrintedCamera::get().wait_newer(f.number, 1000);
+        if (f.jpeg && f.number <= after) {
+            PrintedCamera::Frame g = PrintedCamera::get().wait_newer(after, 1500);
+            if (g.jpeg)
+                f = g;
+        }
+        if (!f.jpeg)
+            return out(false, json(), f.note.empty() ? std::string("The camera has no picture yet.") : f.note);
+        std::string jpeg = *f.jpeg;
+        wxImage     img;
+        wxMemoryInputStream in(jpeg.data(), jpeg.size());
+        if (img.LoadFile(in, wxBITMAP_TYPE_JPEG) && img.IsOk() && img.GetWidth() > w) {
+            img.Rescale(w, std::max(1, img.GetHeight() * w / img.GetWidth()), wxIMAGE_QUALITY_BILINEAR);
+            img.SetOption(wxIMAGE_OPTION_QUALITY, 70);
+            wxMemoryOutputStream o;
+            if (img.SaveFile(o, wxBITMAP_TYPE_JPEG)) {
+                std::string small(o.GetSize(), '\0');
+                o.CopyTo(small.data(), small.size());
+                jpeg = std::move(small);
+            }
+        }
+        return out(true, json{{"jpeg_base64", wxBase64Encode(jpeg.data(), jpeg.size()).utf8_string()}, {"n", f.number}});
     }
     if (what == "camera") {
         const PrintedApiServer::Answer r   = handle("GET", "/v1/camera", "");
