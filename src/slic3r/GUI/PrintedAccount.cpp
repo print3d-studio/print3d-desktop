@@ -112,6 +112,9 @@ json PrintedAccount::shown() const
                   m_line == PrintedRelay::State::Refused ? "refused" : m_line == PrintedRelay::State::Replaced ? "replaced" : "off";
     if (!m_new_link_url.empty())
         out["new_link"] = {{"name", m_new_link_name}, {"url", m_new_link_url}};
+    if (!m_pair_url.empty())
+        out["pair"] = {{"url", m_pair_url}, {"expires", m_pair_expires}};
+    out["devices"] = m_devices;
     return out;
 }
 
@@ -143,6 +146,9 @@ void PrintedAccount::forget()
     m_links     = json::array();
     m_new_link_url.clear();
     m_new_link_name.clear();
+    m_pair_url.clear();
+    m_pair_expires = 0;
+    m_devices = json::array();
     wxGetApp().app_config->set(KEPT, "");
 }
 
@@ -250,6 +256,65 @@ void PrintedAccount::link_revoke(const std::string& id)
         } else {
             changed(status == 0 ? "PRINT3D could not reach its service. The link is still on." : said(body, "The link could not be revoked. Try again."));
         }
+    });
+}
+
+void PrintedAccount::pair()
+{
+    if (!m_signed_in)
+        return;
+    call("POST", "/v1/pair", json::object(), [this](unsigned status, const json& body) {
+        if (status == 200 && body.contains("url") && body["url"].is_string()) {
+            m_pair_url     = body["url"].get<std::string>();
+            m_pair_expires = body.value("expires", 0LL);
+            changed();
+        } else
+            changed(status == 0 ? "PRINT3D could not reach its service. Check the internet and try again." : said(body, "A code could not be made. Try again."));
+    });
+}
+
+void PrintedAccount::pair_done()
+{
+    m_pair_url.clear();
+    m_pair_expires = 0;
+    changed();
+}
+
+void PrintedAccount::devices()
+{
+    if (!m_signed_in)
+        return;
+    call("GET", "/v1/devices", json::object(), [this](unsigned status, const json& body) {
+        if (status == 200 && body.contains("devices") && body["devices"].is_array() && body["devices"] != m_devices) {
+            m_devices = body["devices"];
+            changed("line");
+        }
+    });
+}
+
+void PrintedAccount::device_remove(const std::string& id)
+{
+    if (!m_signed_in || id.empty())
+        return;
+    call("POST", "/v1/devices/remove", {{"id", id}}, [this](unsigned status, const json& body) {
+        if (status == 200 && body.contains("devices") && body["devices"].is_array()) {
+            m_devices = body["devices"];
+            changed();
+        } else
+            changed(status == 0 ? "PRINT3D could not reach its service. The phone is still signed in." : said(body, "The phone could not be removed. Try again."));
+    });
+}
+
+void PrintedAccount::delete_account()
+{
+    if (!m_signed_in)
+        return;
+    call("POST", "/v1/account/delete", {{"confirm", "DELETE"}}, [this](unsigned status, const json& body) {
+        if (status == 200) {
+            forget();
+            changed("deleted");
+        } else
+            changed(status == 0 ? "PRINT3D could not reach its service. Nothing was deleted." : said(body, "The account could not be deleted. Try again."));
     });
 }
 

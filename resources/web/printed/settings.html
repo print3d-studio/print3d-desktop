@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PRINT3D Settings</title>
-<script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script>
+<script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script><script src="qr.js"></script>
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
@@ -94,6 +94,13 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .signin #si-c{font-family:Michroma,sans-serif;font-size:18px;letter-spacing:.3em}
 .signin .btn{align-self:stretch;justify-content:center;height:42px;font-size:14.5px}
 .lnk{font-size:12px;color:#6EF09A;cursor:pointer}
+.qr{width:212px;height:212px;border-radius:16px;background:#fff;padding:12px;box-sizing:border-box;display:grid;place-items:center}
+.qr svg{width:100%;height:100%;display:block}
+.phones{width:100%;display:flex;flex-direction:column;gap:6px}
+.phones .ph{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:var(--sunk);font-size:13px}
+.phones .ph span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal .sheet .row2{display:flex;gap:10px;align-self:stretch}.modal .sheet .row2 .btn{flex:1;justify-content:center;height:40px}
+.del{font-size:12px;color:#FF8F84;cursor:pointer;text-align:center;margin-top:2px}.del.sure{color:#FF6B5E;font-weight:600}
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(3,4,5,0.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .modal .sheet{width:372px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(160deg,rgba(38,41,43,0.98),rgba(18,20,21,0.98))}
 .modal .sheet h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.08em}
@@ -219,6 +226,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
         <div class="row"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
+        <div class="row"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
+        <div role="button" tabindex="0" class="del" id="acct-del" data-act="acct-delete">Delete Account</div>
       </div>
       </div>
     </div>
@@ -262,6 +271,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   <div class="hlab">Every Time</div><div class="hsteps" id="help-use"></div>
   <div class="hnote" id="help-note"></div>
   <div role="button" tabindex="0" class="btn green" data-act="help-close">Got It</div></div></div>
+<div class="modal hide" id="pair-modal"><div class="glass sheet">
+  <h2 id="pair-t" style="text-align:center;text-wrap:balance;line-height:1.45">PAIR YOUR PHONE</h2>
+  <div class="d" id="pair-d" style="font-size:13px;color:var(--mu);text-align:center;line-height:1.5;text-wrap:balance"></div>
+  <div class="qr hide" id="pair-qr"></div>
+  <div class="d hide" id="pair-left" style="font-size:12px;color:var(--dim, #6F767B);text-align:center"></div>
+  <div class="phones" id="pair-list"></div>
+  <div class="row2" id="pair-ask"><div role="button" tabindex="0" class="btn" data-act="pair-close">Not Now</div><div role="button" tabindex="0" class="btn green" data-act="pair-show">Show Code</div></div>
+  <div role="button" tabindex="0" class="btn hide" id="pair-done" data-act="pair-close" style="height:40px;padding:0 26px">Done</div>
+</div></div>
 <div class="modal hide" id="si-modal"><div class="glass sheet" id="si-slot"><h2>SIGN IN</h2></div></div>
 </div>
 <script>
@@ -431,6 +449,61 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     showLinks(ac);
     // Without PRINT3D Pro the whole list is greyed, with one button that goes to the Pro page.
     $("ai-card").classList.toggle("lockd", lock);
+    showPair(ac); maybeAskPair(ac);
+  }
+  // ---- the PRINT3D phone app: pairing by QR code, the account's phones, deleting the account ----
+  // pairing: "" (closed) | "ask" (asked once, right after Pro starts) | "code" (the QR is up)
+  var pairing = "", pairPhones = -1, pairTick = null, delSure = false, wasPro = null; var askedDev = false;
+  function phonesOf(ac){ return (ac.devices || []).filter(function(d){ return d.kind === "phone"; }); }
+  function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function showPair(ac){
+    var ph = phonesOf(ac), m = $("pair-modal");
+    if (ac.signed_in && !askedDev) { askedDev = true; P3DBridge.post("printed_account_devices", {}); }
+    $("acct-phones").textContent = !ac.signed_in ? "\u2013" : ph.length ? ph.map(function(d){ return d.name || "iPhone"; }).join(", ") : "Not paired. Watch and control your printer from anywhere.";
+    $("acct-pair").classList.toggle("off", !ac.signed_in || locked());
+    $("acct-pair").textContent = ph.length ? "Pair Another" : "Pair Phone";
+    $("acct-del").classList.toggle("hide", !ac.signed_in);
+    $("acct-del").classList.toggle("sure", delSure);
+    $("acct-del").textContent = delSure ? "Delete For Good? Pro ends now, with no refund." : "Delete Account";
+    m.classList.toggle("hide", !pairing);
+    if (!pairing) return;
+    // A phone that signs in while the code is up: the code has done its job.
+    if (pairing === "code" && pairPhones >= 0 && ph.length > pairPhones) { pairing = "done"; P3DBridge.post("printed_account_pair_done", {}); }
+    var code = pairing === "code" && ac.pair && ac.pair.url;
+    $("pair-t").textContent = pairing === "ask" ? "ARE YOU PAIRING YOUR PHONE?" : pairing === "done" ? "PHONE PAIRED" : "PAIR YOUR PHONE";
+    $("pair-d").textContent = pairing === "ask" ? "Watch and control your printer from anywhere with the PRINT3D app on your iPhone." :
+      pairing === "done" ? "Your phone is signed in. Keep PRINT3D open on this computer to reach your printer from anywhere." :
+      "Open PRINT3D on your iPhone, tap Pair With Computer and point the camera at this code.";
+    $("pair-ask").classList.toggle("hide", pairing !== "ask");
+    $("pair-done").classList.toggle("hide", pairing === "ask");
+    $("pair-qr").classList.toggle("hide", !code);
+    if (code && $("pair-qr").getAttribute("data-u") !== code) {
+      var q = qrcode(0, "M"); q.addData(code); q.make();
+      $("pair-qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      $("pair-qr").setAttribute("data-u", code);
+    }
+    var left = code ? Math.max(0, Math.round((ac.pair.expires * 1000 - Date.now()) / 1000)) : 0;
+    $("pair-left").classList.toggle("hide", !code);
+    $("pair-left").textContent = left > 0 ? "Works once, for " + Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) + " more." : "This code has run out. Press Done and pair again.";
+    $("pair-list").innerHTML = pairing === "ask" ? "" : ph.map(function(d){
+      return '<div class="ph"><span>' + esc(d.name || "iPhone") + '</span><div role="button" tabindex="0" class="lnk" style="color:#FF8F84" data-act="phone-remove" data-id="' + esc(d.id) + '">Remove</div></div>'; }).join("");
+  }
+  function pairOpen(show){
+    var ac = acctNow();
+    pairing = show ? "code" : "ask"; pairPhones = phonesOf(ac).length;
+    if (show) P3DBridge.post("printed_account_pair", {});
+    P3DBridge.post("printed_account_devices", {});
+    clearInterval(pairTick);
+    // While the window is up: ask who is signed in every few seconds, and count the code down.
+    pairTick = setInterval(function(){ if (!pairing) { clearInterval(pairTick); return; } P3DBridge.post("printed_account_devices", {}); showAi(); }, 3000);
+    showAi();
+  }
+  function pairClose(){ if (pairing === "code") P3DBridge.post("printed_account_pair_done", {}); pairing = ""; clearInterval(pairTick); showAi(); }
+  // Right after PRINT3D Pro starts on this computer, ask once.
+  function maybeAskPair(ac){
+    var pro = !locked() && !!ac.signed_in;
+    if (wasPro === false && pro && !pairing && !phonesOf(ac).length) { try { if (localStorage.getItem("p3d_pair_asked")) return; localStorage.setItem("p3d_pair_asked", "1"); } catch (e) {} pairOpen(false); }
+    wasPro = pro;
   }
   window.P3DAi = function(m){
     if (m.error) aiNote = m.error;
@@ -443,6 +516,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       if (linkWait) { linkErr = n && n !== "link_made" ? {app: linkWait, text: n} : null; linkWait = ""; n = ""; }
       proMsg = ""; proOk = false;
       if (n === "code_sent") { if (resent) { resent = false; proMsg = "We sent a new code."; proOk = true; } step = "code"; setTimeout(function(){ $("si-c").value = ""; $("si-c").focus(); }, 0); $("si-sent").textContent = "Enter the 6-digit code we emailed to " + siEmail + "."; }
+      else if (n === "deleted") { delSure = false; pairing = ""; proMsg = "Your account was deleted. PRINT3D Pro is off on this computer."; proOk = true; }
       else if (n === "signed_in") { step = ""; if (wantPlan && locked()) { wantPlan = false; P3DBridge.post("printed_account_checkout", {}); } }
       else if (n) { proMsg = n; proOk = /browser/.test(n); }
     }
@@ -542,6 +616,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "si-cancel") { wantPlan = false; proMsg = ""; step = ""; showAi(); }
     else if (act === "acct-manage") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_manage", {}); }
     else if (act === "acct-cancel") { var ai0 = (P3DBridge.ai && P3DBridge.ai()) || {}; if (acctNow().signed_in && !(ai0.plan && ai0.plan.local)) P3DBridge.post("printed_account_manage", {}); else P3DBridge.post("printed_plan_stop", {}); }
+    else if (act === "pair-open") { if (!a.classList.contains("off")) pairOpen(true); }
+    else if (act === "pair-show") pairOpen(true);
+    else if (act === "pair-close") pairClose();
+    else if (act === "phone-remove") P3DBridge.post("printed_account_device_remove", {id: a.getAttribute("data-id")});
+    else if (act === "acct-delete") { if (delSure) { delSure = false; P3DBridge.post("printed_account_delete", {}); } else { delSure = true; setTimeout(function(){ delSure = false; showAi(); }, 6000); } showAi(); }
     else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }
     else if (act === "acct-name") {
       if (a.classList.contains("off")) return;

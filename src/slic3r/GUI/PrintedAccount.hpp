@@ -57,6 +57,17 @@ public:
     void link_done();
     const std::string& new_link_url() const { return m_new_link_url; }
 
+    // The PRINT3D phone app. pair() asks the relay for a QR code (one use, five minutes) that
+    // the phone scans to sign in to this account (`pair` in shown(), until pair_done()).
+    // devices() lists the account's computers and phones; device_remove() signs one out.
+    void pair();
+    void pair_done();
+    void devices();
+    void device_remove(const std::string& id);
+    // Deletes the account at the relay (a live plan is cancelled at once, no refund) and signs
+    // this computer out.
+    void delete_account();
+
 private:
     PrintedAccount() = default;
     using Done = std::function<void(unsigned status, const nlohmann::json& body)>;
@@ -87,6 +98,9 @@ private:
     nlohmann::json      m_links = nlohmann::json::array();   // as the relay lists them: id, name, created, seen
     int                 m_links_max{5};
     std::string         m_new_link_url, m_new_link_name;     // never written anywhere
+    std::string         m_pair_url;                          // the QR's contents while it is shown; never written anywhere
+    long long           m_pair_expires{0};
+    nlohmann::json      m_devices = nlohmann::json::array(); // as the relay lists them: id, name, kind, created, seen
 };
 
 } // namespace GUI

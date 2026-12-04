@@ -771,6 +771,16 @@ void PrintedHub::on_message(const std::string& text)
             account.link_revoke(text_of(data, "id").substr(0, 32));
         else if (what == "link_done")
             account.link_done();
+        else if (what == "pair")
+            account.pair();
+        else if (what == "pair_done")
+            account.pair_done();
+        else if (what == "devices")
+            account.devices();
+        else if (what == "device_remove")
+            account.device_remove(text_of(data, "id").substr(0, 12));
+        else if (what == "delete")
+            account.delete_account();
         else if (what == "link_copy") {
             // The new link's address goes on the clipboard from here: a page never holds it for long.
             if (!account.new_link_url().empty() && wxTheClipboard->Open()) {
