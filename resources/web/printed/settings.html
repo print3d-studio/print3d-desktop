@@ -625,7 +625,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "pair-open") { if (!a.classList.contains("off")) pairOpen(true); }
     else if (act === "pair-show") pairOpen(true);
     else if (act === "pair-close") pairClose();
-    else if (act === "phone-remove") P3DBridge.post("printed_account_device_remove", {id: a.getAttribute("data-id")});
+    else if (act === "phone-remove") {
+      // Two presses: Remove sits right next to Done, and one stray click signs the phone out.
+      if (!a.dataset.sure) { a.dataset.sure = "1"; a.textContent = "Press again to remove"; setTimeout(function(){ if (a.isConnected) { delete a.dataset.sure; a.textContent = "Remove"; } }, 4000); }
+      else P3DBridge.post("printed_account_device_remove", {id: a.getAttribute("data-id")});
+    }
     else if (act === "acct-delete") { if (delSure) { delSure = false; P3DBridge.post("printed_account_delete", {}); } else { delSure = true; setTimeout(function(){ delSure = false; showAi(); }, 6000); } showAi(); }
     else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }
     else if (act === "acct-name") {
