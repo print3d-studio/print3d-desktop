@@ -228,6 +228,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
         <div class="row"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
         <div role="button" tabindex="0" class="del" id="acct-del" data-act="acct-delete">Delete Account</div>
+        <div class="d hide" id="acct-msg" style="text-align:center;font-size:12px;color:#FFB4AC;text-wrap:balance"></div>
       </div>
       </div>
     </div>
@@ -465,6 +466,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("acct-del").classList.toggle("hide", !ac.signed_in);
     $("acct-del").classList.toggle("sure", delSure);
     $("acct-del").textContent = delSure ? "Delete For Good? Pro ends now, with no refund." : "Delete Account";
+    // With Pro on the offer card (and its message line) is hidden: the account's own errors show here.
+    var bad = proMsg && !proOk ? proMsg : "";
+    $("acct-msg").classList.toggle("hide", !bad || !!pairing); $("acct-msg").textContent = bad;
     m.classList.toggle("hide", !pairing);
     if (!pairing) return;
     // A phone that signs in while the code is up: the code has done its job.
@@ -474,6 +478,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("pair-d").textContent = pairing === "ask" ? "Watch and control your printer from anywhere with the PRINT3D app on your iPhone." :
       pairing === "done" ? "Your phone is signed in. Keep PRINT3D open on this computer to reach your printer from anywhere." :
       "Open PRINT3D on your iPhone, tap Pair With Computer and point the camera at this code.";
+    if (pairing === "code" && !code && bad) $("pair-d").textContent = bad;
+    $("pair-d").style.color = pairing === "code" && !code && bad ? "#FFB4AC" : "";
     $("pair-ask").classList.toggle("hide", pairing !== "ask");
     $("pair-done").classList.toggle("hide", pairing === "ask");
     $("pair-qr").classList.toggle("hide", !code);
