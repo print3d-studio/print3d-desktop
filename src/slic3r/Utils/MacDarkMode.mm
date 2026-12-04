@@ -116,6 +116,19 @@ void WKWebView_force_display(void * web)
     [[webView layer] setNeedsDisplay];
 }
 
+// Browser-style zoom (Safari's Cmd +): the page is laid out for a smaller window, then drawn larger.
+// wxWebView's own SetZoomFactor uses magnification on the Mac, which only enlarges the picture.
+void WKWebView_setPageZoom(void * web, double zoom)
+{
+    WKWebView * webView = (WKWebView*)web;
+    if (!webView)
+        return;
+    if (@available(macOS 11.0, *)) {
+        if (fabs(webView.pageZoom - zoom) > 0.001)
+            webView.pageZoom = zoom;
+    }
+}
+
 void openFolderForFile(wxString const & file)
 {
     NSArray *fileURLs = [NSArray arrayWithObjects:wxCFStringRef(file).AsNSString(), /* ... */ nil];

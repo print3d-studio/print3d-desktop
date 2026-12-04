@@ -4,6 +4,7 @@
 #include "slic3r/Utils/MacDarkMode.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <boost/log/trivial.hpp>
 
 #include <cassert>
@@ -406,6 +407,21 @@ wxWebView* WebView::CreateWebView(wxWindow * parent, wxString const & url)
         });
 #endif
         webView->EnableContextMenu(true);
+        // PRINT3D: the pages are laid out for a 14-inch MacBook in full screen. In a bigger window (a 16-inch, a
+        // monitor) they are zoomed as a whole, like browser zoom, so they look the same, only larger, instead of
+        // stretching. A smaller view (a dialog, Prepare's side panel) is left alone.
+        webView->Bind(wxEVT_SIZE, [webView](wxSizeEvent &e) {
+            e.Skip();
+            const wxSize sz = webView->ToDIP(webView->GetClientSize());
+            double zoom = std::min(sz.GetWidth() / 1512.0, sz.GetHeight() / 880.0);
+            zoom = zoom < 1.1 ? 1.0 : std::min(2.0, std::round(zoom * 20.0) / 20.0);
+#ifdef __WXMAC__
+            Slic3r::GUI::WKWebView_setPageZoom(webView->GetNativeBackend(), zoom);
+#else
+            if (std::abs(webView->GetZoomFactor() - zoom) > 0.001)
+                webView->SetZoomFactor(float(zoom));
+#endif
+        });
     } else {
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": failed. Use fake web view.";
         webView = new FakeWebView;
