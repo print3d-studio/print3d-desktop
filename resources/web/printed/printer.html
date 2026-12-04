@@ -789,6 +789,9 @@ function show(id,on){var e=$(id);if(e)e.style.display=on?'':'none';}
 function fan(label,p){var has=p!=null&&!isNaN(p),v=has?Math.max(0,Math.min(100,p)):0;
   return '<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; align-items: baseline"><span style="'+LBL+'">'+label+'</span><span style="'+DISP+'; font-size: 16px">'+(has?v+sym('%','0.8em'):'—')+'</span></div>'
    +'<div role="img" aria-label="'+label+' '+(has?v+' percent':'no reading')+'" style="position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12)"><div style="width: '+v+'%; height: 8px; border-radius: 4px; background: '+T+'"></div></div></div>';}
+var P3D_PAUSE_I='<rect x="6.5" y="5" width="3.5" height="14" rx="1"></rect><rect x="14" y="5" width="3.5" height="14" rx="1"></rect>',P3D_PLAY_I='<path d="M8 5.5v13l10.5-6.5z"></path>';
+// The button shows what pressing it does: a play icon and Resume while the print is paused.
+function p3dPauseIcon(b,paused){var v=b.querySelector('svg');if(!v)return;if(v.getAttribute('data-i')!==(paused?'play':'pause')){v.innerHTML=paused?P3D_PLAY_I:P3D_PAUSE_I;v.setAttribute('data-i',paused?'play':'pause');}}
 var SPEEDS={1:'Silent',2:'Standard',3:'Sport',4:'Ludicrous'},STATES={RUNNING:'Printing',PAUSE:'Paused',FINISH:'Finished',FAILED:'Failed',STOPPED:'Stopped',IDLE:'Idle',PREPARE:'Preparing',SLICING:'Preparing',UNKNOWN:'Waiting'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function sdots(el){if(!el)return;var d=el.nextElementSibling;if(!d||d.className!=='sdots'){d=document.createElement('div');d.className='sdots';d.setAttribute('aria-hidden','true');el.parentNode.insertBefore(d,el.nextSibling);el.addEventListener('scroll',function(){sdots(el);},{passive:true});}
@@ -864,7 +867,7 @@ function render(s){
     if($('recent').innerHTML!==rh)$('recent').innerHTML=rh;$('recent-card').style.display=rh?'flex':'none';sdots($('recent'));}
   curSpeed=s.speed?Math.round(s.speed):null;if(pending&&pending===curSpeed)pending=null;paintSpeed();
   pstate=live?s.state:'';var pb=$('pb-pause'),sb=$('pb-stop'),canP=pstate==='RUNNING'||pstate==='PAUSE',canS=canP||pstate==='PREPARE';
-  pb.disabled=!canP;pb.style.opacity=canP?'1':'0.42';pb.style.cursor=canP?'pointer':'not-allowed';if(!pb.dataset.wait)pb.lastChild.textContent=pstate==='PAUSE'?'Resume':'Pause';
+  pb.disabled=!canP;pb.style.opacity=canP?'1':'0.42';pb.style.cursor=canP?'pointer':'not-allowed';if(!pb.dataset.wait){pb.lastChild.textContent=pstate==='PAUSE'?'Resume':'Pause';p3dPauseIcon(pb,pstate==='PAUSE');}
   sb.disabled=!canS;sb.style.opacity=canS?'1':'0.42';sb.style.cursor=canS?'pointer':'not-allowed';if(!canS){sb.lastChild.textContent='Stop';delete sb.dataset.sure;}
   lightOn=s.light==null?null:s.light==='on';var lb=$('pb-light');lb.disabled=!live;lb.style.opacity=live?'1':'0.45';
   lb.lastChild.textContent=lightOn?'Turn Light Off':'Turn Light On';lb.style.background=lightOn?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.06)';lb.style.borderColor=lightOn?'rgba(255,255,255,0.4)':'rgba(255,255,255,0.14)';
