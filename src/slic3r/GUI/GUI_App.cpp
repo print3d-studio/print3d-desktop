@@ -5296,6 +5296,14 @@ void GUI_App::persist_window_geometry(wxTopLevelWindow *window, bool default_max
         });
     } else {
         on_window_geometry(window, [=]() {
+            // PRINT3D: the pages are laid out for a 14-inch MacBook's whole screen, so a first launch opens at that size
+            // (or the whole screen, when it is smaller). A bigger window stays the user's choice and is remembered.
+            if (dynamic_cast<MainFrame*>(window)) {
+                const int  idx  = wxDisplay::GetFromWindow(window);
+                const wxRect area = wxDisplay(idx == wxNOT_FOUND ? 0u : unsigned(idx)).GetClientArea();
+                const wxSize want = window->FromDIP(wxSize(1512, 945));
+                window->SetSize(std::min(area.GetWidth(), want.GetWidth()), std::min(area.GetHeight(), want.GetHeight()));
+            }
             window_pos_center(window);
         });
     }
