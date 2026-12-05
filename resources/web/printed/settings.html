@@ -88,10 +88,13 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .pro .d{font-size:12.5px;color:var(--mu);margin-top:3px}.pro-r .d{margin-top:0;font-size:12px;text-align:center;max-width:210px;line-height:1.5;text-wrap:balance}
 .pro .inc{display:flex;align-items:flex-start;gap:12px}.pro .inc svg{color:var(--gr);flex:none;margin-top:2px}.pro .inc .t{font-size:14.5px;font-weight:600}
 .pro #pro-get{height:42px;padding:0 24px;font-size:14.5px}
-.signin{display:flex;flex-direction:column;gap:9px;align-items:center;width:250px}
+.signin{display:flex;flex-direction:column;gap:12px;align-items:center;width:250px}
+#pro .pro-r{margin-top:auto}
+.signin .d{margin-bottom:6px}.signin .lnk{margin-top:2px}
 .signin input{width:100%;height:42px;border-radius:12px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font:inherit;font-size:15px;padding:0 13px;outline:none;text-align:center;-webkit-user-select:text;user-select:text}
 .signin input:focus{border-color:rgba(91,227,138,0.6)}
 .signin #si-c{font-family:Michroma,sans-serif;font-size:18px;letter-spacing:.3em}
+.signin .spam{font-size:12px;color:var(--mu);text-align:center;margin-top:8px}.signin .spam .lk{color:var(--tx);text-decoration:underline;text-underline-offset:2px;cursor:pointer}.signin .spam .lk:hover{color:var(--gr)}
 .signin .btn{align-self:stretch;justify-content:center;height:42px;font-size:14.5px}
 .lnk{font-size:12px;color:#6EF09A;cursor:pointer}
 .qr{width:212px;height:212px;border-radius:16px;background:#fff;padding:12px;box-sizing:border-box;display:grid;place-items:center}
@@ -228,7 +231,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
           <div class="signin hide" id="si-code"><div class="d" id="si-sent">Enter the 6-digit code we emailed you.</div>
             <input id="si-c" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" spellcheck="false">
             <div role="button" tabindex="0" class="btn green" data-act="si-go">Continue</div>
-            <div role="button" tabindex="0" class="btn" id="si-again" data-act="si-again">Resend Code</div>
+            <div class="spam">No email? Check spam, or <span role="button" tabindex="0" class="lk" id="si-again" data-act="si-again">send it again</span>.</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-back">Use a different email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
           <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
