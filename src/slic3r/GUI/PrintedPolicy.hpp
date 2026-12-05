@@ -28,7 +28,7 @@ inline constexpr int         printed_printers_free   = 1;
 inline constexpr int         printed_printers_pro    = 5;
 inline constexpr const char* printed_plan_beta_price = "4.99";
 // PRINT3D's relay: accounts, sign-in and PRINT3D Pro (the private printed-relay project).
-inline constexpr const char* printed_relay_url = "https://printed-relay.print3dstudio.workers.dev";
+inline constexpr const char* printed_relay_url = "https://connect.print3d.studio";
 
 } // namespace GUI
 } // namespace Slic3r
