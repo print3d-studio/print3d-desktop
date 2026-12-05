@@ -704,7 +704,7 @@
       // Again and the project to open go on the history card of the print that starts next (or
       // the one already running, if the printer was quicker).
       var th = String(d.thumb || ""), fi = String(d.file || ""), pj = String(d.project || "");
-      if ((th && !/^file:\/\//.test(th)) || th.length > 1024) return reply(400, { error: "bad picture" });
+      if ((th && !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(th)) || th.length > 80000) return reply(400, { error: "bad picture" });
       if ((fi && !/\.gcode\.3mf$/i.test(fi)) || fi.length > 1024 || (pj && !/\.3mf$/i.test(pj)) || pj.length > 1024) return reply(400, { error: "bad file" });
       var sent = { thumb: th, file: fi, project: pj };
       if (stats.cur && !stats.cur.sent && now() - stats.cur.start < 900) { stats.cur.sent = sent; stats.cur.thumb = th; }

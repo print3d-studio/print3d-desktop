@@ -24,7 +24,7 @@
   // What hubcore.js asks of its host.
   window.__p3dEnv = {
     load: function (key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
-    save: function (key, text) { store[key] = text; post("printed_save", { key: key, value: text }); },
+    save: function (key, text) { store[key] = text; mine(key, text); post("printed_save", { key: key, value: text }); },
     publish: function (text) { post("printed_publish", { json: text }); },
     now: function () { return Date.now() / 1000; }
   };
@@ -145,6 +145,11 @@
     setTimeout(function () { document.addEventListener("mousedown", awayMenu, true); }, 0);
   }
 
+  // What this page saved lately, per key, so its own echoes can be told apart from other pages' saves.
+  var saved = {};
+  function mine(key, text) { var l = saved[key] || (saved[key] = []); l.push(text); if (l.length > 12) l.shift(); }
+  function isMine(key, text) { return (saved[key] || []).indexOf(text) >= 0; }
+
   window.P3DBridge = {
     recv: function (m) {
       if (!m) return;
@@ -155,7 +160,10 @@
       else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
       else if (m.type === "store") {
         // Another page saved something (an alert cleared, a spool added): take it too.
-        if (ready && m.key && store[m.key] !== m.value) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
+        // The app also sends this page's own saves back to it, and they can arrive late: during
+        // several quick saves (Add What Is Loaded adds a spool per slot) an echo of an earlier one
+        // would roll the library back and the next spool would overwrite the last. Echoes are skipped.
+        if (ready && m.key && store[m.key] !== m.value && !isMine(m.key, m.value)) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
       }
       else if (m.type === "easy") { if (typeof window.P3DEasy === "function") window.P3DEasy(m); }
       else if (m.type === "camera") { if (typeof window.P3DCamera === "function") window.P3DCamera(m); }

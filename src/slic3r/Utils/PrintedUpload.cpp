@@ -176,8 +176,13 @@ void PrintedUpload::Impl::run()
         error = "The printer refused the access code. Check the code on the printer's screen.";
     else if (rc == CURLE_COULDNT_CONNECT || rc == CURLE_COULDNT_RESOLVE_HOST || rc == CURLE_OPERATION_TIMEDOUT)
         error = "The printer could not be reached. Check it is on and on the same network.";
-    else if (rc == CURLE_REMOTE_DISK_FULL || rc == CURLE_UPLOAD_FAILED || rc == CURLE_REMOTE_ACCESS_DENIED)
-        error = "The printer could not save the file. Check its storage is in place and has room.";
+    else if (rc == CURLE_REMOTE_DISK_FULL || rc == CURLE_UPLOAD_FAILED || rc == CURLE_REMOTE_ACCESS_DENIED) {
+        // Most often there is simply no USB drive (or card) in the printer: the printer saves each
+        // print there before it starts (seen on an X2D with no drive: FTP 553).
+        done(false, "Put a USB drive in the printer's front port (A1, P1 and X1 printers use a microSD card), "
+                    "then send again. The printer saves each print there before it starts. If one is in, it may be full.");
+        return;
+    }
     else
         error = "The file could not be copied to the printer.";
     const std::string detail = why[0] != 0 ? std::string(why) : std::string(curl_easy_strerror(rc));

@@ -64,3 +64,6 @@ html body section[aria-label="Printer view"]>div[style*="position: relative"]{ma
 .g12 section[aria-label="Print controls"]{order:3!important}
 .g12 section[aria-label="Move"]{order:4!important}
 }
+
+#p3-devnote{position:fixed;left:50%;top:14px;transform:translate(-50%,-8px);z-index:200;max-width:640px;padding:12px 18px;border-radius:14px;background:rgba(20,22,24,0.96);border:1px solid rgba(255,154,77,0.55);color:#F4F5F5;font-size:13.5px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#p3-devnote.on{opacity:1;transform:translate(-50%,0)}

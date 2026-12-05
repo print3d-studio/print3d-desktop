@@ -27,9 +27,15 @@ bool is_in_full_screen_mode = false;
 
 bool mac_dark_mode()
 {
-    NSString *style = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleInterfaceStyle"];
-    return style && [style isEqualToString:@"Dark"];
-
+    // PRINT3D is dark only: the whole app, native parts included, is drawn dark whatever the Mac
+    // is set to (a Mac in Light mode drew the 3D view and Prepare's Advanced panel white).
+    static bool forced = false;
+    if (!forced && NSApp != nil) {
+        if (@available(macOS 10.14, *))
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        forced = true;
+    }
+    return true;
 }
 
 double mac_max_scaling_factor()

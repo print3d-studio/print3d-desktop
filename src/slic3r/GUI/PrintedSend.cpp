@@ -27,6 +27,8 @@
 #include <wx/colour.h>
 #include <wx/dialog.h>
 #include <wx/image.h>
+#include <wx/base64.h>
+#include <wx/mstream.h>
 #include <wx/sizer.h>
 #include <wx/utils.h>
 
@@ -89,6 +91,35 @@ std::string save_thumbnail(const ThumbnailData& data, const fs::path& file)
     if (!image.SaveFile(from_path(file), wxBITMAP_TYPE_PNG))
         return {};
     return file_url_from_path(file).utf8_string() + "?" + std::to_string(std::time(nullptr));
+}
+
+// Home's Print History cards cannot load pictures from PRINT3D's data folder (the page may only
+// read its own folder), so the card's picture travels inside the page as a small JPEG.
+std::string history_picture(const fs::path& png)
+{
+    wxImage image;
+    if (!image.LoadFile(from_path(png), wxBITMAP_TYPE_PNG) || !image.IsOk() || image.GetWidth() <= 0)
+        return {};
+    const int w = 240, h = std::max(1, image.GetHeight() * w / image.GetWidth());
+    image.Rescale(w, h, wxIMAGE_QUALITY_HIGH);
+    // Flattened onto the card's own dark colour and kept as a JPEG: a few KB each, so the 40 kept
+    // in the history stay light.
+    if (image.HasAlpha()) {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const int a = image.GetAlpha(x, y);
+                auto mix = [a](int c, int bg) { return static_cast<unsigned char>((c * a + bg * (255 - a)) / 255); };
+                image.SetRGB(x, y, mix(image.GetRed(x, y), 20), mix(image.GetGreen(x, y), 22), mix(image.GetBlue(x, y), 24));
+            }
+        image.ClearAlpha();
+    }
+    image.SetOption(wxIMAGE_OPTION_QUALITY, 82);
+    wxMemoryOutputStream out;
+    if (!image.SaveFile(out, wxBITMAP_TYPE_JPEG))
+        return {};
+    std::vector<char> bytes(out.GetSize());
+    out.CopyTo(bytes.data(), bytes.size());
+    return "data:image/jpeg;base64," + std::string(wxBase64Encode(bytes.data(), bytes.size()).utf8_str());
 }
 
 std::string text_at(const DynamicPrintConfig& cfg, const char* key, size_t idx)
@@ -304,7 +335,7 @@ void printed_send_plate(Plater* plater, int plate_idx)
                 const fs::path kept = dir / (stamp + ".png");
                 fs::copy_file(picture, kept, fs::copy_options::overwrite_existing, ec);
                 if (!ec)
-                    job["history_thumb"] = file_url_from_path(kept).utf8_string();
+                    job["history_thumb"] = history_picture(kept);
             }
             const wxString project = plater->get_project_filename(".3mf");
             if (!project.empty())

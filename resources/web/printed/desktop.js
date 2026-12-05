@@ -230,6 +230,7 @@
         boxNote = ""; boxWant = "";
       }
       // The printer said no: pass on its reason.
+      else if (boxReply && /fail/i.test(boxReply.result) && /verify failed/i.test(boxReply.reason || boxReply.raw)) { boxNote = DEVMODE + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
       else if (boxReply && /fail/i.test(boxReply.result)) { boxNote = "The printer refused" + (boxReply.reason || boxReply.errno ? ": " + (boxReply.reason || "code " + boxReply.errno).slice(0, 90) + "." : boxReply.raw && boxReply.raw !== "{}" ? " (" + boxReply.raw + ")." : ".") + " Nothing was changed."; boxNoteUntil = Date.now() + 30000; boxWant = ""; boxSaid = true; }
       // Nothing heated and nothing moved: the printer did not take it. Say so instead of waiting.
       else if (!boxHot && !question && since > 30000) { boxNote = "The printer did not start" + (boxReply ? " (it answered: " + (boxReply.result || "nothing") + (boxReply.reason ? ", " + boxReply.reason.slice(0, 60) : "") + ")" : " and gave no answer") + ". Nothing was changed."; boxNoteUntil = Date.now() + 60000; boxWant = ""; boxSaid = true; }
@@ -254,7 +255,7 @@
       tiles += '<div ' + (e.slot ? 'role="button" tabindex="0" data-slot="' + e.slot + '" aria-label="' + esc(e.name) + '" ' : "") + 'style="flex:1;min-width:0;' + (e.slot ? "cursor:pointer;" : "") + 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px ' + (on ? "solid rgba(91,227,138,0.7)" : pick ? "solid rgba(255,255,255,0.45)" : "dashed rgba(255,255,255,0.18)") + '">' +
         (e.type ? '<span style="' + DOT + 'background:' + safeColor(e.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>' :
           '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>') +
-        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;white-space:nowrap;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(e.label) + '</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (e.type ? esc(e.type) : "Spool<br>holder") + '</span></div>';
+        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;white-space:nowrap;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(e.label) + '</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (e.type ? esc(e.type) : "Empty") + '</span></div>';
     });
     var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:#5BE38A">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
     var title = (slots.length && s.ams_env && BOXES[s.ams_env.kind]) || "Filament";
@@ -331,6 +332,18 @@
     // No pictures arriving on this connection: open it again, but not more than every few seconds.
     if ((!camLive || !(img.naturalWidth > 0)) && Date.now() - camSrcAt > 6000) camStart();
   };
+  // A printer with Developer Mode off reports everything but turns every command down
+  // ("mqtt message verify failed"). Say what to do instead of failing quietly.
+  var DEVMODE = "Your printer turned that down. Turn on Developer Mode on the printer: Settings, Network, Developer Mode.";
+  var devNoteAt = 0;
+  function devModeNote() {
+    if (Date.now() - devNoteAt < 20000) return;
+    devNoteAt = Date.now();
+    var n = document.getElementById("p3-devnote");
+    if (!n) { n = el('<div id="p3-devnote" role="alert"></div>'); document.body.appendChild(n); }
+    n.textContent = DEVMODE; n.classList.add("on");
+    setTimeout(function () { n.classList.remove("on"); }, 12000);
+  }
   function buildLive() {
     var state = document.getElementById("pstate"), d = drawing();
     if (!state || !d || document.getElementById("p3-live")) return;
@@ -341,8 +354,15 @@
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });
-    document.getElementById("p3-cam-full").addEventListener("click", function () { box.classList.toggle("full"); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.classList.remove("full"); });
+    // Full screen: the card it sits in is glass (backdrop-filter), which traps position:fixed inside
+    // the card, so the box moves to the page's body while it is full and goes back after.
+    var camHome = null, camNext = null;
+    function camFull(on) {
+      if (on && !box.classList.contains("full")) { camHome = box.parentNode; camNext = box.nextSibling; document.body.appendChild(box); box.classList.add("full"); }
+      else if (!on && box.classList.contains("full")) { box.classList.remove("full"); if (camHome) camHome.insertBefore(box, camNext && camNext.parentNode === camHome ? camNext : null); }
+    }
+    document.getElementById("p3-cam-full").addEventListener("click", function () { camFull(!box.classList.contains("full")); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") camFull(false); });
     setInterval(function () { if (live && window.P3DBridge) window.P3DBridge.post("printed_camera"); }, 1500);
     // The app asks for Live View when the user chose to watch a print it has just started.
     window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
@@ -562,6 +582,7 @@
       var recv = window.P3DBridge.recv;
       window.P3DBridge.recv = function (m) {
         try {
+          if (m && m.type === "report" && typeof m.text === "string" && /verify failed/i.test(m.text)) devModeNote();
           if (m && m.type === "report" && typeof m.text === "string" && m.text.indexOf("ams_change_filament") >= 0) {
             var pr = (JSON.parse(m.text) || {}).print || {};
             if (pr.command === "ams_change_filament" && boxWant && Date.now() - boxSent < 30000) {

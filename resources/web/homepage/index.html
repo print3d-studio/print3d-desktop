@@ -190,7 +190,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var d = h.end ? new Date(h.end * 1000) : null, two = function(n){ return (n < 10 ? "0" : "") + n; };
     var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
     var len = h.seconds > 0 && !h.partial ? " \u00b7 " + mins(h.seconds / 60) : "";
-    var pic = /^file:\/\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
+    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
     return '<div class="bd h"><div class="th">' + pic + '<span class="res ' + esc(h.result) + '">' + esc(RES[h.result] || h.result) + '</span></div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b><span>' + esc(day + len) + '</span></div>' +
       // Prints sent from this computer keep their sliced file: open the project, or send it again.

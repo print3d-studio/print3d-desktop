@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+  <radialGradient id="u-lens" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#1c1f21"/><stop offset="1" stop-color="#0b0c0d"/></radialGradient>
+  <linearGradient id="u-panel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a2c2e"/><stop offset="1" stop-color="#151617"/></linearGradient>
+  <linearGradient id="u-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6065"/><stop offset=".18" stop-color="#44484c"/><stop offset=".7" stop-color="#2e3134"/><stop offset="1" stop-color="#1f2123"/></linearGradient>
+  <linearGradient id="u-sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="u-metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6e9eb"/><stop offset=".5" stop-color="#a9afb4"/><stop offset="1" stop-color="#7d848a"/></linearGradient>
+  <linearGradient id="u-well" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0c"/><stop offset="1" stop-color="#020203"/></linearGradient>
+  <linearGradient id="u-shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></linearGradient>
+  <clipPath id="u-in"><rect x="184" y="109" width="18" height="38"/></clipPath>
+  <radialGradient id="u-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5BE38A" stop-opacity=".14"/><stop offset="1" stop-color="#5BE38A" stop-opacity="0"/></radialGradient>
+  <clipPath id="u-clip"><circle cx="128" cy="128" r="120"/></clipPath>
+</defs>
+<circle cx="128" cy="128" r="120" fill="url(#u-lens)"/>
+<g clip-path="url(#u-clip)">
+  <!-- faint floor line -->
+  <path d="M0 196 H256" stroke="rgba(255,255,255,0.06)"/>
+  <g transform="translate(12 0)">
+  <!-- the drive -->
+  <rect x="150" y="113" width="34" height="30" rx="2" fill="url(#u-metal)" stroke="rgba(255,255,255,0.75)" stroke-width="0.9"/>
+  <rect x="160" y="120" width="8" height="5" rx="1" fill="#25282b"/>
+  <rect x="174" y="120" width="8" height="5" rx="1" fill="#25282b"/>
+  <path d="M150 128 H184" stroke="rgba(0,0,0,0.18)"/>
+  <rect x="138" y="107" width="16" height="42" rx="4" fill="#1d1f22" stroke="rgba(255,255,255,0.35)" stroke-width="0.9"/>
+  <rect x="34" y="100" width="112" height="56" rx="16" fill="url(#u-body)" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>
+  <rect x="38" y="103" width="104" height="14" rx="8" fill="url(#u-sheen)"/>
+  <circle cx="56" cy="128" r="7.5" fill="#0b0c0d" stroke="rgba(255,255,255,0.40)" stroke-width="0.9"/>
+  <path d="M78 141 H128" stroke="#5BE38A" stroke-width="2.2" opacity=".9"/>
+  <path d="M78 118 H128" stroke="rgba(255,255,255,0.10)"/>
+  </g>
+  <!-- the printer side, drawn over the connector's tip so it reads as going in -->
+  <ellipse cx="184" cy="128" rx="20" ry="30" fill="url(#u-glow)"/>
+  <rect x="184" y="20" width="90" height="216" fill="url(#u-panel)"/>
+  <path d="M184 20 V236" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>
+  <!-- the slot: a recess cut into the panel, darker the deeper it goes -->
+  <rect x="184" y="109" width="18" height="38" fill="url(#u-well)"/>
+  <path d="M184 109 L202 112 V144 L184 147" fill="rgba(255,255,255,0.035)"/>
+  <path d="M184 109 L202 112 M184 147 L202 144 M202 112 V144" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+  <g clip-path="url(#u-in)">
+    <g transform="translate(12 0)">
+    <rect x="150" y="113" width="34" height="30" rx="2" fill="url(#u-metal)"/>
+    </g>
+    <rect x="176" y="109" width="26" height="38" fill="url(#u-shade)"/>
+  </g>
+  <path d="M184 106 h3 M184 150 h3 M184 106 V109 M184 147 V150" stroke="rgba(255,255,255,0.6)" stroke-width="0.9"/>
+  <path d="M184 109 H187 M184 147 H187" stroke="rgba(255,255,255,0.35)" stroke-width="0.8"/>
+  <!-- push arrow -->
+  <path d="M110 76 H156 M148 69 L156 76 L148 83" stroke="#5BE38A" stroke-width="1.8" opacity=".85"/>
+</g>
+<circle cx="128" cy="128" r="120" stroke="rgba(255,255,255,0.26)" stroke-width="1.2"/>
+</svg>
