@@ -821,7 +821,7 @@ function render(s){
   var busy=live&&(s.state==='RUNNING'||s.state==='PAUSE'||s.state==='PREPARE');
   var lock=$('lock');lock.textContent=!live?'Printer not connected':busy?'Printing: movement and heating locked':'Movement and heating are not switched on yet';
   lock.style.color=busy?A:M;lock.style.borderColor=busy?'rgba(245,183,89,0.45)':'rgba(255,255,255,0.22)';
-  set('pstate',live?(STATES[s.state]||'Waiting')+(s.farm&&s.phase&&s.phase!=='printing'?', '+s.phase:''):'Offline',live&&s.state==='RUNNING'?G:M);
+  set('pstate',live?(s.step_name||STATES[s.state]||'Waiting')+(s.farm&&s.phase&&s.phase!=='printing'?', '+s.phase:''):'Offline',live&&s.state==='RUNNING'?G:M);
   var n=s.nozzles||[],L=null,Rr=null;n.forEach(function(z){if((z.role||'')==='Aux')Rr=z;else L=z;});
   if(s.printer_name&&$('pname'))$('pname').textContent=s.printer_name;
   var sb=$('speed-seg').querySelectorAll('button');if(sb[3]){sb[3].style.display=s.hide_ludicrous?'none':'';if(sb[2])sb[2].style.gridColumn=s.hide_ludicrous?'1 / -1':'';}

@@ -444,6 +444,25 @@
 
   function lastResult() { var h = stats && stats.history; return h && h.length ? h[h.length - 1].result : ""; }
 
+
+  // What the printer is doing right now (its "stg_cur" step), in plain words (Ian, Dec 6).
+  // 0 is plain printing; 255 or -1 means no step. Codes match Bambu's own list (DeviceManager.cpp).
+  var STEP_NAMES = {1:"Leveling the bed",2:"Heating the bed",3:"Vibration test",4:"Changing filament",5:"Waiting",6:"Out of filament",
+    7:"Heating the nozzle",8:"Calibrating flow",9:"Scanning the bed",10:"Checking the first layer",11:"Checking the plate type",
+    12:"Calibrating the lidar",13:"Homing",14:"Cleaning the nozzle",15:"Checking nozzle heat",16:"Paused by you",
+    17:"Front cover came off",18:"Calibrating the lidar",19:"Calibrating flow",20:"Nozzle heat problem",21:"Bed heat problem",
+    22:"Unloading filament",23:"Motor skipped steps",24:"Loading filament",25:"Motor noise tuning",26:"AMS disconnected",
+    27:"Hotend fan too slow",28:"Chamber heat problem",29:"Cooling the chamber",30:"Paused by the print file",31:"Motor noise test",
+    32:"Filament stuck on the nozzle",33:"Cutter problem",34:"First layer problem",35:"Nozzle clog",36:"Measuring motion accuracy",
+    37:"Tuning motion accuracy",38:"Measuring motion accuracy",39:"Nozzle offset calibration",40:"Leveling the bed",
+    41:"Checking the release lever",42:"Checking the door and cover",43:"Laser calibration",44:"Checking the plate",
+    45:"Locating the camera",46:"Calibrating the camera",47:"Leveling the bed",48:"Leveling the bed",49:"Heating the chamber",
+    50:"Cooling the bed",51:"Purging (calibration lines)",52:"Checking the filament",53:"Calibrating the camera",54:"Waiting for the bed to heat"};
+  function stepName(code, state) {
+    if (state !== "RUNNING" && state !== "PAUSE" && state !== "PREPARE") return "";
+    return STEP_NAMES[code] || "";
+  }
+
   // ---- the report -> screen data translation ------------------------------
   function normalize() {
     var p = JSON.parse(JSON.stringify(raw.print || {}));
@@ -464,9 +483,11 @@
       wifi: p.wifi_signal === undefined ? null : p.wifi_signal,
       faults: [],
       print_error: num(p.print_error, 0),
+      step: num(p.stg_cur, -1),
       fans: { part: fanPct(p.cooling_fan_speed), aux: fanPct(p.big_fan1_speed), chamber: fanPct(p.big_fan2_speed) },
       nozzles: [], bed: null, chamber: null, ams: [], ext: null, door: null
     };
+    out.step_name = stepName(out.step, out.state);
     // door sensor: bit 23 of the "stat" status word on newer printers (home_flag on older ones)
     try {
       var word = null;
