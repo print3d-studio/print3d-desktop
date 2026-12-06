@@ -548,7 +548,7 @@ void PrintedHub::on_message(const std::string& text)
             wxLaunchDefaultBrowser(wxString::FromUTF8(url));
     } else if (command == "printed_contact") {
         // Settings > About: a new email to PRINT3D's support address (fixed here, never from the page).
-        wxLaunchDefaultBrowser("mailto:dev@print3d.studio?subject=PRINT3D%20" + wxString::FromUTF8(printed_version));
+        wxLaunchDefaultBrowser("mailto:support@tryprint3d.com?subject=PRINT3D%20" + wxString::FromUTF8(printed_version));
     } else if (command == "printed_find") {
         // A setup screen is showing: listen for printers announcing themselves for a while
         // longer (the screen asks again every few seconds while it is open), and say what
