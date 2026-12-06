@@ -67,7 +67,11 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 .okbox.on{border-color:rgba(91,227,138,0.55)}
 .okbox.on .tick{background:#5BE38A;border-color:#5BE38A}.okbox.on .tick svg{opacity:1}
 body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:none}
-</style>
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:left;width:100%}
+.rules li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.4;color:#D0D4D7}
+.rules .ck{flex:none;fill:none;stroke:#5BE38A;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-top:-1px}
+.okbox+.okbox{margin-top:0!important}
+#sagree .okbox{margin:0;width:100%}#sagree .rules{padding:16px 0 6px;border-top:1px solid var(--hl)}</style>
 </head>
 <body>
 
@@ -86,12 +90,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   <div class="bars"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="box">
     <div class="stag">STEP 1 OF 6</div>
-    <svg class="shield" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><path d="M12 8v5"/><circle cx="12" cy="16.2" r=".6"/></svg>
-    <div class="hero">PRINT RESPONSIBLY</div>
-    <div class="ld">Your printer is a real machine with hot, moving parts. Follow its maker's safety instructions and stay nearby while it prints.</div>
-    <div class="ld">Watching from your phone or letting an AI help doesn't replace you being there.</div>
-    <label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I understand the risks of running a 3D printer and agree to the <a href="https://print3d.studio/terms/" target="_blank">Terms of Use</a> and <a href="https://print3d.studio/privacy/" target="_blank">Privacy Policy</a>.</span></label>
-    <div class="go off" id="agreego">I Agree<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="hero">PRINT RESPONSIBLY</div><div class="ld">Before you connect a printer, read these.</div><div style="max-width:470px;width:100%"><ul class="rules"><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Follow your printer maker's safety instructions.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Never leave a running printer unattended.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Check every model, setting and AI suggestion before you print.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Watching remotely, alerts and AI don't replace being there.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>You're responsible for what you print and how it's used.</span></li></ul></div><label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I'm 18 or older, I've read and agree to the <a target="_blank" href="https://print3d.studio/terms/">Terms of Service and Software License Agreement</a>, and I accept the risks of running my 3D printer.</span></label><label class="okbox" id="okbox2"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I've been given the PRINT3D <a target="_blank" href="https://print3d.studio/privacy/">Privacy Policy</a>.</span></label><div class="go off" id="agreego">I Understand &amp; Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
@@ -243,17 +242,21 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   // Print Responsibly: the box must be ticked; agreeing is recorded on this computer (when and
   // which Terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for
   // people set up before it existed; the window closes once they agree.
-  var TERMS = "2026-12-04";
+  var TERMS = "2026-12-06";
   var agreeOnly = /[?&]mode=agree\b/.test(location.search);
   if (agreeOnly) { document.body.classList.add("agreeonly"); show("sagree"); }
-  document.getElementById("okbox").addEventListener("click", function(e){
-    if (e.target.closest("a")) return;
-    e.preventDefault();
-    var on = this.classList.toggle("on");
-    document.getElementById("agreego").classList.toggle("off", !on);
+  // Both boxes (Terms, Privacy) must be ticked before I Understand & Continue works.
+  function allTicked() { return document.querySelectorAll("#sagree .okbox:not(.on)").length === 0; }
+  Array.prototype.forEach.call(document.querySelectorAll("#sagree .okbox"), function (box) {
+    box.addEventListener("click", function(e){
+      if (e.target.closest("a")) return;
+      e.preventDefault();
+      this.classList.toggle("on");
+      document.getElementById("agreego").classList.toggle("off", !allTicked());
+    });
   });
   document.getElementById("agreego").addEventListener("click", function(){
-    if (!document.getElementById("okbox").classList.contains("on")) return;
+    if (!allTicked()) return;
     send("printed_agree", {at: new Date().toISOString(), terms: TERMS});
     if (!agreeOnly) show("s2");
   });
