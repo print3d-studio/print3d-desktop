@@ -448,16 +448,16 @@
   // What the printer is doing right now (its "stg_cur" step), in plain words (Ian, Dec 6).
   // 0 is plain printing; 255 or -1 means no step. Codes match Bambu's own list (DeviceManager.cpp).
   var STEP_NAMES = {1:"Leveling the bed",2:"Heating the bed",3:"Vibration test",4:"Changing filament",5:"Waiting",6:"Out of filament",
-    7:"Heating the nozzle",8:"Calibrating flow",9:"Scanning the bed",10:"Checking the first layer",11:"Checking the plate type",
-    12:"Calibrating the lidar",13:"Homing",14:"Cleaning the nozzle",15:"Checking nozzle heat",16:"Paused by you",
+    7:"Heating the nozzle",8:"Calibrating flow",9:"Scanning the bed",10:"First layer check",11:"Plate type check",
+    12:"Calibrating the lidar",13:"Homing",14:"Cleaning the nozzle",15:"Nozzle heat check",16:"Paused by you",
     17:"Front cover came off",18:"Calibrating the lidar",19:"Calibrating flow",20:"Nozzle heat problem",21:"Bed heat problem",
     22:"Unloading filament",23:"Motor skipped steps",24:"Loading filament",25:"Motor noise tuning",26:"AMS disconnected",
-    27:"Hotend fan too slow",28:"Chamber heat problem",29:"Cooling the chamber",30:"Paused by the print file",31:"Motor noise test",
-    32:"Filament stuck on the nozzle",33:"Cutter problem",34:"First layer problem",35:"Nozzle clog",36:"Measuring motion accuracy",
-    37:"Tuning motion accuracy",38:"Measuring motion accuracy",39:"Nozzle offset calibration",40:"Leveling the bed",
-    41:"Checking the release lever",42:"Checking the door and cover",43:"Laser calibration",44:"Checking the plate",
+    27:"Hotend fan too slow",28:"Chamber heat problem",29:"Cooling the chamber",30:"Paused by print file",31:"Motor noise test",
+    32:"Filament on nozzle",33:"Cutter problem",34:"First layer problem",35:"Nozzle clog",36:"Motion accuracy check",
+    37:"Motion tuning",38:"Motion accuracy check",39:"Nozzle offset check",40:"Leveling the bed",
+    41:"Release lever check",42:"Door and cover check",43:"Laser calibration",44:"Plate check",
     45:"Locating the camera",46:"Calibrating the camera",47:"Leveling the bed",48:"Leveling the bed",49:"Heating the chamber",
-    50:"Cooling the bed",51:"Purging (calibration lines)",52:"Checking the filament",53:"Calibrating the camera",54:"Waiting for the bed to heat"};
+    50:"Cooling the bed",51:"Purging",52:"Filament check",53:"Calibrating the camera",54:"Waiting on bed heat"};
   function stepName(code, state) {
     if (state !== "RUNNING" && state !== "PAUSE" && state !== "PREPARE") return "";
     return STEP_NAMES[code] || "";

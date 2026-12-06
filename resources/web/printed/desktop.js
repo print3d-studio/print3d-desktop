@@ -37,6 +37,7 @@
     document.body.classList.toggle("p3-busy", !!active);   // the printer drawing makes room (desktop.css)
     if (!active) return;
     set("p3-now-lab", s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing now"));
+    document.getElementById("p3-now-lab").style.color = s.state === "PAUSE" ? "#F5B759" : "#5BE38A";   // amber when paused, with the reason
     set("p3-now-plate", s.plates > 1 ? "Plate " + s.plate + " of " + s.plates : "");
     set("p3-now-job", s.job);
     var pct = Math.max(0, Math.min(100, Math.round(s.percent || 0)));
