@@ -57,26 +57,49 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 .welcome .ld{margin-bottom:28px}
 .agree{position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:10.5px;color:#6f767c}
 .agree a{color:#A3A9AD;text-decoration:underline;text-underline-offset:2px}
+.shield{fill:none;stroke:#FF9A4D;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:-4px}
+#sagree .box{gap:14px}
+#sagree .ld+.ld{margin-top:-4px}
+.okbox{margin:10px 0 6px;max-width:470px;display:flex;gap:12px;align-items:flex-start;text-align:left;font-size:13.5px;line-height:1.5;color:#D0D4D7;cursor:pointer;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid var(--hl)}
+.okbox a{color:#F2F3F4;text-decoration:underline;text-underline-offset:2px}
+.okbox .tick{flex:none;width:22px;height:22px;margin-top:1px;border-radius:7px;border:1.5px solid rgba(255,255,255,0.35);display:grid;place-items:center}
+.okbox .tick svg{fill:none;stroke:#050607;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.okbox.on{border-color:rgba(91,227,138,0.55)}
+.okbox.on .tick{background:#5BE38A;border-color:#5BE38A}.okbox.on .tick svg{opacity:1}
+body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:none}
 </style>
 </head>
 <body>
 
 <div class="stage on" id="s1">
-  <div class="bars"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="bars"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="box welcome">
     <img class="wlogo" src="launch-logo.png" alt="PRINT3D">
     <div class="wtag">Your all-in-one 3D printing studio.</div>
-    <div class="go" data-go="s2">Set Up My Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="go" data-go="sagree">Set Up My Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
     <div class="wtitle">WELCOME</div>
-    <div class="agree">By continuing you agree to the <a href="https://print3d.studio/terms/" target="_blank">Terms Of Use</a> and <a href="https://print3d.studio/privacy/" target="_blank">Privacy Policy</a>.</div>
+  </div>
+</div>
+
+<div class="stage" id="sagree">
+  <div class="back" data-go="s1"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="box">
+    <div class="stag">STEP 1 OF 6</div>
+    <svg class="shield" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><path d="M12 8v5"/><circle cx="12" cy="16.2" r=".6"/></svg>
+    <div class="hero">PRINT RESPONSIBLY</div>
+    <div class="ld">Your printer is a real machine with hot, moving parts. Follow its maker's safety instructions and stay nearby while it prints.</div>
+    <div class="ld">Watching from your phone or letting an AI help doesn't replace you being there.</div>
+    <label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I understand the risks of running a 3D printer and agree to the <a href="https://print3d.studio/terms/" target="_blank">Terms of Use</a> and <a href="https://print3d.studio/privacy/" target="_blank">Privacy Policy</a>.</span></label>
+    <div class="go off" id="agreego">I Agree<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
 <div class="stage" id="s2">
-  <div class="back" data-go="s1"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="back" data-go="sagree"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
   <div class="box">
-    <div class="stag">STEP 1 OF 5</div>
+    <div class="stag">STEP 2 OF 6</div>
     <div class="hero">YOUR PRINTER</div>
     <div class="ld">Which one do you have? Pick more than one if you own more.</div>
     <div class="tiles">
@@ -99,9 +122,9 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 
 <div class="stage" id="sset">
   <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
   <div class="box">
-    <div class="stag">STEP 2 OF 5</div>
+    <div class="stag">STEP 3 OF 6</div>
     <div class="hero">PRINTER SETTINGS</div>
     <div class="ld">Turn on two settings on the printer's screen.</div>
     <div class="need">
@@ -115,9 +138,9 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 
 <div class="stage" id="susb">
   <div class="back" data-go="sset"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
   <div class="box">
-    <div class="stag">STEP 3 OF 5</div>
+    <div class="stag">STEP 4 OF 6</div>
     <div class="hero">PLUG IN A USB DRIVE</div>
     <img class="usb" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
     <div class="ld">Plug a USB drive into the port on the front of your printer and leave it there.</div>
@@ -128,9 +151,9 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 
 <div class="stage" id="s3">
   <div class="back" data-go="susb"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
   <div class="box">
-    <div class="stag">STEP 4 OF 5</div>
+    <div class="stag">STEP 5 OF 6</div>
     <div class="hero">CONNECT YOUR PRINTER</div>
     <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
     <div class="need">
@@ -143,9 +166,9 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 
 <div class="stage" id="s5">
   <div class="back" data-go="s3"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
   <div class="box">
-    <div class="stag">STEP 5 OF 5</div>
+    <div class="stag">STEP 6 OF 6</div>
     <div class="hero">YOU'RE ALL SET</div>
     <div class="done" id="done"></div>
     <div class="ld" id="donetext"></div>
@@ -216,6 +239,23 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
       send("save_userguide_models", {data: data});
       send("user_guide_finish", {data: {action: "finish", printed_connect: after.connect, printed_ai: after.ai, printed_ai_other: !!after.other}});
     }
+  });
+  // Print Responsibly: the box must be ticked; agreeing is recorded on this computer (when and
+  // which Terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for
+  // people set up before it existed; the window closes once they agree.
+  var TERMS = "2026-12-04";
+  var agreeOnly = /[?&]mode=agree\b/.test(location.search);
+  if (agreeOnly) { document.body.classList.add("agreeonly"); show("sagree"); }
+  document.getElementById("okbox").addEventListener("click", function(e){
+    if (e.target.closest("a")) return;
+    e.preventDefault();
+    var on = this.classList.toggle("on");
+    document.getElementById("agreego").classList.toggle("off", !on);
+  });
+  document.getElementById("agreego").addEventListener("click", function(){
+    if (!document.getElementById("okbox").classList.contains("on")) return;
+    send("printed_agree", {at: new Date().toISOString(), terms: TERMS});
+    if (!agreeOnly) show("s2");
   });
   refresh();
 })();

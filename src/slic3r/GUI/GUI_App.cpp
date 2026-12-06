@@ -10271,12 +10271,38 @@ void GUI_App::window_pos_center(wxTopLevelWindow *window)
     }
 }
 
+// printed: someone set up before the Print Responsibly step existed sees it once, on its own.
+static void printed_agree_startup(GUI_App *app)
+{
+    if (app->mainframe == nullptr || !app->app_config->get("printed_agreed").empty())
+        return;
+#ifdef __APPLE__
+    if (app->is_adding_script_handler()) {
+        auto timer = new wxTimer();
+        timer->Bind(wxEVT_TIMER, [app, timer](wxTimerEvent &) {
+            timer->Stop();
+            printed_agree_startup(app);
+            delete timer;
+        });
+        timer->StartOnce(200);
+        return;
+    }
+#endif
+    GuideFrame agree(app, wxCAPTION | wxTAB_TRAVERSAL);
+    agree.SetStartPage(GuideFrame::PRINTED_AGREE);
+    agree.run();
+}
+
 bool GUI_App::config_wizard_startup()
 {
     if (!m_app_conf_exists || preset_bundle->printers.only_default_printers()) {
         BOOST_LOG_TRIVIAL(info) << "run wizard...";
         run_wizard(RunReason::RR_DATA_EMPTY);
         BOOST_LOG_TRIVIAL(info) << "finished run wizard";
+        return true;
+    }
+    if (app_config->get("printed_agreed").empty()) {
+        printed_agree_startup(this);
         return true;
     } /*else if (get_app_config()->legacy_datadir()) {
         // Looks like user has legacy pre-vendorbundle data directory,

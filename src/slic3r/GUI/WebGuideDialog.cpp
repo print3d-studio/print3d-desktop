@@ -338,6 +338,9 @@ wxString GuideFrame::SetStartPage(GuidePage startpage, bool load)
         // still Orca's pages.
         SetTitle(SLIC3R_APP_FULL_NAME);
         TargetUrl = guide_url + "?target=printed";
+    } else if (startpage == PRINTED_AGREE) {
+        SetTitle(SLIC3R_APP_FULL_NAME);
+        TargetUrl = guide_url + "?target=printed&mode=agree";
     } else if (startpage == BBL_REGION) {
         SetTitle(_L("Setup Wizard"));
         TargetUrl = guide_url + "?target=11";
@@ -761,6 +764,15 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
                     wxGetApp().CallAfter([this, strJS] { RunScript(strJS); });
                 }
             }
+        }
+        else if (strCmd == "printed_agree") {
+            // printed: the user ticked Print Responsibly and agreed to the Terms. Kept as a record:
+            // when (the page's own clock, ISO time) and which Terms version.
+            json rec = {{"at", j.value("at", std::string())}, {"terms", j.value("terms", std::string())}};
+            wxGetApp().app_config->set("printed_agreed", rec.dump());
+            wxGetApp().app_config->save();
+            if (m_page == PRINTED_AGREE)
+                this->EndModal(wxID_CANCEL); // nothing else to apply
         }
         else if (strCmd == "user_guide_finish") {
             SaveProfile();

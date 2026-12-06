@@ -29,5 +29,6 @@ function HandleStudio( pVal )
 
 function JumpToTarget()
 {
-	window.open('../'+TargetPage+'/index.html','_self');
+	var mode=GetQueryString("mode");
+	window.open('../'+TargetPage+'/index.html'+(mode?'?mode='+mode:''),'_self');
 }

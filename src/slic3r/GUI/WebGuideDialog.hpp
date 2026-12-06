@@ -70,7 +70,8 @@ public:
         BBL_MODELS,
         BBL_FILAMENTS,
         BBL_FILAMENT_ONLY,
-        BBL_MODELS_ONLY
+        BBL_MODELS_ONLY,
+        PRINTED_AGREE   // printed: only the Print Responsibly agreement (people set up before it existed)
     }m_page;
 
     //Web Function
