@@ -335,6 +335,7 @@
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
   function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
+  var rtcUdp = false;      // the K2's video over UDP: only when TCP did not connect
   function rtcStart(keep) {
     rtcStop(keep);
     var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
@@ -373,6 +374,10 @@
       if (pc !== rtc) return;
       var a = JSON.parse(atob(t.trim()));
       if (!a || a.type !== "answer") throw new Error("no answer");
+      // The K2 offers its video two ways. Over UDP about 7% of it never arrives on a Mac and the picture breaks up; over TCP
+      // the lost pieces are sent again and none are missing (measured 2026-12-07 during a print: 6 to 8% against 0.0%).
+      // So only its TCP address is kept. If that does not connect, rtcCheck starts again with both.
+      if (!rtcUdp && /tcptype passive/i.test(a.sdp)) a.sdp = a.sdp.replace(/a=candidate:\S+ \d+ udp [^\r\n]*\r?\n/gi, "");
       rtcStage = "answered";
       return pc.setRemoteDescription(a).then(function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; });
     }).catch(function (e) { if (pc === rtc) rtcStage = "failed: " + (e && e.message || e); });
@@ -388,6 +393,7 @@
     if (!live) {
       // Not connected yet. The K2 can take 10 to 20 s to send its first picture: only after 30 s try again.
       if (!(v && v.videoWidth > 0)) showCam("Connecting to camera");
+      if (!rtcUdp && Date.now() - rtcAt > 10000) { rtcUdp = true; rtcStart(v && v.videoWidth > 0); return; }
       if (Date.now() - rtcAt > 30000) rtcStart(v && v.videoWidth > 0);
       return;
     }
