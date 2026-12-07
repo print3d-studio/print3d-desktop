@@ -2,6 +2,7 @@
 
 #include "GUI_App.hpp"
 #include "PrintedApi.hpp"
+#include "PrintedHub.hpp"
 #include "PrintedPolicy.hpp"
 
 #include "libslic3r/AppConfig.hpp"
@@ -29,6 +30,7 @@ namespace {
 
 constexpr const char* KEY_NAME = "relay-device-key";  // in the system's password store
 constexpr const char* KEPT     = "printed_account";   // the account as last heard, in the app's settings (never the key)
+constexpr const char* NOTIFY   = "printed_notify";    // the print the phones are being told about (PrintedNotify)
 constexpr const char* PRINTS   = "printed_link_prints"; // when each link last started a print: {link id: time}
 
 std::string text(const json& j, const char* key)
@@ -78,6 +80,11 @@ void PrintedAccount::start()
         changed();
     });
     m_hourly->Start(60 * 60 * 1000);
+    m_notify_kept = wxGetApp().app_config->get(NOTIFY);
+    m_notify.restore(json::parse(m_notify_kept, nullptr, false));
+    m_notify_timer = std::make_shared<wxTimer>();
+    m_notify_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) { tell_phones(); });
+    m_notify_timer->Start(5000);
 }
 
 bool PrintedAccount::pro() const
@@ -203,10 +210,32 @@ void PrintedAccount::line_said(PrintedRelay::State state, const std::string& key
     m_line = state;
     if (state == PrintedRelay::State::Refused)
         refresh(); // the key may be dead: /v1/me says so, and signs this computer out
-    if (state == PrintedRelay::State::Up)
+    if (state == PrintedRelay::State::Up) {
+        m_notify.again();
         links();
-    else if (was_up || state != PrintedRelay::State::Dialling)
+    } else if (was_up || state != PrintedRelay::State::Dialling)
         changed("line");
+}
+
+void PrintedAccount::tell_phones()
+{
+    if (m_line != PrintedRelay::State::Up || !pro() || !PrintedHub::get().has_printer())
+        return; // (nothing is missed for good: the next look sees how the print stands)
+    const json        printers = PrintedHub::get().saved_printers();
+    const std::string printer  = printers.empty() ? std::string() : text(printers[0], "id");
+    PrintedHub::get().ask_page("GET", "/api/card", "", [this, printer](int status, const std::string& body) {
+        if (status != 200 || m_line != PrintedRelay::State::Up)
+            return;
+        const json message = m_notify.step(json::parse(body, nullptr, false), printer, static_cast<long long>(std::time(nullptr)));
+        if (message.is_null())
+            return;
+        m_relay.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
+        const std::string kept = m_notify.kept().dump(-1, ' ', false, json::error_handler_t::replace);
+        if (kept != m_notify_kept) {
+            m_notify_kept = kept;
+            wxGetApp().app_config->set(NOTIFY, kept);
+        }
+    });
 }
 
 void PrintedAccount::link_printed(const std::string& link_id)

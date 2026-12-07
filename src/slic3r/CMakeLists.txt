@@ -813,6 +813,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedK2Link.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
+    Utils/PrintedNotify.cpp
+    Utils/PrintedNotify.hpp
     Utils/PrintedRelay.cpp
     Utils/PrintedRelay.hpp
     Utils/PrintedMcp.cpp

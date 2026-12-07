@@ -57,6 +57,9 @@ public:
     // thread; dropped when the line is down, and dropped until the next key frame when the line
     // cannot keep up.
     void send_video(std::string frame, bool key);
+    // One message for the relay itself (what a phone should be told), as JSON text. Safe from any
+    // thread; false when the line is down.
+    bool send(std::string text);
 
 private:
     class Impl;

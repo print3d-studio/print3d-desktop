@@ -232,6 +232,8 @@ private:
     }
 
 public:
+    void write_text(std::string text) { write(std::move(text)); } // on the line's thread
+
     // A live-video frame, on the line's thread. If frames are piling up (a slow upload), the
     // rest are dropped until the next key frame, so the phone never sees a broken picture.
     void write_video(std::string frame, bool key)
@@ -394,15 +396,31 @@ private:
                         s->write_video(std::move(frame), key);
                 });
             };
+            m_send = [io, weak = std::weak_ptr<T>(session)](std::string text) {
+                asio::post(*io, [weak, text = std::move(text)]() mutable {
+                    if (auto s = weak.lock())
+                        s->write_text(std::move(text));
+                });
+            };
         }
         session->run();
         io->run();
         std::lock_guard<std::mutex> lock(m_mutex);
         m_hang_up    = nullptr;
         m_send_video = nullptr;
+        m_send       = nullptr;
     }
 
 public:
+    bool send(std::string text)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (!m_send)
+            return false;
+        m_send(std::move(text));
+        return true;
+    }
+
     void send_video(std::string frame, bool key)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -418,6 +436,7 @@ private:
     std::atomic<bool>       m_stop{true};
     std::function<void()>   m_hang_up;
     std::function<void(std::string, bool)> m_send_video;
+    std::function<void(std::string)>       m_send;
 };
 
 PrintedRelay::PrintedRelay() : m_impl(std::make_shared<Impl>()) {}
@@ -425,6 +444,7 @@ PrintedRelay::~PrintedRelay() { m_impl->stop(); }
 
 void PrintedRelay::start(const std::string& url, const std::string& key, Callbacks callbacks) { m_impl->start(url, key, std::move(callbacks)); }
 void PrintedRelay::stop() { m_impl->stop(); }
+bool PrintedRelay::send(std::string text) { return m_impl->send(std::move(text)); }
 void PrintedRelay::send_video(std::string frame, bool key) { m_impl->send_video(std::move(frame), key); }
 
 } // namespace Slic3r

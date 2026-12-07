@@ -1,5 +1,6 @@
 #pragma once
 
+#include "slic3r/Utils/PrintedNotify.hpp"
 #include "slic3r/Utils/PrintedRelay.hpp"
 
 #include <nlohmann/json.hpp>
@@ -80,6 +81,9 @@ private:
     void hold_line();
     void line_said(PrintedRelay::State state, const std::string& key);
     void link_printed(const std::string& link_id);
+    // Every few seconds while the line is up: what the printer is doing, for the phone's lock screen
+    // card and notifications (PrintedNotify decides what is worth sending).
+    void tell_phones();
 
     Changed        m_changed;
     std::string    m_token;
@@ -91,6 +95,10 @@ private:
     std::shared_ptr<wxTimer> m_timer;
     std::shared_ptr<wxTimer> m_hourly; // asks the relay again while the app stays open
     bool           m_started{false};
+
+    PrintedNotify            m_notify;
+    std::string              m_notify_kept;
+    std::shared_ptr<wxTimer> m_notify_timer;
 
     PrintedRelay        m_relay;
     std::string         m_line_key;                          // the key the line was dialled with; empty when it is not held

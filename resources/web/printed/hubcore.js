@@ -447,11 +447,12 @@
   function gettingReady(st) { return st === "PREPARE" || st === "SLICING"; }
   function countFilament(result, p, unused) {
     var pend = library && library.pending;
-    if (!pend || !Array.isArray(pend.uses)) return;
+    if (!pend || !Array.isArray(pend.uses)) return 0;
     var pct = Number(p.mc_percent);
     var share = result === "done" ? 1 : unused ? 0 : (isFinite(pct) ? Math.max(0, Math.min(100, pct)) / 100 : 0);
-    var items = library.items || [];
+    var items = library.items || [], total = 0;
     pend.uses.forEach(function (u) {
+      total += (u.grams || 0) * share;
       var item = items.filter(function (x) { return x.id === u.id; })[0];
       if (!item) return;
       var took = Math.round(u.grams * share * 10) / 10;
@@ -460,6 +461,7 @@
     });
     library.pending = null;
     saveLibrary();
+    return Math.round(total * 10) / 10;
   }
 
   // ---- hours and print history, counted while the app is connected --------
@@ -480,7 +482,7 @@
         stats.next_thumb = null;
         event = true;
       } else if (name && !cur.name) cur.name = name;
-    } else if (cur && (st === "FINISH" || st === "FAILED" || st === "IDLE")) {
+    } else if (cur && (st === "FINISH" || st === "FAILED" || st === "STOPPED" || st === "IDLE")) {
       var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
       stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "", plate: (cur.sent && cur.sent.plate) || 0 });
       stats.history = stats.history.slice(-40);
@@ -489,7 +491,7 @@
       stats.cur = null;
       event = true;
       // Stopped before it began printing: the percentage is still the last print's, and nothing was used.
-      countFilament(result, p, gettingReady(ls) && t - lt < 120);
+      stats.history[stats.history.length - 1].grams = countFilament(result, p, gettingReady(ls) && t - lt < 120);
     }
     statsRt.t = t; statsRt.state = st;
     if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
@@ -734,6 +736,62 @@
     return out;
   }
 
+  // ---- what the phone's lock screen is told -------------------------------
+  // One short line for a problem: what to do, in words that fit the card without wrapping.
+  var SHORT = {
+    "Spool is tangled or stuck": "Free the spool, then resume.", "Filament is not coming out": "Check the spool and the nozzle, then resume.",
+    "Filament is not feeding": "Check the spool and the nozzle.", "Filament is slipping": "Check that the spool turns freely.",
+    "Filament may have snapped": "Pull it out and load it again.", "Filament change problem": "The printer could not change filament.",
+    "Slot is empty": "Load a spool to carry on.", "Front door is open": "Close it, then resume the print.", "Top cover is open": "Put it back, then resume the print.",
+    "Side window is open": "Close it, then resume the print.", "Print head cover came off": "Put it back on, then resume the print.",
+    "The print may have failed": "Look at the camera, then resume or stop it.", "The print may have moved": "Look at the camera, then resume or stop it.",
+    "The power went out": "You can resume if it is still on the plate.", "Nozzle is clogged": "Clean it, or resume if it looks fine.",
+    "Check the nozzle and the plate": "Clean them, or resume if it looks fine.", "Something is on the plate": "Clear it, then resume the print.",
+    "Something is under the bed": "Take it out before printing.", "No plate on the bed": "Put the plate on straight, then resume.",
+    "A different plate is on the bed": "Change the plate, then resume.", "The print file is missing": "Check the printer's USB drive or card.",
+    "The printer is waiting for you": "It has a question about the filament.", "The printer has a note for you": "Its screen says what it needs.",
+    "The printer needs you": "Its screen says why.", "The printer needs a look": "Its screen says what is wrong.",
+    "Print stopped with an error": "The printer's screen says why.", "The printer reported a problem": "The printer's screen says what it is.",
+    "Bed or homing check failed": "Seat the plate and clear the bed.", "It is too hot inside": "Open the door or the top cover.",
+    "A fan is slow or stopped": "One of the printer's fans needs a look.", "Nozzle heating problem": "The nozzle is not holding its heat.",
+    "Bed heating problem": "The bed is not holding its heat.", "Movement problem": "Check that nothing blocks the head or bed.",
+    "First layer check problem": "Have a look at it yourself."
+  };
+  function shortAlert(list) {
+    if (!list.length) return null;
+    var title = list[0].title, same = list.filter(function (a) { return a.title === title; }), msg = SHORT[title] || "Open PRINT3D to see what to do.";
+    if (title === "Filament ran out") {
+      var slot = null;
+      same.forEach(function (a) { slot = slot || /^(Slot \w{1,3}|The (?:\w+ )?external spool) is empty/.exec(a.detail); });
+      msg = slot ? slot[0] + ". Load it, then resume." : "Load filament, then resume the print.";
+    }
+    // again: worth saying every time, not once an hour. (Named by its words: the printer may give it two codes.)
+    return { id: title, title: title, msg: msg, again: title === "Filament ran out" };
+  }
+  function card() {
+    var s = normalize();
+    if (!s.connected || s.age === null || s.age > 120) return { on: false };
+    var name = String(s.job || "").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "").trim() || "Your print";
+    var out = { on: true, key: s.task_id + "|" + name, mode: "idle", label: "", job: name, pct: Math.round(s.percent || 0), left: Math.round((s.remaining_min || 0) * 60),
+      layer: s.layer || 0, layers: s.total_layers || 0, msg: "", took: 0, grams: 0, bed: s.bed && isFinite(s.bed.temp) ? s.bed.temp : 0, alert: null };
+    var last = stats.history[stats.history.length - 1] || {};
+    if (["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(s.state) >= 0) {
+      out.alert = shortAlert(s.alerts.filter(function (a) { return a.level === "serious" || (s.state === "PAUSE" && a.level === "warning"); }));
+      if (s.state === "PAUSE" && out.alert) { out.mode = "needs"; out.label = "Needs you"; out.job = out.alert.title; out.msg = out.alert.msg; }
+      else if (s.state === "PAUSE") { out.mode = "paused"; out.label = "Paused"; }
+      else if (s.phase === "printing") { out.mode = "printing"; out.label = s.step_name && s.step !== 0 ? s.step_name : "Printing now"; }
+      else { out.mode = "ready"; out.label = s.step_name || "Getting ready"; }
+      return out;
+    }
+    var ended = { FINISH: "done", STOPPED: "stopped", FAILED: "failed" }[s.state];
+    if (!ended) ended = s.state === "IDLE" && last.end && now() - last.end < 600 ? last.result : "idle";
+    out.mode = ended; out.left = 0;
+    out.label = { done: "Print complete", stopped: "Stopped", failed: "Print failed" }[ended] || "";
+    if (ended === "done") { out.pct = 100; out.took = last.partial ? 0 : Math.round(last.seconds || 0); out.grams = Math.round(last.grams || 0); }
+    if (ended === "failed") { out.alert = shortAlert(s.alerts.filter(function (a) { return a.level === "serious"; })); if (out.alert) { out.job = out.alert.title; out.msg = out.alert.msg; } }
+    return out;
+  }
+
   // ---- commands -----------------------------------------------------------
   function publish(obj) {
     if (!env.publish) return false;
@@ -751,6 +809,7 @@
     method = String(method || "GET").toUpperCase();
     if (method === "GET") {
       if (path === "/api/state") return reply(200, normalize());
+      if (path === "/api/card") return reply(200, card());
       if (path === "/api/settings") {
         var s = JSON.parse(JSON.stringify(settings));
         s.printer_connected = !!meta.connected; s.configured = !!meta.configured;
