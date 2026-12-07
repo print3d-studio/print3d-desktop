@@ -36,7 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
-  var k2Mode = false, k2Me = "", k2ErrText = "";                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
+  var k2Mode = false, k2Me = "", k2ErrText = "", k2Tool = {};                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -880,7 +880,17 @@
       if (d.home === true) return gcode("G28");
       var axis = String(d.axis || "").toUpperCase(), dist = Number(d.dist);
       if (["X", "Y", "Z"].indexOf(axis) < 0 || !isFinite(dist) || dist === 0 || Math.abs(dist) > 50) return reply(400, { error: "bad move" });
-      // Klipper keeps the moves inside the printer's own limits, and refuses them before homing.
+      // Klipper refuses a move before homing or past the printer's limits, and the K2 then shows an error on
+      // its own screen. Catch both here and say so in the app instead.
+      var i = "XYZ".indexOf(axis), homed = String(k2Tool.homed_axes || "").toLowerCase();
+      if (typeof k2Tool.homed_axes === "string" && homed.indexOf(axis.toLowerCase()) < 0)
+        return reply(409, { error: "The printer needs to home first. Tap Home, then move it." });
+      var pos = (k2Tool.position || [])[i], lo = (k2Tool.axis_minimum || [])[i], hi = (k2Tool.axis_maximum || [])[i];
+      if (isFinite(pos) && isFinite(lo) && isFinite(hi)) {
+        var to = Math.max(lo, Math.min(hi, pos + dist));
+        if (Math.abs(to - pos) < 0.05) return reply(409, { error: "It can't go any further that way." });
+        dist = to - pos;
+      }
       return gcode("G91\nG1 " + axis + dist.toFixed(1) + " F" + (axis === "Z" ? 900 : 3000) + "\nG90");
     }
     if (path === "/api/filament") {
@@ -995,7 +1005,7 @@
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
-    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; data = k2Report(data.k2); raw = {}; k2Mode = true; }
+    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; k2Tool = isDict(data.k2.moon) && isDict(data.k2.moon.toolhead) ? data.k2.moon.toolhead : {}; data = k2Report(data.k2); raw = {}; k2Mode = true; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();

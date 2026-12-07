@@ -42,7 +42,8 @@ namespace {
 const char* const ASK_BOXES = "{\"method\":\"get\",\"params\":{\"boxsInfo\":1}}";
 // Moonraker's objects that hubcore.js reads (k2Report).
 const char* const MOON_QUERY = "/printer/objects/query?print_stats&display_status&extruder&heater_bed"
-                               "&temperature_sensor%20chamber_temp&output_pin%20LED&gcode_move&gcode_macro%20Qmode";
+                               "&temperature_sensor%20chamber_temp&output_pin%20LED&gcode_move&gcode_macro%20Qmode"
+                               "&toolhead=homed_axes,position,axis_minimum,axis_maximum";
 // What the websocket sends that is about the network or the owner, never passed on.
 bool private_key(const std::string& k)
 {
