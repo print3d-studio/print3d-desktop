@@ -304,13 +304,21 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null;
+  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0;
+  // The tag on the picture: "Live", or "Connection unstable" (amber) while the K2's video is losing
+  // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
+  function camTag(unstable) {
+    var t = document.getElementById("p3-cam-tag"); if (!t) return;
+    var want = unstable ? "Connection unstable" : "Live";
+    if (t.lastChild && t.lastChild.nodeValue === want) return;
+    t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
+  }
   function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
   function rtcStart() {
     rtcStop();
     var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
     if (!window.RTCPeerConnection || !v) { showCam("Connecting to camera"); return; }
-    rtcAt = Date.now(); rtcStage = "starting";
+    rtcAt = Date.now(); rtcStage = "starting"; rtcPrev = null; rtcBad = 0; rtcGood = 0; camTag(false);
     var pc;
     try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
     pc.addTransceiver("video", { direction: "recvonly" });
@@ -355,7 +363,16 @@
       // Falling behind: how long frames waited lately. Over a second, three checks running, start fresh (a second or two of black beats watching the past).
       rtc.getStats().then(function (r) {
         r.forEach(function (x) {
-          if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video" || !x.jitterBufferEmittedCount) return;
+          if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
+          // Since the last check: share of pieces lost, and pictures shown.
+          if (rtcPrev) {
+            var got = (x.packetsReceived || 0) - rtcPrev.rcv, lost = (x.packetsLost || 0) - rtcPrev.lost, shown = (x.framesDecoded || 0) - rtcPrev.dec;
+            var bad = (got + lost > 0 && lost / (got + lost) > 0.02) || shown < 2;
+            if (bad) { rtcBad++; rtcGood = 0; } else { rtcGood++; if (rtcGood >= 3) rtcBad = 0; }
+            camTag(rtcBad > 0);
+          }
+          rtcPrev = { rcv: x.packetsReceived || 0, lost: x.packetsLost || 0, dec: x.framesDecoded || 0 };
+          if (!x.jitterBufferEmittedCount) return;
           if (rtcJb && x.jitterBufferEmittedCount > rtcJb.n) rtcLag = (x.jitterBufferDelay - rtcJb.d) / (x.jitterBufferEmittedCount - rtcJb.n);
           rtcJb = { d: x.jitterBufferDelay, n: x.jitterBufferEmittedCount };
         });
