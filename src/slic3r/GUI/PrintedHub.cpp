@@ -271,15 +271,16 @@ void PrintedHub::connect()
     watch_camera();
     if (is_k2()) {
         m_link->stop();
-        m_k2->start(text_of(m_data, "host"));
+        const PrintedModel* model = printed_model(printer_model());
+        m_k2->start(text_of(m_data, "host"), model->usr_data, std::string(model->family) != "Ender-3V3");
         return;
     }
     m_k2->stop();
     m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
 }
 
-// The camera is the same printer on another port. Only the X2D sends video; the others send
-// pictures (PrintedCamera).
+// The camera is the same printer on another port. The X1, P2, H2 and X2D send video; the A1 and P1
+// send pictures (PrintedCamera).
 void PrintedHub::watch_camera()
 {
     const std::string host = text_of(m_data, "host");
@@ -295,7 +296,7 @@ void PrintedHub::watch_camera()
             m_data["cam_pin"] = pin;
             save();
         });
-    }, text_of(m_data, "model") != "x2d");
+    }, printed_model(printer_model()) == nullptr || printed_model(printer_model())->pictures);
 }
 
 // ---- more than one printer: one is live, the others are parked -------------------------
@@ -489,7 +490,15 @@ json PrintedHub::link_json() const
 
 json PrintedHub::info_json() const
 {
-    return {{"model", text_of(m_data, "model")},
+    // The printer the slicer is set to: right after the first-run setup, the one just picked there.
+    std::string prepare;
+    if (wxGetApp().preset_bundle != nullptr) {
+        const auto* pm = wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
+        if (const PrintedModel* m = pm != nullptr ? printed_model_named(pm->value) : nullptr; m != nullptr)
+            prepare = m->key;
+    }
+    return {{"prepare_model", prepare},
+            {"model", text_of(m_data, "model")},
             {"ams", m_data.value("ams", true)},
             {"host", text_of(m_data, "host")},
             {"camera", PrintedApi::get().camera_url()},
@@ -585,7 +594,7 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
         const std::string code = trimmed(text_of(data, "code"));
-        const bool        k2   = text_of(data, "model") == "k2";
+        const bool        k2   = printed_is_creality(text_of(data, "model"));
         if (host.empty() || (code.empty() && !k2))
             return;
         if (text_of(m_data, "host") != host) {
@@ -596,8 +605,8 @@ void PrintedHub::on_message(const std::string& text)
         m_data["host"] = host;
         m_data["code"] = code;
         if (k2)
-            m_data["model"] = "k2";
-        else if (text_of(m_data, "model") == "k2")
+            m_data["model"] = text_of(data, "model");
+        else if (is_k2())
             m_data.erase("model");
         save();
         m_state = "connecting";
@@ -916,7 +925,7 @@ bool PrintedHub::k2_live() const
     if (!is_k2() || wxGetApp().preset_bundle == nullptr)
         return false;
     const auto* pm = wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
-    return pm != nullptr && pm->value == "Creality K2";
+    return pm != nullptr && printed_model_named(pm->value) == printed_model(printer_model());
 }
 
 void PrintedHub::set_job(const json& job, const std::string& file)
@@ -1018,7 +1027,7 @@ void PrintedHub::start_k2_upload(const std::string& remote)
                 if (run != m_upload_run)
                     return;
                 m_k2_upload.reset();
-                broadcast({{"type", "send"}, {"state", "failed"}, {"error", "The K2 did not take the file (" + (status ? "HTTP " + std::to_string(status) : error) + ")."}});
+                broadcast({{"type", "send"}, {"state", "failed"}, {"error", "The printer did not take the file (" + (status ? "HTTP " + std::to_string(status) : error) + ")."}});
             });
         })
         .perform();

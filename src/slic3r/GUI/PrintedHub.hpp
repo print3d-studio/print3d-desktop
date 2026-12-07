@@ -1,5 +1,7 @@
 #pragma once
 
+#include "slic3r/Utils/PrintedModels.hpp"
+
 #include <wx/panel.h>
 
 #include <nlohmann/json.hpp>
@@ -81,7 +83,7 @@ public:
     // when the live printer changes (only the live printer can be told): refused unless forced.
     std::string switch_printer(const std::string& id, bool force);
     int         printer_limit() const;
-    // "x2d", "a1mini" or empty: the printer that was set up.
+    // A key from PrintedModels.hpp ("x2d", "k2" and so on) or empty: the printer that was set up.
     std::string printer_model() const;
     // The live printer is a Creality K2 and Prepare is set up for it: printed sends to it itself,
     // so the slicer's own buttons treat it like a Bambu printer (Print, not Export G-code).
@@ -148,7 +150,8 @@ private:
 
     std::unique_ptr<PrintedLink> m_link;
     std::unique_ptr<PrintedK2Link> m_k2;   // a Creality K2: read-only, no access code
-    bool is_k2() const { return printer_model() == "k2"; }
+    // The live printer is a Creality (the K2 and its relatives): PrintedK2Link, no access code.
+    bool is_k2() const { return printed_is_creality(printer_model()); }
     std::shared_ptr<PrintedUpload> m_upload;
     std::shared_ptr<Http>          m_k2_upload;  // a send to a K2 (HTTP to its port 80)
     void start_k2_upload(const std::string& remote);

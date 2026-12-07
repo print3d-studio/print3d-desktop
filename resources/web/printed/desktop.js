@@ -100,7 +100,7 @@
   function changeFilament(load, slot) {
     var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0" } };
-    var k2 = (window.P3DBridge.info() || {}).model === "k2";
+    var k2 = window.P3D_CREALITY((window.P3DBridge.info() || {}).model);
     if (k2) {
       // A K2 takes it on Creality's own socket: box 1 is the CFS, materialId its slot 0 to 3. The printer heats, cuts and purges by itself.
       if (isExt(slot) || !/^A[1-4]$/.test(slot)) return;
@@ -185,7 +185,7 @@
   // readouts go and the left one's are simply "Nozzle".
   function oneNozzle(s) {
     var info = window.P3DBridge ? window.P3DBridge.info() : null;
-    var one = (s.nozzles || []).length === 1 || (!(s.nozzles || []).length && info && info.model && info.model !== "x2d");
+    var one = (s.nozzles || []).length === 1 || (!(s.nozzles || []).length && info && info.model && !(window.P3D_MODELS[info.model] || {}).two);
     if (document.body.getAttribute("data-one-nozzle") === (one ? "1" : "0")) return;
     document.body.setAttribute("data-one-nozzle", one ? "1" : "0");
     // Marked once, hidden by a style rule: the page's own inline styles are never touched.
@@ -303,7 +303,23 @@
   function drawing() { return document.querySelector('section[aria-label="Printer view"]>div[style*="position: relative"]'); }
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
-  function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
+  // The K2 family does this, and newer K1 firmware says so (webrtcSupport).
+  function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.host && window.P3D_CREALITY(i.model) && (window.P3D_MODELS[i.model].rtc || (window.P3DHub && window.P3DHub.k2Rtc()))); }
+  // The other Crealitys send a run of pictures this page shows as it is (port 8080). On an Ender-3 V3
+  // and a K1 SE the camera is an extra that may not be there.
+  function isPicCam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.host && window.P3D_CREALITY(i.model) && !isK2Cam()); }
+  function picCheck() {
+    var img = document.getElementById("p3-cam-img");
+    if (img.naturalWidth > 0) {
+      showCam("");
+      var cb = document.getElementById("p3-cam"), shape = img.naturalWidth + " / " + img.naturalHeight;
+      if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
+    } else {
+      showCam(Date.now() - picSince > 12000 ? "No camera found on this printer" : "Connecting to the camera");
+      if (Date.now() - camSrcAt > 8000) camStart();
+    }
+  }
+  var picSince = 0;
   var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0, rtcStill = 0, rtcFrames = 0;
   // The tag on the picture: "Live", or "Connection unstable" (amber) while the K2's video is losing
   // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
@@ -397,6 +413,7 @@
     if (vid) vid.style.display = isK2Cam() ? "block" : "none";
     if (pic) pic.style.display = isK2Cam() ? "none" : "block";
     if (isK2Cam()) { rtcStart(); return; }
+    if (isPicCam()) { camSrcAt = Date.now(); pic.src = "http://" + window.P3DBridge.info().host + ":8080/?action=stream&t=" + camSrcAt; return; }
     var info = window.P3DBridge ? window.P3DBridge.info() : null, img = document.getElementById("p3-cam-img");
     if (!info || !info.camera || !img) return;
     camSrcAt = Date.now();
@@ -411,7 +428,7 @@
     if (d) d.style.display = on ? "none" : "";
     // Played once now, inside the click, so the page may play the K2's video when it arrives.
     if (on) { var vv = document.getElementById("p3-cam-vid"); if (vv && isK2Cam()) { try { vv.play().catch(function () {}); } catch (e) {} } }
-    if (on) { camLive = false; showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam()) window.P3DBridge.post("printed_camera"); }
+    if (on) { camLive = false; picSince = Date.now(); showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam() && !isPicCam()) window.P3DBridge.post("printed_camera"); }
     else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
   }
   function showCam(note) {
@@ -423,7 +440,7 @@
     var v = document.getElementById("p3-cam-vid"); if (v) v.style.visibility = note ? "hidden" : "visible";
   }
   window.P3DCamera = function (m) {
-    if (!live || isK2Cam()) return;
+    if (!live || isK2Cam() || isPicCam()) return;
     var img = document.getElementById("p3-cam-img");
     camLive = !!m.live;
     if (camLive && img.naturalWidth > 0) {
@@ -469,7 +486,7 @@
     }
     document.getElementById("p3-cam-full").addEventListener("click", function () { camFull(!box.classList.contains("full")); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") camFull(false); });
-    setInterval(function () { if (!live || !window.P3DBridge) return; if (isK2Cam()) rtcCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
+    setInterval(function () { if (!live || !window.P3DBridge) return; if (isK2Cam()) rtcCheck(); else if (isPicCam()) picCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
     // The app asks for Live View when the user chose to watch a print it has just started.
     window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   }
@@ -481,11 +498,21 @@
   // ---------- Connect Your Printer ----------
   var CSS = '#p3-connect{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:#050607;' +
     'background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%);font-family:Inter,sans-serif;color:#F4F5F5;overflow:auto}' +
-    '#p3-connect .box{margin:auto;min-height:0!important;width:520px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px!important;padding:14px 0}' +
+    '#p3-connect .box{margin:auto;min-height:0!important;width:600px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px!important;padding:14px 0}' +
     '#p3-connect .hero{font-family:Michroma,sans-serif;font-size:21px;letter-spacing:.06em;line-height:1.35}' +
     '#p3-connect .ld{font-size:14px;color:#A3A9AD;line-height:1.5;text-wrap:balance;max-width:460px}' +
     '#p3-connect .pick{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#5BE38A;margin-bottom:-4px}' +
-    '#p3-connect .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}' +
+    '#p3-connect .tiles{display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}' +
+    '#p3-connect[data-maker-on=bambu] .tiles[data-for=bambu],#p3-connect[data-maker-on=creality] .tiles[data-for=creality]{display:flex}' +
+    '#p3-connect .tiles .tile{position:relative;width:142px;flex-direction:column;gap:4px;padding:14px 8px 9px;font-size:13px}' +
+    '#p3-connect .tiles[data-for=bambu]{gap:7px}#p3-connect .tiles[data-for=bambu] .tile{width:94px;padding:16px 4px 7px;gap:2px;font-size:12px}#p3-connect .tiles[data-for=bambu] .tile svg{width:42px;height:42px}#p3-connect .tiles[data-for=bambu] .tile em{top:5px;right:5px;font-size:5.5px;padding:1px 4px 1px 5px}' +
+    '#p3-connect .tile em{position:absolute;top:7px;right:7px;font-style:normal;font-family:Michroma,sans-serif;font-size:6.5px;letter-spacing:.12em;text-transform:uppercase;color:#F5B759;border:1px solid rgba(245,183,89,.45);border-radius:999px;padding:2px 5px 2px 6px}' +
+    '#p3-connect .mk{display:flex;gap:14px;justify-content:center;margin-top:8px}#p3-connect .mk .tile{width:222px;flex-direction:column;padding:20px 16px 18px;gap:12px;font-size:16px}#p3-connect .mk .tile svg{width:128px;height:128px}' +
+    '#p3-connect .mk .tile:hover,#p3-connect .tiles .tile:hover{border-color:rgba(255,255,255,0.3)}' +
+    '#p3-connect .tile,#p3-connect .hs{box-sizing:border-box}#p3-connect .pv-heat{opacity:1!important}' +
+    '#p3-connect .more{font-size:13.5px;color:#FF9A4D;margin:4px 0 8px}' +
+    '#p3-connect .net{font-size:12.5px;color:#A3A9AD;line-height:1.45;text-wrap:balance;max-width:470px}#p3-connect.pickonly .net{display:none}' +
+    '#p3-rest{width:100%;display:flex;flex-direction:column;align-items:center;gap:11px}#p3-tiles{width:100%}' +
     '#p3-connect .tile{border-radius:16px;padding:10px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600}' +
     '#p3-connect .tile svg{width:54px;height:54px}' +
     '#p3-connect .tile.on{border-color:rgba(91,227,138,0.75);background:rgba(91,227,138,0.07)}' +
@@ -515,19 +542,17 @@
     '#p3-connect .look{font-size:13px;color:#A3A9AD;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,0.28);text-wrap:balance}' +
     '#p3-connect .alt{font-size:13px;color:#5BE38A;cursor:pointer;margin-top:-4px}' +
     '#p3-connect .alt:empty{display:none}';
-  var MODELS = [["x2d", "Bambu Lab X2D"], ["a1mini", "Bambu Lab A1 mini"], ["k2", "Creality K2"]];
-  // The maker's model codes, as a printer gives them when it announces itself on the network.
-  // [printed's model or "" when this version does not work with it yet, name to show].
-  var CODES = { "N6": ["x2d", "X2D"], "N1": ["a1mini", "A1 mini"], "N2S": ["", "A1"], "C11": ["", "P1P"], "C12": ["", "P1S"], "C13": ["", "X1E"],
-    "3DPrinter-X1-Carbon": ["", "X1 Carbon"], "3DPrinter-X1": ["", "X1"], "O1D": ["", "H2D"], "O1S": ["", "H2S"], "N7": ["", "P2S"] };
-  var ov = null, model = "", busy = false, everConnected = false, pickOnly = false;
+  // Which of our models a printer is, from the code it announces itself with: [key, name to show].
+  var CODES = {};
+  Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [k, window.P3D_MODELS[k].name]; }); });
+  var ov = null, model = "", maker = "", guessed = false, busy = false, everConnected = false, pickOnly = false;
   // Printers heard on the network, the one picked (its serial), and whether the address is being typed.
   var found = [], picked = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
   function g(id) { return document.getElementById(id); }
   // Tell the app which printer it is, then load the page again so it draws that printer. The
   // pause lets the message reach the app before the page goes away.
   function finish() {
-    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" || model === "k2" }) })
+    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: !!(window.P3D_MODELS[model] || {}).ams }) })
       .then(function () { setTimeout(function () { location.reload(); }, 500); });
   }
   function chosen() { for (var i = 0; i < found.length; i++) if (found[i].serial === picked) return found[i]; return null; }
@@ -535,23 +560,36 @@
 
   function buildConnect() {
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
-    var tiles = MODELS.map(function (m) { return '<div role="button" class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
+    var pics = window.P3D_PRINTERS || {};
+    function list(mk) {
+      return '<div class="tiles" data-for="' + mk + '">' + Object.keys(window.P3D_MODELS).filter(function (k) { return window.P3D_MODELS[k].maker === mk && !window.P3D_MODELS[k].soon; })
+        .map(function (k) { return '<div role="button" tabindex="0" class="tile" data-model="' + k + '"><em>Beta</em>' + (pics[k] || "") + '<span>' + window.P3D_MODELS[k].name + '</span></div>'; }).join("") + '</div>';
+    }
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
+      '<div class="mk" id="p3-makers"><div role="button" tabindex="0" class="tile" data-maker="bambu">' + (pics.x2d || "") + '<span>Bambu Lab</span></div>' +
+      '<div role="button" tabindex="0" class="tile" data-maker="creality">' + (pics.k2 || "") + '<span>Creality</span></div></div>' +
+      '<div class="more" id="p3-more">More brands coming soon.</div>' +
+      '<div id="p3-rest">' +
+      '<div class="pick" id="p3-tl">Which printer is it?</div><div id="p3-tiles">' + list("bambu") + list("creality") + '</div>' +
       '<div class="hs"><b>1</b><span id="p3-s1"></span></div>' +
       '<div class="hs"><b>2</b><span id="p3-s2"></span></div>' +
       '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +
       '<div class="found" id="p3-found"></div>' +
-      '<div class="pick" id="p3-tl">Which printer is it?</div><div class="tiles" id="p3-tiles">' + tiles + '</div>' +
       '<div class="hs" id="p3-s4"><b>4</b>Enter your access code</div>' +
       '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
       '<label id="p3-cl">Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
       '<div class="warn" id="p3-warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
+      '<div class="net" id="p3-net">The printer and this computer must be on the same network. Guest, office and apartment Wi-Fi often keeps devices apart.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
-      '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
+      '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
+      '<div role="button" tabindex="0" class="alt" id="p3-other">Choose another maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
+      var mk = e.target.closest("[data-maker]");
+      if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; error(""); refresh(); return; }
+      if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
@@ -585,16 +623,26 @@
     if (!found.length && waited && !manualByUser) manual = true;
   }
   // A Creality K2 needs no access code and does not announce itself: its address is typed.
-  function isK2() { return model === "k2"; }
+  function isK2() { return maker === "creality"; }
   function refresh() {
+    // Straight after the first-run setup the slicer is already on the printer picked there: start from it.
+    var inf = window.P3DBridge.info() || {}, pre = window.P3D_MODELS[inf.prepare_model];
+    if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; }
+    if (inf.prepare_model !== undefined) guessed = true;
+    if (model && !pickOnly && window.P3D_MODELS[model]) maker = window.P3D_MODELS[model].maker;
+    ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
+    g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
+    g("p3-rest").style.display = maker || pickOnly ? "" : "none";
+    g("p3-other").style.display = maker && !pickOnly && !busy ? "" : "none";
+    ov.setAttribute("data-maker-on", pickOnly ? "bambu" : maker);
     if (isK2() && !pickOnly) manual = true;
-    if (!pickOnly) drawFound();
+    if (!pickOnly && maker === "bambu") drawFound();
     var c = chosen(), k = c ? known(c) : null;
     var needModel = pickOnly || manual || (c && !k);
-    var all = ov.querySelectorAll(".tile"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model);
+    var all = ov.querySelectorAll(".tile[data-model]"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model);
     g("p3-tl").style.display = needModel && !pickOnly ? "" : "none";
     g("p3-tiles").style.display = needModel ? "" : "none";
-    g("p3-found").style.display = pickOnly ? "none" : "";
+    g("p3-found").style.display = pickOnly || isK2() ? "none" : "";
     g("p3-hl").style.display = manual ? "" : "none";
     g("p3-row").classList.toggle("one", !manual || isK2());
     g("p3-alt").style.display = pickOnly ? "none" : "";
@@ -670,13 +718,12 @@
       error(link.error);
       // The saved printer: its address is known, so show it typed in.
       if (info && info.host && !picked && !g("p3-host").value) { g("p3-host").value = info.host; manual = true; manualByUser = true; }
-      if (info && info.model) model = info.model;
+      if (info && info.model) { model = info.model; maker = (window.P3D_MODELS[model] || {}).maker || maker; }
       refresh();
     }
     // Connected, but the app does not know which printer it is (an earlier setup was cut short).
     pickOnly = !show && link.configured && link.state === "connected" && !(info && info.model);
     ov.classList.toggle("pickonly", pickOnly);
-    ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : "CONNECT YOUR PRINTER";
     g("p3-go").textContent = pickOnly ? "Continue" : "Connect";
     ov.style.display = (show || pickOnly) ? "flex" : "none";
     looking(show && !pickOnly);

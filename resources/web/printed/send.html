@@ -143,7 +143,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   "use strict";
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-  var MODEL = {x2d:"X2D", a1mini:"A1 mini"};
+  var MODEL = {}; Object.keys(window.P3D_MODELS).forEach(function(k){ MODEL[k] = P3D_MODELS[k].name; });
   var CHECK = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>';
   var CROSS = '<svg class="ic" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
   var job = null, view = "review", picks = {}, touched = {}, lastRows = "", started = false, autoTicks = 0, autoDone = false;

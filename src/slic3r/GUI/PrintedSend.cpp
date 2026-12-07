@@ -123,21 +123,11 @@ double number_at(const DynamicPrintConfig& cfg, const char* key, size_t idx)
     return opt != nullptr && idx < opt->values.size() ? opt->values[idx] : 0.0;
 }
 
-// "x2d" / "a1mini" for the printers printed knows; empty for any other.
+// printed's own key for a printer it knows ("x2d", "k2"); empty for any other.
 std::string model_key(const std::string& printer_model)
 {
-    std::string m;
-    for (const char c : printer_model)
-        if (c != ' ')
-            m += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (m.find("x2d") != std::string::npos)
-        return "x2d";
-    if (m.find("a1mini") != std::string::npos)
-        return "a1mini";
-    // Creality's K2 only, not the K2 Plus, Pro or SE.
-    if (m.size() >= 2 && m.compare(m.size() - 2, 2, "k2") == 0)
-        return "k2";
-    return {};
+    const PrintedModel* m = printed_model_named(printer_model);
+    return m != nullptr ? m->key : std::string();
 }
 
 // The build plate in the words on the plate itself.
@@ -295,7 +285,7 @@ void printed_send_plate(Plater* plater, int plate_idx)
         }
         // A K2 takes the G-code slicing already wrote; send_gcode would open the slicer's own
         // "Send G-code to printer host" window for a printer that is not Bambu's.
-        const bool k2_plate = model_key(printed_plate_json(plater).value("printer_model", std::string())) == "k2";
+        const bool k2_plate = printed_is_creality(model_key(printed_plate_json(plater).value("printer_model", std::string())));
         // Pack the sliced plate the way it is sent to a printer (gcode and its settings, no model).
         if (!k2_plate && plater->send_gcode(plate_idx, nullptr) < 0) {
             show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
@@ -305,7 +295,7 @@ void printed_send_plate(Plater* plater, int plate_idx)
         if (plate == nullptr)
             return;
         // A K2 takes the plain G-code; Bambu printers the packed .gcode.3mf made above.
-        const bool k2 = model_key(printed_plate_json(plater).value("printer_model", std::string())) == "k2";
+        const bool k2 = printed_is_creality(model_key(printed_plate_json(plater).value("printer_model", std::string())));
         fs::path file(plate->get_tmp_gcode_path());
         if (!k2)
             file.replace_extension("3mf");

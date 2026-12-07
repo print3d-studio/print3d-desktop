@@ -70,10 +70,12 @@ public:
         });
     }
 
-    void start(std::string host)
+    void start(std::string host, bool usr_data, bool self_test)
     {
-        asio::post(m_io, [self = shared_from_this(), host = std::move(host)]() mutable {
-            self->m_host    = std::move(host);
+        asio::post(m_io, [self = shared_from_this(), host = std::move(host), usr_data, self_test]() mutable {
+            self->m_host      = std::move(host);
+            self->m_usr_data  = usr_data;
+            self->m_self_test = self_test;
             self->m_wanted  = true;
             self->m_attempt = 0;
             self->m_ws_seen = self->m_moon = self->m_boxes = json::object();
@@ -96,11 +98,14 @@ public:
             // a plain start from what is loaded.
             if (j["k2"].contains("print") && j["k2"]["print"].is_object()) {
                 const json&       pr   = j["k2"]["print"];
-                const std::string path = pr.value("gcode", std::string());
+                // The page names the file as it lies on a K2; the folder is this model's own.
+                std::string       path = pr.value("gcode", std::string());
                 const std::string dir  = "/mnt/UDISK/printer_data/gcodes/";
                 if (path.size() <= dir.size() || path.compare(0, dir.size(), dir) != 0 || path.find("..") != std::string::npos ||
                     path.find('/', dir.size()) != std::string::npos)
                     return;
+                if (self->m_usr_data)
+                    path = "/usr/data/printer_data/gcodes/" + path.substr(dir.size());
                 json list = json::array();
                 if (pr.contains("list") && pr["list"].is_array())
                     for (const json& it : pr["list"])
@@ -110,14 +115,18 @@ public:
                 if (!list.empty()) {
                     self->write(json{{"method", "set"}, {"params", {{"colorMatch", {{"path", path}, {"list", list}}}}}}.dump());
                     self->write(json{{"method", "set"}, {"params", {{"multiColorPrint", {{"gcode", path}, {"enableSelfTest", 0}}}}}}.dump());
-                } else
-                    self->write(json{{"method", "set"}, {"params", {{"opGcodeFile", "printprt:" + path}, {"enableSelfTest", 0}}}}.dump());
+                } else {
+                    json params = {{"opGcodeFile", "printprt:" + path}};
+                    if (self->m_self_test)
+                        params["enableSelfTest"] = 0;
+                    self->write(json{{"method", "set"}, {"params", params}}.dump());
+                }
                 return;
             }
             // A setting on Creality's own socket, the way its app sends it: only these few.
             if (j["k2"].contains("set") && j["k2"]["set"].is_object() && j["k2"]["set"].size() == 1) {
                 const std::string key = j["k2"]["set"].begin().key();
-                if (key == "pause" || key == "stop" || key == "feedInOrOut" || key == "lightSw")
+                if (key == "pause" || key == "stop" || key == "feedInOrOut" || key == "lightSw" || key == "setFeedratePct")
                     self->write(json{{"method", "set"}, {"params", j["k2"]["set"]}}.dump());
                 return;
             }
@@ -212,7 +221,7 @@ private:
                             return;
                         if (ec) {
                             self->fail(ec == asio::error::connection_refused ?
-                                "The printer refused the connection. Check that this is a Creality K2." :
+                                "The printer refused the connection. Check that this is a Creality printer." :
                                 "Can't reach that address. Check the numbers, and that this computer is on the same network as the printer.");
                             return;
                         }
@@ -444,6 +453,7 @@ private:
     json        m_ws_seen = json::object(), m_moon = json::object(), m_boxes = json::object();
     std::string m_host, m_serial, m_error, m_me;
     State       m_state{State::Idle};
+    bool        m_usr_data{false}, m_self_test{true};
     int         m_attempt{0}, m_generation{0}, m_ticks{0};
     std::chrono::steady_clock::time_point m_last_in;
 };
@@ -462,7 +472,7 @@ PrintedK2Link::PrintedK2Link(Callbacks callbacks) : m_impl(std::make_shared<Impl
 
 PrintedK2Link::~PrintedK2Link() { m_impl->quit(); }
 
-void PrintedK2Link::start(const std::string& host) { m_impl->start(host); }
+void PrintedK2Link::start(const std::string& host, bool usr_data, bool self_test) { m_impl->start(host, usr_data, self_test); }
 
 void PrintedK2Link::stop() { m_impl->stop(); }
 

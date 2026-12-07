@@ -21,6 +21,7 @@
 #include <cctype>
 #include <map>
 #include <set>
+#include <sstream>
 #include <cstdlib>
 #include <exception>
 #include <vector>
@@ -439,8 +440,10 @@ void printed_easy_message(const json& data)
             Tab*          tab    = wxGetApp().get_tab(Preset::TYPE_PRINTER);
             Plater*       p      = plater();
             PresetBundle& bundle = *wxGetApp().preset_bundle;
-            // A model matches when its name ends with the key: "k2" is the K2, not the K2 Plus.
-            auto is_model = [](const std::string& m, const std::string& key) { return m.size() >= key.size() && m.compare(m.size() - key.size(), key.size(), key) == 0; };
+            // By the model's whole name (PrintedModels.hpp): "k2" is the K2, not the K2 Plus.
+            auto is_model = [](const std::string& m, const std::string& key) { const PrintedModel* known = printed_model_named(m); return known != nullptr && key == known->key; };
+            const PrintedModel* wanted = printed_model(value);
+            const bool          creality = wanted != nullptr && wanted->creality;
             auto model_of = [](const Preset& preset) {
                 const auto* opt = preset.config.option<ConfigOptionString>("printer_model");
                 std::string m;
@@ -461,9 +464,9 @@ void printed_easy_message(const json& data)
                     return std::string();
                 };
                 std::string pick = find_pick(true);
-                // A Creality K2 and the slicer never had a Creality printer: Creality's profiles are not
+                // A Creality printer and the slicer never had a Creality printer: Creality's profiles are not
                 // loaded at all, so they are switched on by name (their vendor and model, as Creality.json names them).
-                const bool k2_new = pick.empty() && find_pick(false).empty() && value == "k2" && bundle.vendors.count("Creality") == 0;
+                const bool k2_new = pick.empty() && find_pick(false).empty() && creality && bundle.vendors.count("Creality") == 0;
                 if (pick.empty() && (k2_new || !find_pick(false).empty())) {
                     // The slicer knows this model but it was never switched on (only the first
                     // printer's model is, at setup): switch it on with every nozzle size, and
@@ -486,8 +489,9 @@ void printed_easy_message(const json& data)
                         }
                     if (model_id.empty() && k2_new) {
                         vendor_id = "Creality";
-                        model_id  = "Creality K2";
-                        for (const char* v : {"0.2", "0.4", "0.6", "0.8"})
+                        model_id  = wanted->name;
+                        std::stringstream sizes(wanted->nozzles);
+                        for (std::string v; std::getline(sizes, v, ';');)
                             vendors[vendor_id][model_id].insert(v);
                     }
                     if (!model_id.empty()) {
@@ -497,18 +501,23 @@ void printed_easy_message(const json& data)
                         for (const auto& [name, on] : filaments)
                             if (const Preset* f = bundle.filaments.find_preset(name, false); f != nullptr && !f->alias.empty())
                                 kinds.insert(f->alias);
-                        if (k2_new)
-                            for (const char* f : {"Generic PLA @Creality K2-all", "Generic PLA Matte @Creality K2-all", "Generic PLA Silk @Creality K2-all",
-                                                  "Generic PLA High Speed @Creality K2-all", "Generic PETG @Creality K2-all", "Generic ABS @Creality K2-all",
-                                                  "Generic ASA @Creality K2-all"})
-                                filaments[f] = "true";
-                        const std::string tag = value == "a1mini" ? "@BBL A1M" : std::string();
-                        if (!tag.empty())
+                        // A Creality's own everyday filaments, named after its family.
+                        if (creality)
+                            for (const char* f : {"Generic PLA", "Generic PLA Matte", "Generic PLA Silk", "Generic PLA High Speed", "Generic PETG", "Generic ABS", "Generic ASA"})
+                                filaments[std::string(f) + " @Creality " + wanted->family + "-all"] = "true";
+                        // A Bambu printer: the same kinds of filament as before, in the versions made for
+                        // this model ("Bambu PLA Basic @BBL A1M" for the A1 mini).
+                        else if (wanted != nullptr) {
+                            const std::string printer = std::string(wanted->name) + " 0.4 nozzle";
                             for (size_t i = 0; i < bundle.filaments.size(); ++i) {
                                 const Preset& f = bundle.filaments.preset(i);
-                                if (f.is_system && kinds.count(f.alias) > 0 && f.name.find(tag) != std::string::npos)
+                                if (!f.is_system || kinds.count(f.alias) == 0)
+                                    continue;
+                                const auto* fits = f.config.option<ConfigOptionStrings>("compatible_printers");
+                                if (fits != nullptr && std::find(fits->values.begin(), fits->values.end(), printer) != fits->values.end())
                                     filaments[f.name] = "true";
                             }
+                        }
                         printed_easy_before_switch();
                         if (bundle.apply_vendor_config(vendors, filaments, cfg, true, model_id, "0.4"))
                             wxGetApp().load_current_presets();

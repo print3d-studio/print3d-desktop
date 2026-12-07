@@ -169,7 +169,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   "use strict";
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-  var MODEL = {x2d:"Bambu Lab X2D", a1mini:"Bambu Lab A1 mini"};
+  var MODEL = {}; Object.keys(window.P3D_MODELS).forEach(function(k){ MODEL[k] = P3D_FULL(k); });
   var GROUPS = ["look","speed","strong","supports"];
   var choice = { look: "balanced", speed: "balanced", strong: "balanced", supports: "off", plate: "", slot: null }, last = "", lastSet = 0, lastColourFix = 0;
   function safe(c){ return /^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : "#3a3d40"; }

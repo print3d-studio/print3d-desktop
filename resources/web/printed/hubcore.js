@@ -36,7 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
-  var k2Mode = false, k2Me = "", k2ErrText = "", k2Tool = {};                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
+  var k2Mode = false, k2Me = "", k2ErrText = "", k2Tool = {}, k2Moon = false, k2Rtc = false;                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -147,7 +147,7 @@
     if (mod === "07" && (unit === 0xFE || unit === 0xFF)) where = "The " + (twoNozzles ? (unit === 0xFE ? "left " : "right ") : "") + "external spool";
     if (mod === "C2") {
       var n = parseInt(w[2] + w[3], 16);
-      return { title: "The K2 reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
+      return { title: "The printer reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
     }
     if (w.length === 2) {
       if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
@@ -867,16 +867,20 @@
       // Through Creality's own socket, as its app does, so the printer's screen agrees.
       return set(act === "pause" ? { pause: 1 } : act === "resume" ? { pause: 0 } : { stop: 1 });
     }
+    // No Moonraker (most K1 and Ender-3 V3 printers): only what Creality's own socket takes.
+    if (path === "/api/light" && !k2Moon) return set({ lightSw: d.on ? 1 : 0 });
     if (path === "/api/light") return gcode("SET_PIN PIN=LED VALUE=" + (d.on ? 1 : 0));
     if (path === "/api/speed") {
       var level = parseInt(d.level, 10);
       if (!K2_SPEED[level]) return reply(400, { error: "speed must be 1 to 4" });
       if (level === 4 && settings.hide_ludicrous) return reply(400, { error: "Ultrafast is switched off in Settings" });
-      if (state !== "RUNNING" && state !== "PAUSE") return reply(409, { error: "The K2 takes a speed only while it prints." });
+      if (state !== "RUNNING" && state !== "PAUSE") return reply(409, { error: "This printer takes a speed only while it prints." });
+      if (!k2Moon) return set({ setFeedratePct: { 1: 50, 2: 75, 3: 100, 4: 125 }[level] });
       return gcode(K2_SPEED[level]);
     }
     if (path === "/api/move") {
       if (busy) return reply(409, { error: "The printer is busy, so it can't be moved by hand right now" });
+      if (!k2Moon) return reply(409, { error: "Move this printer from its own screen for now." });
       if (d.home === true) return gcode("G28");
       var axis = String(d.axis || "").toUpperCase(), dist = Number(d.dist);
       if (["X", "Y", "Z"].indexOf(axis) < 0 || !isFinite(dist) || dist === 0 || Math.abs(dist) > 50) return reply(400, { error: "bad move" });
@@ -896,7 +900,7 @@
     if (path === "/api/filament") {
       if (busy) return reply(409, { error: "Load and Unload are locked while it prints." });
       var fd = String(d["do"] || ""), fm = /^A([1-4])$/.exec(String(d.slot || ""));
-      if (fd !== "load" && fd !== "unload") return reply(409, { error: "The K2 handles that on its own screen." });
+      if (fd !== "load" && fd !== "unload") return reply(409, { error: "The printer handles that on its own screen." });
       if (!fm) return reply(400, { error: "Which slot?" });
       // boxId 1 is the CFS; materialId its slot, 0 to 3. The printer heats, cuts and purges by itself.
       return set({ feedInOrOut: { boxId: 1, materialId: parseInt(fm[1], 10) - 1, isFeed: fd === "load" ? 1 : 0 } });
@@ -942,7 +946,7 @@
       command: "push_status",
       gcode_state: K2_STATE[ps.state] || "UNKNOWN",
       subtask_name: String(ps.filename || ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, ""),
-      mc_percent: Math.round(pick(isDict(mr.display_status) ? mr.display_status.progress * 100 : undefined, k2Num(ws.printProgress)) || 0),
+      mc_percent: Math.round(pick(isDict(mr.display_status) ? mr.display_status.progress * 100 : undefined, pick(k2Num(ws.printProgress), k2Num(ws.dProgress))) || 0),
       mc_remaining_time: ws.printLeftTime > 0 ? Math.round(ws.printLeftTime / 60) : 0,
       layer_num: pick(info.current_layer, k2Num(ws.layer)) || 0, total_layer_num: pick(info.total_layer, k2Num(ws.TotalLayer)) || 0,
       nozzle_temper: pick(ex.temperature, k2Num(ws.nozzleTemp)), nozzle_target_temper: pick(ex.target, k2Num(ws.targetNozzleTemp)),
@@ -963,7 +967,10 @@
     // Fans, as percentages (hubcore takes anything over 15 as a percentage already; 1 to 15 would be read as Bambu's steps).
     var fpc = function (v) { v = k2Num(v); return v === undefined ? undefined : v > 0 && v <= 15 ? 16 : v; };
     p.cooling_fan_speed = fpc(ws.modelFanPct); p.big_fan1_speed = fpc(ws.auxiliaryFanPct); p.big_fan2_speed = fpc(ws.caseFanPct);
-    if (!ps.state && ws.state !== undefined) p.gcode_state = ws.state === 0 ? "IDLE" : "UNKNOWN";
+    // Without Moonraker, Creality's own state: 0 idle, 1 printing, 2 done, 4 stopped, 5 paused (7 and 9 are moments in between).
+    if (!ps.state && ws.state !== undefined) p.gcode_state = { 0: "IDLE", 1: "RUNNING", 2: "FINISH", 4: "STOPPED", 5: "PAUSE", 7: "RUNNING", 9: "RUNNING" }[Number(ws.state)] || "UNKNOWN";
+    var fr = k2Num(ws.curFeedratePct);
+    if (p.spd_lvl === undefined && fr > 0) p.spd_lvl = fr <= 60 ? 1 : fr <= 85 ? 2 : fr <= 110 ? 3 : 4;
     // Before the file itself starts (heating, levelling, the purge line) Klipper still says
     // "standby" or "complete" from the last job; Creality's own state 1 says it is printing.
     if (Number(ws.state) === 1 && (p.gcode_state === "IDLE" || p.gcode_state === "FINISH" || p.gcode_state === "UNKNOWN")) {
@@ -1005,7 +1012,7 @@
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
-    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; k2Tool = isDict(data.k2.moon) && isDict(data.k2.moon.toolhead) ? data.k2.moon.toolhead : {}; data = k2Report(data.k2); raw = {}; k2Mode = true; }
+    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; k2Tool = isDict(data.k2.moon) && isDict(data.k2.moon.toolhead) ? data.k2.moon.toolhead : {}; k2Moon = isDict(data.k2.moon) && Object.keys(data.k2.moon).length > 0; k2Rtc = isDict(data.k2.ws) && Number(data.k2.ws.webrtcSupport) === 1; data = k2Report(data.k2); raw = {}; k2Mode = true; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();
@@ -1015,11 +1022,11 @@
     if (!m) return;
     ["connected", "configured"].forEach(function (k) { if (typeof m[k] === "boolean") meta[k] = m[k]; });
     if (typeof m.error === "string") meta.error = m.error;
-    if (m.reset) { raw = {}; meta.last_msg = 0; k2Mode = false; }
+    if (m.reset) { raw = {}; meta.last_msg = 0; k2Mode = k2Moon = k2Rtc = false; }
   }
   // Sent once when the connection opens: ask the printer for its full status.
   function hello() { return JSON.stringify({ pushing: { sequence_id: "0", command: "pushall" } }); }
 
   loadAll();
-  root.P3DHub = { k2Report: k2Report, k2Local: function () { return k2Me; }, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
+  root.P3DHub = { k2Report: k2Report, k2Rtc: function () { return k2Rtc; }, k2Local: function () { return k2Me; }, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -71,12 +71,19 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 .rules li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.4;color:#D0D4D7}
 .rules .ck{flex:none;fill:none;stroke:#5BE38A;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-top:-1px}
 .okbox+.okbox{margin-top:0!important}
-#sagree .okbox{margin:0;width:100%}#sagree .rules{padding:16px 0 6px;border-top:1px solid var(--hl)}</style>
+#sagree .okbox{margin:0;width:100%}#sagree .rules{padding:16px 0 6px;border-top:1px solid var(--hl)}
+.tile{position:relative}
+.more{font-size:14px;color:#FF9A4D;margin:2px 0}.tiles.makers{grid-template-columns:1fr 1fr;width:460px;gap:14px}.tiles.makers .tile{padding:20px 16px 18px;gap:12px}.tiles.makers .tile img{width:128px;height:128px}.tiles.makers .tile b{font-size:16px}
+.tiles.three{grid-template-columns:repeat(3,1fr);width:540px}.tiles.three .tile{padding-top:34px}.tiles.three .tile img{width:104px;height:104px}
+.tile em{position:absolute;top:10px;right:10px;font-style:normal;font-family:Michroma;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:#F5B759;border:1px solid rgba(245,183,89,.45);border-radius:999px;padding:3px 7px 3px 8px}
+[data-for]{display:none!important}body.bambu .tiles[data-for=bambu]{display:flex!important;flex-wrap:wrap;justify-content:center}.tiles[data-for] .tile{width:152px;padding-top:22px}.tiles[data-for] .tile em{top:8px;right:8px;font-size:7px;padding:2px 6px}body.creality .tiles[data-for=creality]{display:flex!important;flex-wrap:wrap;justify-content:center}.fine.beta{margin-top:0}
+#scre .need{width:auto}#scre .need span{white-space:nowrap}#s3 .warn,#scre .warn{margin:8px 0 6px}#s3 .pair{margin-top:0}#s3 .warn p,#scre .warn p{text-wrap:balance}
+</style>
 </head>
 <body>
 
 <div class="stage on" id="s1">
-  <div class="bars"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="bars"></div>
   <div class="box welcome">
     <img class="wlogo" src="launch-logo.png" alt="PRINT3D">
     <div class="wtag">Your all-in-one 3D printing studio.</div>
@@ -87,43 +94,68 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 
 <div class="stage" id="sagree">
   <div class="back" data-go="s1"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 1 OF 6</div>
+    <div class="stag"></div>
     <div class="hero">PRINT RESPONSIBLY</div><div class="ld">Before you connect a printer, read these.</div><div style="max-width:470px;width:100%"><ul class="rules"><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Follow your printer maker's safety instructions.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Never leave a running printer unattended.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Check every model, setting and AI suggestion before you print.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Watching remotely, alerts and AI don't replace being there.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>You're responsible for what you print and how it's used.</span></li></ul></div><label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I'm 18 or older, I've read and agree to the <a target="_blank" href="https://print3d.studio/terms/">Terms of Service and Software License Agreement</a>, and I accept the risks of running my 3D printer.</span></label><label class="okbox" id="okbox2"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I've been given the PRINT3D <a target="_blank" href="https://print3d.studio/privacy/">Privacy Policy</a>.</span></label><div class="go off" id="agreego">I Understand &amp; Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
-<div class="stage" id="s2">
+<div class="stage" id="smaker">
   <div class="back" data-go="sagree"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 2 OF 6</div>
+    <div class="stag"></div>
+    <div class="hero">WHO MADE YOUR PRINTER?</div>
+    <div class="ld">Each maker connects its own way. You can add more printers later.</div>
+    <div class="tiles makers">
+      <div class="tile" data-maker="bambu"><img src="x2d.svg" alt=""><b>Bambu Lab</b></div>
+      <div class="tile" data-maker="creality"><img src="k2.svg" alt=""><b>Creality</b></div>
+    </div>
+    <div class="more">More brands coming soon.</div>
+    <div class="go off" id="makergo">Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<div class="stage" id="s2">
+  <div class="back" data-go="smaker"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"></div>
+  <div class="box">
+    <div class="stag"></div>
     <div class="hero">YOUR PRINTER</div>
     <div class="ld">Which one do you have? Pick more than one if you own more.</div>
-    <div class="tiles">
-      <div class="tile" data-model="Bambu Lab A1 mini"><img src="a1mini.svg" alt=""><b>A1 mini</b></div>
-      <div class="tile" data-model="Bambu Lab A1"><img src="a1.svg" alt=""><b>A1</b></div>
-      <div class="tile" data-model="Bambu Lab P1P"><img src="p1p.svg" alt=""><b>P1P</b></div>
-      <div class="tile" data-model="Bambu Lab P1S"><img src="p1s.svg" alt=""><b>P1S</b></div>
-      <div class="tile" data-model="Bambu Lab P2S"><img src="p2s.svg" alt=""><b>P2S</b></div>
-      <div class="tile" data-model="Bambu Lab X1 Carbon"><img src="x1c.svg" alt=""><b>X1C</b></div>
-      <div class="tile" data-model="Bambu Lab X1E"><img src="x1e.svg" alt=""><b>X1E</b></div>
-      <div class="tile" data-model="Bambu Lab H2S"><img src="h2s.svg" alt=""><b>H2S</b></div>
-      <div class="tile" data-model="Bambu Lab H2D"><img src="h2d.svg" alt=""><b>H2D</b></div>
-      <div class="tile" data-model="Bambu Lab H2C"><img src="h2c.svg" alt=""><b>H2C</b></div>
-      <div class="tile" data-model="Bambu Lab X2D"><img src="x2d.svg" alt=""><b>X2D</b></div>
-      <div class="tile soon"><b>More Brands</b><span>Coming Soon</span></div>
+    <div class="tiles" data-for="bambu">
+      <div class="tile" data-model="Bambu Lab A1 mini"><em>Beta</em><img src="a1mini.svg" alt=""><b>A1 mini</b></div>
+      <div class="tile" data-model="Bambu Lab A1"><em>Beta</em><img src="a1.svg" alt=""><b>A1</b></div>
+      <div class="tile" data-model="Bambu Lab P1P"><em>Beta</em><img src="p1p.svg" alt=""><b>P1P</b></div>
+      <div class="tile" data-model="Bambu Lab P1S"><em>Beta</em><img src="p1s.svg" alt=""><b>P1S</b></div>
+      <div class="tile" data-model="Bambu Lab P2S"><em>Beta</em><img src="p2s.svg" alt=""><b>P2S</b></div>
+      <div class="tile" data-model="Bambu Lab X1 Carbon"><em>Beta</em><img src="x1c.svg" alt=""><b>X1C</b></div>
+      <div class="tile" data-model="Bambu Lab X1E"><em>Beta</em><img src="x1e.svg" alt=""><b>X1E</b></div>
+      <div class="tile" data-model="Bambu Lab H2S"><em>Beta</em><img src="h2s.svg" alt=""><b>H2S</b></div>
+      <div class="tile" data-model="Bambu Lab H2D"><em>Beta</em><img src="h2d.svg" alt=""><b>H2D</b></div>
+      <div class="tile" data-model="Bambu Lab H2C"><em>Beta</em><img src="h2c.svg" alt=""><b>H2C</b></div>
+      <div class="tile" data-model="Bambu Lab X2D"><em>Beta</em><img src="x2d.svg" alt=""><b>X2D</b></div>
     </div>
+    <div class="tiles" data-for="creality">
+      <div class="tile" data-model="Creality K2"><em>Beta</em><img src="k2.svg" alt=""><b>K2</b></div>
+      <div class="tile" data-model="Creality K1C"><em>Beta</em><img src="k1c.svg" alt=""><b>K1C</b></div>
+      <div class="tile" data-model="Creality K1 Max"><em>Beta</em><img src="k1max.svg" alt=""><b>K1 Max</b></div>
+      <div class="tile" data-model="Creality K1 SE"><em>Beta</em><img src="k1se.svg" alt=""><b>K1 SE</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3"><em>Beta</em><img src="ender-3v3.svg" alt=""><b>Ender-3 V3</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3 KE"><em>Beta</em><img src="ender-3v3ke.svg" alt=""><b>Ender-3 V3 KE</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3 Plus"><em>Beta</em><img src="ender-3v3plus.svg" alt=""><b>Ender-3 V3 Plus</b></div>
+    </div>
+    <div class="fine beta">PRINT3D is in beta. Tell us how it works with your printer.</div>
     <div class="go" id="cont">Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
 <div class="stage" id="sset">
   <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 3 OF 6</div>
+    <div class="stag"></div>
     <div class="hero">PRINTER SETTINGS</div>
     <div class="ld">Turn on two settings on the printer's screen.</div>
     <div class="need">
@@ -137,9 +169,9 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 
 <div class="stage" id="susb">
   <div class="back" data-go="sset"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 4 OF 6</div>
+    <div class="stag"></div>
     <div class="hero">PLUG IN A USB DRIVE</div>
     <img class="usb" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
     <div class="ld">Plug a USB drive into the port on the front of your printer and leave it there.</div>
@@ -150,24 +182,42 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 
 <div class="stage" id="s3">
   <div class="back" data-go="susb"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 5 OF 6</div>
+    <div class="stag"></div>
     <div class="hero">CONNECT YOUR PRINTER</div>
     <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
     <div class="need">
       <div><b>1</b><span>Keep the printer's <strong>Network</strong> screen open.</span></div>
       <div><b>2</b><span>Type in the <strong>access code</strong> shown there.</span></div>
     </div>
-        <div class="pair"><div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
+    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
+    <div class="pair"><div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
+  </div>
+</div>
+
+<div class="stage" id="scre">
+  <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"></div>
+  <div class="box">
+    <div class="stag"></div>
+    <div class="hero">CONNECT YOUR PRINTER</div>
+    <div class="ld">All PRINT3D needs is the printer's address. No access code.</div>
+    <div class="need">
+      <div><b>1</b><span>Turn the printer on and join it to your Wi-Fi.</span></div>
+      <div><b>2</b><span>On its screen, open <strong>Settings</strong>, then <strong>Network</strong>.</span></div>
+      <div><b>3</b><span>Keep the <strong>address</strong> shown there handy. You type it next.</span></div>
+    </div>
+    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
+    <div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
 <div class="stage" id="s5">
-  <div class="back" data-go="s3"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+  <div class="back" id="doneback" data-go="s3"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"></div>
   <div class="box">
-    <div class="stag">STEP 6 OF 6</div>
+    <div class="stag"></div>
     <div class="hero">YOU'RE ALL SET</div>
     <div class="done" id="done"></div>
     <div class="ld" id="donetext"></div>
@@ -184,8 +234,8 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 // wizard closes (user_guide_finish carries printed_connect / printed_ai): the Printer page's own
 // connect screen finds the printer and takes the access code, and printed adds itself to Claude.
 (function(){
-  var SHORT = {"Bambu Lab A1 mini":"A1 mini", "Bambu Lab A1":"A1", "Bambu Lab P1P":"P1P", "Bambu Lab P1S":"P1S", "Bambu Lab P2S":"P2S", "Bambu Lab X1 Carbon":"X1C", "Bambu Lab X1E":"X1E", "Bambu Lab H2S":"H2S", "Bambu Lab H2D":"H2D", "Bambu Lab H2C":"H2C", "Bambu Lab X2D":"X2D"};
-  var IMG   = {"Bambu Lab A1 mini":"a1mini.svg", "Bambu Lab A1":"a1.svg", "Bambu Lab P1P":"p1p.svg", "Bambu Lab P1S":"p1s.svg", "Bambu Lab P2S":"p2s.svg", "Bambu Lab X1 Carbon":"x1c.svg", "Bambu Lab X1E":"x1e.svg", "Bambu Lab H2S":"h2s.svg", "Bambu Lab H2D":"h2d.svg", "Bambu Lab H2C":"h2c.svg", "Bambu Lab X2D":"x2d.svg"};
+  var SHORT = {"Bambu Lab A1 mini":"A1 mini", "Bambu Lab A1":"A1", "Bambu Lab P1P":"P1P", "Bambu Lab P1S":"P1S", "Bambu Lab P2S":"P2S", "Bambu Lab X1 Carbon":"X1C", "Bambu Lab X1E":"X1E", "Bambu Lab H2S":"H2S", "Bambu Lab H2D":"H2D", "Bambu Lab H2C":"H2C", "Bambu Lab X2D":"X2D", "Creality K2":"K2", "Creality K1C":"K1C", "Creality K1 Max":"K1 Max", "Creality K1 SE":"K1 SE", "Creality Ender-3 V3":"Ender-3 V3", "Creality Ender-3 V3 KE":"Ender-3 V3 KE", "Creality Ender-3 V3 Plus":"Ender-3 V3 Plus"};
+  var IMG   = {"Bambu Lab A1 mini":"a1mini.svg", "Bambu Lab A1":"a1.svg", "Bambu Lab P1P":"p1p.svg", "Bambu Lab P1S":"p1s.svg", "Bambu Lab P2S":"p2s.svg", "Bambu Lab X1 Carbon":"x1c.svg", "Bambu Lab X1E":"x1e.svg", "Bambu Lab H2S":"h2s.svg", "Bambu Lab H2D":"h2d.svg", "Bambu Lab H2C":"h2c.svg", "Bambu Lab X2D":"x2d.svg", "Creality K2":"k2.svg", "Creality K1C":"k1c.svg", "Creality K1 Max":"k1max.svg", "Creality K1 SE":"k1se.svg", "Creality Ender-3 V3":"ender-3v3.svg", "Creality Ender-3 V3 KE":"ender-3v3ke.svg", "Creality Ender-3 V3 Plus":"ender-3v3plus.svg"};
 
   function send(cmd, extra){
     var m = {sequence_id: Math.round(Date.now()/1000), command: cmd};
@@ -197,18 +247,41 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   window.HandleStudio = function(){};
 
   var after = {connect: false, ai: false};
+  // Each maker has its own steps; the bars and the step number follow the one picked.
+  var maker = "";
+  var FLOW = {bambu: ["sagree","smaker","s2","sset","susb","s3","s5"], creality: ["sagree","smaker","s2","scre","s5"]};
+  function steps(id){
+    var f = FLOW[maker || "bambu"], at = f.indexOf(id), st = document.getElementById(id), bars = "";
+    for (var i = -1; i < f.length; i++) bars += i <= at ? '<i class="on"></i>' : "<i></i>";
+    var b = st.querySelector(".bars"), t = st.querySelector(".stag");
+    if (b) b.innerHTML = bars;
+    // Before a maker is picked the number of steps is not known yet.
+    if (t && at >= 0) t.textContent = "STEP " + (at + 1) + (maker ? " OF " + f.length : "");
+  }
+  function pickMaker(m){
+    if (m !== maker) { var on = document.querySelectorAll(".tile[data-model].on"); for (var i = 0; i < on.length; i++) on[i].classList.remove("on"); }
+    maker = m; document.body.classList.toggle("bambu", m === "bambu"); document.body.classList.toggle("creality", m === "creality");
+    var t = document.querySelectorAll("[data-maker]"); for (var j = 0; j < t.length; j++) t[j].classList.toggle("on", t[j].getAttribute("data-maker") === m);
+    document.getElementById("makergo").classList.remove("off");
+    document.getElementById("doneback").setAttribute("data-go", m === "creality" ? "scre" : "s3");
+    steps("smaker"); refresh();
+  }
   function show(id){
+    steps(id);
     var s = document.querySelectorAll(".stage");
     for (var i = 0; i < s.length; i++) s[i].classList.toggle("on", s[i].id === id);
   }
   function chosen(){
-    var out = [], t = document.querySelectorAll(".tile.on");
+    var out = [], t = document.querySelectorAll(".tile[data-model].on");
     for (var i = 0; i < t.length; i++) out.push(t[i].getAttribute("data-model"));
     return out;
   }
   function refresh(){ document.getElementById("cont").classList.toggle("off", chosen().length === 0); }
 
   document.addEventListener("click", function(e){
+    var mk = e.target.closest("[data-maker]");
+    if (mk) { pickMaker(mk.getAttribute("data-maker")); return; }
+    if (e.target.closest("#makergo")) { if (maker) show("s2"); return; }
     var tile = e.target.closest(".tile:not(.soon)");
     if (tile) { tile.classList.toggle("on"); refresh(); return; }
     var pk = e.target.closest("[data-pick]");
@@ -230,7 +303,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
       document.getElementById("donetext").setAttribute("data-base", "PRINT3D is set up for your " + (names.length > 1 ? names.slice(0,-1).join(", ") + " and " + names[names.length-1] : names[0]) + ".");
       var sd = models.some(function(m){ return /A1|P1|X1/.test(m); });
       document.getElementById("sdnote").hidden = !sd;
-      show("sset"); return;
+      show(maker === "creality" ? "scre" : "sset"); return;
     }
     if (e.target.closest("#finish")) {
       var sel = chosen(), data = {};
@@ -258,8 +331,9 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   document.getElementById("agreego").addEventListener("click", function(){
     if (!allTicked()) return;
     send("printed_agree", {at: new Date().toISOString(), terms: TERMS});
-    if (!agreeOnly) show("s2");
+    if (!agreeOnly) show("smaker");
   });
+  if (!agreeOnly) steps("s1");
   refresh();
 })();
 </script>

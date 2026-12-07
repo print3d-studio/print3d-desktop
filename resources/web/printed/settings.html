@@ -315,7 +315,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   "use strict";
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-  var MODEL = {x2d:"X2D", a1mini:"A1 mini"}, MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var MODEL = {}; Object.keys(window.P3D_MODELS).forEach(function(k){ MODEL[k] = P3D_MODELS[k].name; });
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var mode = "", last = "", lastOthers = "", editing = "";
   // Every printer the plan allows is already saved: the Add button dims. With Pro it names the
   // limit; on the free plan a press shows one plain grey line under it. (Drawn again when the

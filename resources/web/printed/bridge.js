@@ -1,3 +1,31 @@
+// Every printer PRINT3D can be set up with (the app keeps the same keys in PrintedModels.hpp).
+// ams: there is a drawing with the filament box on top. two: two nozzles. codes: how the printer names
+// its model when it announces itself on the network. soon: known to the app, not offered yet.
+window.P3D_MODELS = {
+  a1mini: { name: "A1 mini", maker: "bambu", codes: ["N1"] },
+  a1: { name: "A1", maker: "bambu", codes: ["N2S"] },
+  p1p: { name: "P1P", maker: "bambu", codes: ["C11"] },
+  p1s: { name: "P1S", maker: "bambu", ams: 1, codes: ["C12"] },
+  p2s: { name: "P2S", maker: "bambu", ams: 1, codes: ["N7"] },
+  x1c: { name: "X1C", maker: "bambu", ams: 1, codes: ["3DPrinter-X1-Carbon", "BL-P001"] },
+  x1e: { name: "X1E", maker: "bambu", ams: 1, codes: ["C13"] },
+  h2s: { name: "H2S", maker: "bambu", ams: 1, codes: ["O1S"] },
+  h2d: { name: "H2D", maker: "bambu", ams: 1, two: 1, codes: ["O1D"] },
+  h2c: { name: "H2C", maker: "bambu", ams: 1, two: 1, codes: ["O1C", "O1C2"] },
+  x2d: { name: "X2D", maker: "bambu", ams: 1, two: 1, codes: ["N6"] },
+  k2: { name: "K2", maker: "creality", ams: 1, rtc: 1 },
+  k2pro: { name: "K2 Pro", maker: "creality", rtc: 1, soon: 1 },
+  k2plus: { name: "K2 Plus", maker: "creality", rtc: 1, soon: 1 },
+  k1: { name: "K1", maker: "creality", soon: 1 },
+  k1c: { name: "K1C", maker: "creality" },
+  k1max: { name: "K1 Max", maker: "creality" },
+  k1se: { name: "K1 SE", maker: "creality" },
+  "ender-3v3": { name: "Ender-3 V3", maker: "creality" },
+  "ender-3v3ke": { name: "Ender-3 V3 KE", maker: "creality" },
+  "ender-3v3plus": { name: "Ender-3 V3 Plus", maker: "creality" }
+};
+window.P3D_FULL = function (k) { var m = window.P3D_MODELS[k]; return m ? (m.maker === "creality" ? "Creality " : "Bambu Lab ") + m.name : ""; };
+window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker === "creality"; };
 // printed desktop bridge. Loaded first by every page in this folder.
 //
 // The pages here are the phone app's own screens. On the phone they ask the app for data
@@ -111,7 +139,7 @@
 
   // ---- more than one printer: the menu that changes which one is live -----------------
   // Opens under `anchor`: every saved printer (the live one ticked) and "Add Another Printer".
-  var MODEL_NAMES = { x2d: "X2D", a1mini: "A1 mini", k2: "K2" };
+  var MODEL_NAMES = {}; Object.keys(window.P3D_MODELS).forEach(function (k) { MODEL_NAMES[k] = window.P3D_MODELS[k].name; });
   function closeMenu() { var m = document.getElementById("p3d-pmenu"); if (m) m.parentNode.removeChild(m); document.removeEventListener("mousedown", awayMenu, true); }
   function awayMenu(e) { var m = document.getElementById("p3d-pmenu"); if (m && !m.contains(e.target)) closeMenu(); }
   function printerMenu(anchor) {
@@ -205,10 +233,10 @@
     if (method === "POST" && path === "/api/setup/connect") {
       var host = String(d.host || "").trim(), code = String(d.code || "").trim();
       if (!host || host.length > 64 || !/^[A-Za-z0-9.\-:]+$/.test(host)) return [400, { error: "Enter the printer's address, for example 10.0.0.25." }];
-      var k2 = d.model === "k2";
+      var k2 = (window.P3D_MODELS[d.model] || {}).maker === "creality";
       if (!k2 && (code.length < 6 || code.length > 16)) return [400, { error: "Enter the 8-character access code from the printer's screen." }];
       link = { state: "connecting", error: "", configured: true };
-      post("printed_connect", k2 ? { host: host, model: "k2" } : { host: host, code: code });
+      post("printed_connect", k2 ? { host: host, model: d.model } : { host: host, code: code });
       return [200, { ok: true }];
     }
     if (method === "GET" && path === "/api/setup/status") return [200, { state: link.state, error: link.state === "failed" ? link.error : "" }];

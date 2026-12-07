@@ -175,7 +175,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     function group(name, body){ return body ? (oth.length ? '<optgroup label="' + esc(name || "My printer") + '">' + body + '</optgroup>' : body) : ""; }
     var html = group(inf.name, opts("live", keys));
     oth.forEach(function(o){
-      var ks = o.model === "x2d" ? ["A1", "A2", "A3", "A4", "Ext"] : ["Ext"];
+      var ks = (P3D_MODELS[o.model] || {}).ams ? ["A1", "A2", "A3", "A4", "Ext"] : ["Ext"];
       Object.keys(o.slots || {}).forEach(function(k){ if (ks.indexOf(k) < 0) ks.push(k); });
       html += group(o.name, opts(o.id, ks));
     });
