@@ -3894,6 +3894,9 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
                                  : MainFrame::PrintSelectType::eSendGcode;
         }
 
+        // printed: a K2 that is the live printer prints from here, like a Bambu printer.
+        if (PrintedHub::get().k2_live())
+            print_btn_type = MainFrame::PrintSelectType::ePrintPlate;
         if (use_printer_agents)
             p_mainframe->load_printer_url();
         else if (!use_native_device_tab)
@@ -14204,9 +14207,7 @@ void Plater::priv::on_action_print_plate(SimpleEvent&)
     // printed: Bambu Lab printers are reached over printed's own connection, with printed's
     // own Send To Printer window, not through Bambu's network plugin.
     // A Creality K2 that is printed's live printer goes the same way (printed reaches it itself).
-    const auto* pm = preset_bundle.printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
-    const bool  k2 = pm != nullptr && pm->value == "Creality K2" && PrintedHub::get().printer_model() == "k2";
-    if (preset_bundle.use_bbl_network() || k2) {
+    if (preset_bundle.use_bbl_network() || PrintedHub::get().k2_live()) {
         printed_send_plate(q, partplate_list.get_curr_plate_index());
         return;
     }

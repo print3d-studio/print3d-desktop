@@ -7,6 +7,7 @@
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
 #include "GUI_App.hpp"
+#include "libslic3r/PresetBundle.hpp"
 #include "MainFrame.hpp"
 #include "slic3r/Utils/Http.hpp"
 #include "PrintedPolicy.hpp"
@@ -909,6 +910,14 @@ bool PrintedHub::pref(const std::string& key) const
 }
 
 std::string PrintedHub::printer_model() const { return text_of(m_data, "model"); }
+
+bool PrintedHub::k2_live() const
+{
+    if (!is_k2() || wxGetApp().preset_bundle == nullptr)
+        return false;
+    const auto* pm = wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
+    return pm != nullptr && pm->value == "Creality K2";
+}
 
 void PrintedHub::set_job(const json& job, const std::string& file)
 {

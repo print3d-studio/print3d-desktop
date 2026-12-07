@@ -915,7 +915,7 @@ bool MainFrame::handle_global_shortcut(const KeyChord& chord)
         m_print_enable = get_enable_print_status();
         m_print_btn->Enable(m_print_enable);
         if (m_print_enable) {
-            if (wxGetApp().preset_bundle->use_bbl_network() || wxGetApp().app_config->get_bool("use_printer_agents"))
+            if (wxGetApp().preset_bundle->use_bbl_network() || wxGetApp().app_config->get_bool("use_printer_agents") || PrintedHub::get().k2_live())
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
             else
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SEND_GCODE));
@@ -2327,6 +2327,9 @@ std::vector<MainFrame::PrintSelectType> MainFrame::available_print_actions() con
     const auto preset_bundle      = wxGetApp().preset_bundle;
     const bool use_printer_agents = wxGetApp().app_config->get_bool("use_printer_agents");
 
+    // printed: a K2 that is the live printer: Print, and Export G-code in the dropdown.
+    if (PrintedHub::get().k2_live())
+        return {ePrintPlate, eExportGcode};
     if (preset_bundle && !preset_bundle->is_bbl_vendor() && !use_printer_agents) {
         // ThirdParty actions
         actions.push_back(eSendGcode);
@@ -4650,8 +4653,9 @@ void MainFrame::set_print_button_to_default(PrintSelectType select_type)
 {
     // Orca: keep the user's remembered print/export action instead of resetting it to the computed
     // default. get_remembered_print_select() already rejects anything this printer does not offer.
+    // printed: on a live K2 the button is always Print (Export G-code stays in the dropdown).
     PrintSelectType remembered;
-    if (get_remembered_print_select(remembered))
+    if (!PrintedHub::get().k2_live() && get_remembered_print_select(remembered))
         select_type = remembered;
 
     if (select_type == eUploadGcode)
