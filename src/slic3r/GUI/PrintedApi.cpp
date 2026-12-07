@@ -1079,7 +1079,7 @@ std::string PrintedApi::phone_ask(const std::string& what, const std::string& ar
         PrintedApiServer::Answer r;
         const bool ran = on_gui_wait([this, what, a]() -> PrintedApiServer::Answer {
             if (what == "printers")
-                return answer(200, json{{"printers", PrintedHub::get().saved_printers()}, {"limit", PrintedHub::get().printer_limit()}});
+                return answer(200, json{{"printers", PrintedHub::get().saved_printers(true)}, {"limit", PrintedHub::get().printer_limit()}});
             if (what == "ai")
                 return answer(200, ai_status());
             const std::string why = PrintedHub::get().switch_printer(a.value("id", std::string()), a.value("force", false));

@@ -379,7 +379,7 @@ void PrintedHub::account_changed(const std::string& note)
     call_app("printed_pro_state", {{"on", status["plan"].value("gate", false) && status["plan"].value("allowed", false)}});
 }
 
-json PrintedHub::saved_printers() const
+json PrintedHub::saved_printers(bool with_host) const
 {
     json out = json::array();
     if (configured())
@@ -387,6 +387,14 @@ json PrintedHub::saved_printers() const
     for (const json& other : others_json())
         out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name").empty() ? std::string("My printer") : text_of(other, "name")},
                        {"model", text_of(other, "model")}, {"live", false}});
+    // For the owner's paired phone, which then needs no address typed. Never an access code or a serial number.
+    if (with_host) {
+        std::size_t i = 0;
+        if (configured())
+            out[i++]["host"] = text_of(m_data, "host");
+        for (const json& other : others_json())
+            out[i++]["host"] = text_of(other, "host");
+    }
     return out;
 }
 

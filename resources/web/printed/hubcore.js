@@ -476,8 +476,8 @@
       configured: meta.configured, connected: meta.connected, error: meta.error,
       age: meta.last_msg ? now() - meta.last_msg : null,
       build: 1,
-      // A Creality that has to home before it can be moved: the axes, and what to say.
-      unhomed: k2Mode ? k2Unhomed() : "", unhomed_note: k2Mode && k2Unhomed() ? K2_HOME : "",
+      // A Creality: its speeds have other names, and it may have to home before it can be moved (the axes, and what to say).
+      creality: k2Mode, unhomed: k2Mode ? k2Unhomed() : "", unhomed_note: k2Mode && k2Unhomed() ? K2_HOME : "",
       // The printer says FAILED for a print somebody stopped (error 0300-400C). That is not a failure.
       state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
       job: p.subtask_name || p.gcode_file || "",

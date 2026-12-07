@@ -77,7 +77,7 @@ public:
     // The account or the plan changed: every page is told (as the "ai" message).
     void account_changed(const std::string& note);
     // Every saved printer, the live one first: [{id, name, model, live}].
-    nlohmann::json saved_printers() const;
+    nlohmann::json saved_printers(bool with_host = false) const;
     // Makes a saved printer the live one. Returns what is in the way, or an empty string.
     // A print sent with ASAP that has not reached its first layer loses its Sport request
     // when the live printer changes (only the live printer can be told): refused unless forced.
