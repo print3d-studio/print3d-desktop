@@ -594,7 +594,7 @@
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
       if (f && !f.classList.contains("no")) { picked = f.getAttribute("data-serial"); manual = false; manualByUser = false; var k = known(chosen() || {}); if (k) model = k[0]; refresh(); return; }
-      if (e.target.closest("#p3-back")) { var ob = ((window.P3DBridge.info() || {}).others || [])[0]; if (ob) window.P3DBridge.post("printed_switch", { id: ob.id }); return; }
+      if (e.target.closest("#p3-back")) { var ob = ((window.P3DBridge.info() || {}).others || []).slice(-1)[0]; if (ob) window.P3DBridge.post("printed_switch", { id: ob.id }); return; }
       if (e.target.closest("#p3-alt")) { manual = !manual; manualByUser = manual; if (manual) picked = ""; refresh(); if (manual) g("p3-host").focus(); }
     });
     ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
@@ -603,17 +603,19 @@
     ov.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
   }
   // The list of printers heard on the network.
+  // A printer already saved is listed, but cannot be added twice.
+  function saved(p) { return ((window.P3DBridge.info() || {}).others || []).some(function (o) { return o.host === p.host; }); }
   function ours() { return found.filter(function (p) { return (p.maker || "bambu") === maker; }); }
   function drawFound() {
-    var mine = ours(), usable = mine.filter(function (p) { var k = known(p); return !k || k[0]; });
+    var mine = ours(), usable = mine.filter(function (p) { var k = known(p); return (!k || k[0]) && !saved(p); });
     // One printer that works with printed and nothing chosen yet: that is the one.
     if (!picked && !manual && usable.length === 1) { picked = usable[0].serial; var k1 = known(usable[0]); if (k1) model = k1[0]; }
     var waited = lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
     var html = mine.map(function (p) {
-      var k = known(p), unsupported = k && !k[0], m = k ? k[1] : "";
+      var k = known(p), have = saved(p), unsupported = (k && !k[0]) || have, m = k ? k[1] : "";
       var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality printer" : "Printer");
       var sub = (m && p.name ? m + " · " : "") + p.host;
-      var note = unsupported ? '<span class="nt">Not supported yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
+      var note = have ? '<span class="nt">Already added</span>' : unsupported ? '<span class="nt">Not supported yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
       var pic = (k && k[0] && (window.P3D_PRINTERS || {})[k[0]]) || "";
       return '<div role="button" tabindex="0" class="fnd' + (p.serial === picked ? " on" : "") + (unsupported ? " no" : "") + '" data-serial="' + esc(p.serial) + '">' + pic +
         '<div class="tx"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' + note + '</div>';
@@ -655,8 +657,8 @@
     g("p3-s4").style.display = manual || isK2() ? "none" : "";
     g("p3-cl").style.display = isK2() ? "none" : "";
     g("p3-warn").style.display = isK2() ? "none" : "";
-    // Adding another printer: a way back to the one already set up.
-    var back = ((window.P3DBridge.info() || {}).others || [])[0];
+    // Adding another printer: a way back to the one it was just on (put aside last).
+    var back = ((window.P3DBridge.info() || {}).others || []).slice(-1)[0];
     g("p3-back").textContent = back && !busy ? "Cancel and go back to " + (back.name || "My printer") : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
     var ok = pickOnly ? !!model : (model && host && (isK2() || code.length >= 6) && !busy);
