@@ -226,8 +226,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     else if (busy) row(false, "Your printer is busy with another print");
     else row(true, "Your printer is ready");
     if (sp && m.filament_type) {
-      if (kindOf(sp.type) === kindOf(m.filament_type)) row(true, sp.slot + " holds " + sp.type + ", as sliced");
-      else row(false, "Sliced for " + m.filament_type + ", but " + sp.slot + " holds " + sp.type);
+      if (kindOf(sp.type) === kindOf(m.filament_type)) row(true, (sp.label || sp.slot) + " holds " + sp.type + ", as sliced");
+      else row(false, "Sliced for " + m.filament_type + ", but " + (sp.label || sp.slot) + " holds " + sp.type);
     }
     if (sp && libCache && libCache.slots && libCache.items) {
       var it = libCache.items.filter(function(x){ return x.id === libCache.slots[sp.slot]; })[0];
@@ -327,7 +327,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       if ((m.colour_by === "part" || m.colour_by === "speed") && Date.now() - lastColourFix > 2000) { lastColourFix = Date.now(); P3DBridge.post("printed_easy", {set: "colour_by", value: "filament"}); }
       var sp = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
       $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
-      $("d-spool").textContent = sp ? sp.slot + " \u00b7 " + sp.type : "Spool on the printer";
+      $("d-spool").textContent = sp ? (sp.label || sp.slot) + " \u00b7 " + sp.type : "Spool on the printer";
       $("d-use").textContent = (Math.round(m.grams * 10) / 10) + " g";
       drawChecks(m, sp);
     }

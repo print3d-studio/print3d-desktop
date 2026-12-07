@@ -544,7 +544,7 @@
     '#p3-connect .alt:empty{display:none}';
   // Which of our models a printer is, from the code it announces itself with: [key, name to show].
   var CODES = {};
-  Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [k, window.P3D_MODELS[k].name]; }); });
+  Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [window.P3D_MODELS[k].soon ? "" : k, window.P3D_MODELS[k].name]; }); });
   var ov = null, model = "", maker = "", guessed = false, busy = false, everConnected = false, pickOnly = false;
   // Printers heard on the network, the one picked (its serial), and whether the address is being typed.
   var found = [], picked = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
@@ -588,7 +588,7 @@
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var mk = e.target.closest("[data-maker]");
-      if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; error(""); refresh(); return; }
+      if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; lookedSince = Date.now(); if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); error(""); refresh(); return; }
       if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
@@ -603,26 +603,27 @@
     ov.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
   }
   // The list of printers heard on the network.
+  function ours() { return found.filter(function (p) { return (p.maker || "bambu") === maker; }); }
   function drawFound() {
-    var usable = found.filter(function (p) { var k = known(p); return !k || k[0]; });
+    var mine = ours(), usable = mine.filter(function (p) { var k = known(p); return !k || k[0]; });
     // One printer that works with printed and nothing chosen yet: that is the one.
     if (!picked && !manual && usable.length === 1) { picked = usable[0].serial; var k1 = known(usable[0]); if (k1) model = k1[0]; }
-    var waited = lookedSince && Date.now() - lookedSince > 8000;
-    var html = found.map(function (p) {
+    var waited = lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
+    var html = mine.map(function (p) {
       var k = known(p), unsupported = k && !k[0], m = k ? k[1] : "";
-      var title = p.name || (m ? "Bambu Lab " + m : "Printer");
+      var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality printer" : "Printer");
       var sub = (m && p.name ? m + " · " : "") + p.host;
-      var note = unsupported ? '<span class="nt">Not supported yet</span>' : (!p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
+      var note = unsupported ? '<span class="nt">Not supported yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
       var pic = (k && k[0] && (window.P3D_PRINTERS || {})[k[0]]) || "";
       return '<div role="button" tabindex="0" class="fnd' + (p.serial === picked ? " on" : "") + (unsupported ? " no" : "") + '" data-serial="' + esc(p.serial) + '">' + pic +
         '<div class="tx"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' + note + '</div>';
     }).join("");
-    if (!found.length) html = '<div class="look">' + (waited ? "No printer found yet. Check it is switched on and on this Wi-Fi, or type its address below." : "Looking for printers on your Wi-Fi") + '</div>';
+    if (!mine.length) html = '<div class="look">' + (waited ? "No printer found yet. Check it is switched on and on this Wi-Fi, or type its address below." : "Looking for printers on your Wi-Fi") + '</div>';
     g("p3-found").innerHTML = html;
     // Nothing heard after a while: offer the address field without being asked.
-    if (!found.length && waited && !manualByUser) manual = true;
+    if (!mine.length && waited && !manualByUser) manual = true;
   }
-  // A Creality K2 needs no access code and does not announce itself: its address is typed.
+  // A Creality needs no access code and does not announce itself: the app goes and asks (PrintedFinder::ask_creality).
   function isK2() { return maker === "creality"; }
   function refresh() {
     // Straight after the first-run setup the slicer is already on the printer picked there: start from it.
@@ -635,25 +636,25 @@
     g("p3-rest").style.display = maker || pickOnly ? "" : "none";
     g("p3-other").style.display = maker && !pickOnly && !busy ? "" : "none";
     ov.setAttribute("data-maker-on", pickOnly ? "bambu" : maker);
-    if (isK2() && !pickOnly) manual = true;
-    if (!pickOnly && maker === "bambu") drawFound();
+    if (!pickOnly && maker) drawFound();
     var c = chosen(), k = c ? known(c) : null;
     var needModel = pickOnly || manual || (c && !k);
     var all = ov.querySelectorAll(".tile[data-model]"); for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-model") === model);
     g("p3-tl").style.display = needModel && !pickOnly ? "" : "none";
     g("p3-tiles").style.display = needModel ? "" : "none";
-    g("p3-found").style.display = pickOnly || isK2() ? "none" : "";
+    g("p3-found").style.display = pickOnly || (isK2() && manual && !ours().length) ? "none" : "";
     g("p3-hl").style.display = manual ? "" : "none";
     g("p3-row").classList.toggle("one", !manual || isK2());
+    g("p3-row").style.display = isK2() && !manual ? "none" : "";
     g("p3-alt").style.display = pickOnly ? "none" : "";
-    g("p3-alt").textContent = manual ? (found.length ? "Pick it from the list instead" : "") : "Type the address instead";
+    g("p3-alt").textContent = manual ? (ours().length ? "Pick it from the list instead" : "") : "Type the address instead";
     g("p3-s1").textContent = isK2() ? "Turn the printer on and join it to your Wi-Fi" : "Go to Settings, then Network, then toggle on LAN Only Mode";
-    g("p3-s2").textContent = isK2() ? "On the printer's screen, open Settings, then Network, to see its address" : "Toggle on Developer Mode";
+    g("p3-s2").textContent = isK2() ? (manual ? "On the printer's screen, open Settings, then Network, to see its address" : "You'll see your printer pop up below") : "Toggle on Developer Mode";
     g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
-    g("p3-s4").style.display = manual ? "none" : "";
+    g("p3-s3").parentNode.style.display = isK2() && !manual ? "none" : "";
+    g("p3-s4").style.display = manual || isK2() ? "none" : "";
     g("p3-cl").style.display = isK2() ? "none" : "";
     g("p3-warn").style.display = isK2() ? "none" : "";
-    if (isK2()) g("p3-alt").textContent = "";
     // Adding another printer: a way back to the one already set up.
     var back = ((window.P3DBridge.info() || {}).others || [])[0];
     g("p3-back").textContent = back && !busy ? "Cancel and go back to " + (back.name || "My printer") : "";
@@ -662,7 +663,7 @@
     g("p3-go").classList.toggle("off", !ok);
     if (pickOnly) { g("p3-msg").textContent = ""; return; }
     // Say what is still missing, so a greyed-out button is never a puzzle.
-    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (found.length ? "Pick your printer above." : "")) : !model ? "Pick which printer it is." : "Type the access code.");
+    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (ours().length ? "Pick your printer above." : "")) : !model ? "Pick which printer it is." : "Type the access code.");
   }
   function error(text) { var e = g("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {
@@ -683,7 +684,7 @@
   function looking(on) {
     if (on && !findTimer) {
       lookedSince = Date.now();
-      var ask = function () { if (window.P3DBridge) window.P3DBridge.post("printed_find"); if (ov && ov.style.display !== "none" && !busy && !found.length) refresh(); };
+      var ask = function () { if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); if (ov && ov.style.display !== "none" && !busy && !found.length) refresh(); };
       ask(); findTimer = setInterval(ask, 4000);
     } else if (!on && findTimer) { clearInterval(findTimer); findTimer = null; }
   }

@@ -24,6 +24,7 @@ public:
         std::string model;    // the maker's model code, such as "N6"
         std::string name;     // the name set on the printer, may be empty
         bool        lan_only{false}; // LAN Only Mode is on
+        bool        creality{false};
     };
     using Found = std::function<void(const Printer&)>;
 
@@ -34,6 +35,15 @@ public:
 
     // Listens for the next `seconds`; calling again while listening moves the end later.
     void listen(int seconds);
+
+    // A Creality printer does not announce itself, so it is asked: a small question goes to every address on
+    // this computer's own network (the 254 around its address), and whoever answers is tried on Creality's
+    // port (9999) and asked for its model code (GET /info). If no Creality answered, the other addresses are
+    // tried one by one, which takes about 20 seconds. Calling again while it runs does nothing.
+    void ask_creality();
+
+    // Reads a Creality printer's answer to /info. Returns false when it is not one. Exposed for tests.
+    static bool parse_creality(const std::string& answer, const std::string& host, Printer& out);
 
     // Reads one notice. Returns false when it is not a printer's. Exposed for tests.
     static bool parse(const std::string& notice, const std::string& sender, Printer& out);

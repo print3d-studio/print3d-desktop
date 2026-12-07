@@ -48,7 +48,7 @@
     var sec = document.querySelector('section[aria-label="Move"]');
     if (!sec) return;
     var step = 10, bs = sec.querySelectorAll('button'), note = document.createElement('p');
-    note.style.cssText = 'margin:0;min-height:18px;text-align:center;font-size:12.5px;color:#A3A9AD';
+    note.style.cssText = 'margin:0;min-height:18px;text-align:center;text-wrap:balance;font-size:12.5px;color:#A3A9AD';
     sec.appendChild(note);
     var MOVES = { 'Move left': ['x', -1], 'Move right': ['x', 1], 'Move back': ['y', 1], 'Move forward': ['y', -1], 'Bed up': ['z', -1], 'Bed down': ['z', 1] };
     function send(body) {
@@ -74,6 +74,21 @@
         }
       });
     })(bs[i]);
+    // A Creality that has to home first (after every print and every power-on): its arrows are dimmed, the
+    // one line says what to do, and Home All is outlined, so a dead arrow is never a puzzle.
+    var told = '';
+    setInterval(function () {
+      var s = window.P3DHub && window.P3DHub.state ? window.P3DHub.state() : null;
+      if (!s) return;
+      var idle = ['RUNNING', 'PAUSE', 'PREPARE'].indexOf(s.state) < 0, need = s.connected && idle ? s.unhomed || '' : '';
+      for (var i = 0; i < bs.length; i++) {
+        var m = MOVES[bs[i].getAttribute('aria-label') || ''];
+        if (m) bs[i].style.opacity = need.indexOf(m[0]) >= 0 ? '0.38' : '';
+        else if (/^\s*home all\s*$/i.test(bs[i].textContent)) bs[i].style.borderColor = need ? 'rgba(91,227,138,0.7)' : 'rgba(255,255,255,0.14)';
+      }
+      if (need && !note.textContent) note.textContent = told = s.unhomed_note;
+      else if (!need && told && note.textContent === told) note.textContent = told = '';
+    }, 700);
   }
 
   function apply() {

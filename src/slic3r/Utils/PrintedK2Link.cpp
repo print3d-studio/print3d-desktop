@@ -126,7 +126,7 @@ public:
             // A setting on Creality's own socket, the way its app sends it: only these few.
             if (j["k2"].contains("set") && j["k2"]["set"].is_object() && j["k2"]["set"].size() == 1) {
                 const std::string key = j["k2"]["set"].begin().key();
-                if (key == "pause" || key == "stop" || key == "feedInOrOut" || key == "lightSw" || key == "setFeedratePct")
+                if (key == "pause" || key == "stop" || key == "feedInOrOut" || key == "lightSw" || key == "setFeedratePct" || key == "speedMode" || key == "setPosition" || key == "autohome")
                     self->write(json{{"method", "set"}, {"params", j["k2"]["set"]}}.dump());
                 return;
             }

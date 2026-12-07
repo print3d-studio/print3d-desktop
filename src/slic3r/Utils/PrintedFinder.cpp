@@ -5,12 +5,17 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/multicast.hpp>
+#include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ip/udp.hpp>
 #include <boost/asio/post.hpp>
+#include <boost/asio/read.hpp>
 #include <boost/asio/socket_base.hpp>
 #include <boost/asio/steady_timer.hpp>
+#include <boost/asio/write.hpp>
 #include <boost/log/trivial.hpp>
 #include <boost/system/error_code.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -29,6 +34,7 @@ namespace Slic3r {
 
 namespace asio = boost::asio;
 using udp      = asio::ip::udp;
+using tcp      = asio::ip::tcp;
 
 namespace {
 
@@ -113,6 +119,28 @@ bool PrintedFinder::parse(const std::string& notice, const std::string& sender, 
     return true;
 }
 
+bool PrintedFinder::parse_creality(const std::string& answer, const std::string& host, Printer& out)
+{
+    const auto body = answer.find("\r\n\r\n");
+    if (body == std::string::npos)
+        return false;
+    const auto from = answer.find('{', body), to = answer.rfind('}');
+    if (from == std::string::npos || to == std::string::npos || to < from)
+        return false;
+    const auto j = nlohmann::json::parse(answer.substr(from, to - from + 1), nullptr, false);
+    if (!j.is_object() || !j.contains("model") || !j["model"].is_string())
+        return false;
+    Printer p;
+    p.host     = host;
+    p.serial   = "creality-" + host; // its real serial number is not needed, so it is not kept
+    p.model    = plain(j["model"].get<std::string>(), 32);
+    p.creality = true;
+    if (p.model.empty())
+        return false;
+    out = std::move(p);
+    return true;
+}
+
 class PrintedFinder::Impl : public std::enable_shared_from_this<PrintedFinder::Impl>
 {
 public:
@@ -122,7 +150,10 @@ public:
 
     void shutdown()
     {
-        asio::post(m_io, [this] { close(); });
+        asio::post(m_io, [this] {
+            m_closing = true;
+            close();
+        });
         m_work.reset();
         if (m_thread.joinable())
             m_thread.join();
@@ -141,7 +172,210 @@ public:
         });
     }
 
+    void ask_creality()
+    {
+        asio::post(m_io, [self = shared_from_this()] {
+            if (self->m_asking > 0 || self->m_closing)
+                return;
+            self->m_heard = false;
+            // This computer's own address: the one it would use to reach the internet. Nothing is sent.
+            boost::system::error_code ec;
+            udp::socket               probe(self->m_io);
+            probe.open(udp::v4(), ec);
+            probe.connect(udp::endpoint(asio::ip::make_address_v4("8.8.8.8"), 53), ec);
+            if (ec)
+                return;
+            const auto me = probe.local_endpoint(ec).address().to_v4();
+            const auto b  = me.to_bytes();
+            // Only a home network: never addresses out on the internet.
+            const bool home = b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] < 32);
+            if (ec || !home)
+                return;
+            self->m_queue.clear();
+            self->m_answered.clear();
+            for (int i = 1; i < 255; ++i)
+                if (i != b[3])
+                    self->m_queue.push_back(asio::ip::address_v4({b[0], b[1], b[2], static_cast<unsigned char>(i)}));
+            ++self->m_asking; // the knocking itself
+            self->m_knock = std::make_shared<Knock>(self->m_io);
+            self->m_knock->socket.open(udp::v4(), ec);
+            self->hear_knock(self->m_knock);
+            self->knock(self->m_knock, 0);
+        });
+    }
+
 private:
+    // One address being asked: first Creality's own port, then (if that answered) /info on port 80.
+    struct Ask
+    {
+        explicit Ask(asio::io_context& io) : socket(io), timer(io) {}
+        tcp::socket            socket;
+        asio::steady_timer     timer;
+        asio::ip::address_v4   at;
+        std::string            request, answer;
+        std::array<char, 1024> data{};
+        bool                   over{false}, sweep{false};
+    };
+
+    // A small question to every address (which services do you have? the standard mDNS one, sent straight to
+    // it). A K2 answers within a second, every time, where a plain sweep of connections loses it more often
+    // than not: the computer is then busy looking for addresses nobody has.
+    struct Knock
+    {
+        explicit Knock(asio::io_context& io) : socket(io), timer(io) {}
+        udp::socket            socket;
+        asio::steady_timer     timer;
+        udp::endpoint          from;
+        std::array<char, 1500> data{};
+    };
+
+    void knock(const std::shared_ptr<Knock>& k, std::size_t at)
+    {
+        static const std::string question = [] {
+            std::string q("\0\0\0\0\0\1\0\0\0\0\0\0", 12);
+            for (const char* part : {"_services", "_dns-sd", "_udp", "local"}) {
+                q += static_cast<char>(std::char_traits<char>::length(part));
+                q += part;
+            }
+            return q + std::string("\0\0\x0c\x80\x01", 5);
+        }();
+        if (m_closing)
+            return knock_over(k);
+        boost::system::error_code ec;
+        const std::size_t         n = m_queue.size();
+        // Three rounds, eight addresses at a time, with a breath between rounds.
+        for (int i = 0; i < 8 && at < 3 * n; ++i, ++at) {
+            k->socket.send_to(asio::buffer(question), udp::endpoint(m_queue[at % n], 5353), 0, ec);
+            if ((at + 1) % n == 0) {
+                ++at;
+                break;
+            }
+        }
+        const bool round_over = at % n == 0;
+        k->timer.expires_after(std::chrono::milliseconds(round_over ? 800 : 20));
+        k->timer.async_wait([self = shared_from_this(), k, at, n](const boost::system::error_code& ec2) {
+            if (ec2)
+                return;
+            if (at < 3 * n)
+                return self->knock(k, at);
+            // Nobody who answered was a Creality: try the rest the slow way, one connection each.
+            if (!self->m_heard)
+                for (int i = 0; i < 16; ++i) {
+                    ++self->m_asking;
+                    self->ask_next();
+                }
+            self->knock_over(k);
+        });
+    }
+
+    void knock_over(const std::shared_ptr<Knock>& k)
+    {
+        boost::system::error_code ignored;
+        k->socket.close(ignored);
+        m_knock.reset();
+        --m_asking;
+    }
+
+    void hear_knock(const std::shared_ptr<Knock>& k)
+    {
+        k->socket.async_receive_from(asio::buffer(k->data), k->from, [self = shared_from_this(), k](const boost::system::error_code& ec, std::size_t) {
+            if (ec == asio::error::operation_aborted || ec == asio::error::bad_descriptor || self->m_closing)
+                return;
+            // (Another error is a "nobody here" from some address: keep listening.)
+            const auto at = k->from.address().is_v4() ? k->from.address().to_v4() : asio::ip::address_v4();
+            if (!ec && std::find(self->m_queue.begin(), self->m_queue.end(), at) != self->m_queue.end() &&
+                std::find(self->m_answered.begin(), self->m_answered.end(), at) == self->m_answered.end()) {
+                self->m_answered.push_back(at);
+                self->ask(at, 2500, false);
+            }
+            if (k->socket.is_open())
+                self->hear_knock(k);
+        });
+    }
+
+    void ask_next()
+    {
+        while (!m_queue.empty() && std::find(m_answered.begin(), m_answered.end(), m_queue.back()) != m_answered.end())
+            m_queue.pop_back();
+        if (m_queue.empty() || m_closing) {
+            --m_asking;
+            return;
+        }
+        const auto at = m_queue.back();
+        m_queue.pop_back();
+        ask(at, 1200, true);
+    }
+
+    // sweep: one of the slow way's connections, which goes on to the next address when it is done.
+    void ask(const asio::ip::address_v4& at, int ms, bool sweep)
+    {
+        auto a   = std::make_shared<Ask>(m_io);
+        a->at    = at;
+        a->sweep = sweep;
+        limit(a, ms);
+        a->socket.async_connect(tcp::endpoint(a->at, 9999), [self = shared_from_this(), a](const boost::system::error_code& ec) {
+            if (a->over)
+                return;
+            if (ec)
+                return self->ask_done(a);
+            boost::system::error_code ignored;
+            a->socket.close(ignored);
+            self->limit(a, 4000);
+            a->socket.async_connect(tcp::endpoint(a->at, 80), [self, a](const boost::system::error_code& ec2) {
+                if (a->over)
+                    return;
+                if (ec2)
+                    return self->ask_done(a);
+                a->request = "GET /info HTTP/1.1\r\nHost: " + a->at.to_string() + "\r\nConnection: close\r\n\r\n";
+                asio::async_write(a->socket, asio::buffer(a->request), [self, a](const boost::system::error_code& ec3, std::size_t) {
+                    if (a->over)
+                        return;
+                    if (ec3)
+                        return self->ask_done(a);
+                    self->ask_read(a);
+                });
+            });
+        });
+    }
+
+    void ask_read(const std::shared_ptr<Ask>& a)
+    {
+        a->socket.async_read_some(asio::buffer(a->data), [self = shared_from_this(), a](const boost::system::error_code& ec, std::size_t n) {
+            if (a->over)
+                return;
+            a->answer.append(a->data.data(), n);
+            Printer p;
+            if (parse_creality(a->answer, a->at.to_string(), p)) {
+                self->m_heard = true;
+                if (self->m_found)
+                    self->m_found(p);
+                return self->ask_done(a);
+            }
+            if (ec || a->answer.size() > 8192)
+                return self->ask_done(a);
+            self->ask_read(a);
+        });
+    }
+
+    void limit(const std::shared_ptr<Ask>& a, int ms)
+    {
+        a->timer.expires_after(std::chrono::milliseconds(ms));
+        a->timer.async_wait([self = shared_from_this(), a](const boost::system::error_code& ec) {
+            if (!ec && !a->over)
+                self->ask_done(a);
+        });
+    }
+
+    void ask_done(const std::shared_ptr<Ask>& a)
+    {
+        a->over = true;
+        boost::system::error_code ignored;
+        a->timer.cancel();
+        a->socket.close(ignored);
+        if (a->sweep)
+            ask_next();
+    }
+
     struct Ear
     {
         explicit Ear(asio::io_context& io) : socket(io) {}
@@ -184,6 +418,10 @@ private:
     {
         boost::system::error_code ec;
         m_timer.cancel();
+        if (m_closing && m_knock) {
+            m_knock->timer.cancel();
+            m_knock->socket.close(ec);
+        }
         for (auto& ear : m_sockets)
             ear->socket.close(ec);
         m_sockets.clear();
@@ -208,6 +446,10 @@ private:
     asio::steady_timer                                          m_timer;
     std::vector<std::shared_ptr<Ear>>                           m_sockets;
     std::thread                                                 m_thread;
+    std::vector<asio::ip::address_v4>                           m_queue, m_answered; // ask_creality
+    int                                                         m_asking{0};
+    bool                                                        m_closing{false}, m_heard{false};
+    std::shared_ptr<Knock>                                      m_knock;
 };
 
 PrintedFinder::PrintedFinder(Found found) : m_impl(std::make_shared<Impl>(std::move(found))) { m_impl->run(); }
@@ -215,5 +457,7 @@ PrintedFinder::PrintedFinder(Found found) : m_impl(std::make_shared<Impl>(std::m
 PrintedFinder::~PrintedFinder() { m_impl->shutdown(); }
 
 void PrintedFinder::listen(int seconds) { m_impl->listen(seconds); }
+
+void PrintedFinder::ask_creality() { m_impl->ask_creality(); }
 
 } // namespace Slic3r

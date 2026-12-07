@@ -476,6 +476,8 @@
       configured: meta.configured, connected: meta.connected, error: meta.error,
       age: meta.last_msg ? now() - meta.last_msg : null,
       build: 1,
+      // A Creality that has to home before it can be moved: the axes, and what to say.
+      unhomed: k2Mode ? k2Unhomed() : "", unhomed_note: k2Mode && k2Unhomed() ? K2_HOME : "",
       // The printer says FAILED for a print somebody stopped (error 0300-400C). That is not a failure.
       state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
       job: p.subtask_name || p.gcode_file || "",
@@ -855,6 +857,19 @@
   // The same requests as a Bambu printer's, sent as Klipper G-code ({k2: {gcode}}) that the app
   // runs through Moonraker. Only these few: nothing here can start a print.
   var K2_SPEED = { 1: "QMODE", 2: "QMODE_EXIT\nM220 S50", 3: "QMODE_EXIT\nM220 S100", 4: "QMODE_EXIT\nM220 S125" };
+  // The K2 switches its motors off at the end of every print and then no longer knows where the bed is.
+  // Homing brings the bed up to the nozzle, so a finished part has to come off first.
+  var K2_HOME = "Clear the bed, then tap Home All.";
+  function k2Unhomed() { var h = k2Tool.homed_axes; return typeof h !== "string" ? "" : ["x", "y", "z"].filter(function (a) { return h.toLowerCase().indexOf(a) < 0; }).join(""); }
+  // Creality's own socket says the same in words: autohome "X:1 Y:1 Z:0", curPosition "X:130.00 Y:130.00 Z:5.00".
+  function k2ToolFromSocket(ws) {
+    var t = {}, a = /X:(\d).*Y:(\d).*Z:(\d)/.exec(String(ws.autohome || "")), p = /X:(-?[\d.]+).*Y:(-?[\d.]+).*Z:(-?[\d.]+)/.exec(String(ws.curPosition || ""));
+    if (a) t.homed_axes = (a[1] === "1" ? "x" : "") + (a[2] === "1" ? "y" : "") + (a[3] === "1" ? "z" : "");
+    if (p) t.position = [Number(p[1]), Number(p[2]), Number(p[3])];
+    var i = root.P3DBridge ? root.P3DBridge.info() : null, m = i && (root.P3D_MODELS || {})[i.model];
+    if (m && m.size) { t.axis_minimum = [0, 0, 0]; t.axis_maximum = m.size; }
+    return t;
+  }
   function k2Command(path, d, state, reply) {
     var gcode = function (g) { return publish({ k2: { gcode: g } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" }); };
     var set = function (o) { return publish({ k2: { set: o } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" }); };
@@ -875,26 +890,27 @@
       if (!K2_SPEED[level]) return reply(400, { error: "speed must be 1 to 4" });
       if (level === 4 && settings.hide_ludicrous) return reply(400, { error: "Ultrafast is switched off in Settings" });
       if (state !== "RUNNING" && state !== "PAUSE") return reply(409, { error: "This printer takes a speed only while it prints." });
-      if (!k2Moon) return set({ setFeedratePct: { 1: 50, 2: 75, 3: 100, 4: 125 }[level] });
+      // Quiet mode is a switch of its own (it also caps the acceleration); the other three are a percentage.
+      if (!k2Moon) { var q = set({ speedMode: level === 1 ? 1 : 0 }); return level === 1 ? q : set({ setFeedratePct: { 2: 50, 3: 100, 4: 125 }[level] }); }
       return gcode(K2_SPEED[level]);
     }
     if (path === "/api/move") {
       if (busy) return reply(409, { error: "The printer is busy, so it can't be moved by hand right now" });
-      if (!k2Moon) return reply(409, { error: "Move this printer from its own screen for now." });
-      if (d.home === true) return gcode("G28");
+      if (d.home === true) return k2Moon ? gcode("G28") : set({ autohome: "X Y Z" });
       var axis = String(d.axis || "").toUpperCase(), dist = Number(d.dist);
       if (["X", "Y", "Z"].indexOf(axis) < 0 || !isFinite(dist) || dist === 0 || Math.abs(dist) > 50) return reply(400, { error: "bad move" });
       // Klipper refuses a move before homing or past the printer's limits, and the K2 then shows an error on
       // its own screen. Catch both here and say so in the app instead.
       var i = "XYZ".indexOf(axis), homed = String(k2Tool.homed_axes || "").toLowerCase();
       if (typeof k2Tool.homed_axes === "string" && homed.indexOf(axis.toLowerCase()) < 0)
-        return reply(409, { error: "The printer needs to home first. Tap Home, then move it." });
+        return reply(409, { error: K2_HOME });
       var pos = (k2Tool.position || [])[i], lo = (k2Tool.axis_minimum || [])[i], hi = (k2Tool.axis_maximum || [])[i];
       if (isFinite(pos) && isFinite(lo) && isFinite(hi)) {
         var to = Math.max(lo, Math.min(hi, pos + dist));
         if (Math.abs(to - pos) < 0.05) return reply(409, { error: "It can't go any further that way." });
         dist = to - pos;
       }
+      if (!k2Moon) return set({ setPosition: axis + dist.toFixed(1) + " F" + (axis === "Z" ? 600 : 3000) });   // by that much, not to there
       return gcode("G91\nG1 " + axis + dist.toFixed(1) + " F" + (axis === "Z" ? 900 : 3000) + "\nG90");
     }
     if (path === "/api/filament") {
@@ -967,10 +983,11 @@
     // Fans, as percentages (hubcore takes anything over 15 as a percentage already; 1 to 15 would be read as Bambu's steps).
     var fpc = function (v) { v = k2Num(v); return v === undefined ? undefined : v > 0 && v <= 15 ? 16 : v; };
     p.cooling_fan_speed = fpc(ws.modelFanPct); p.big_fan1_speed = fpc(ws.auxiliaryFanPct); p.big_fan2_speed = fpc(ws.caseFanPct);
-    // Without Moonraker, Creality's own state: 0 idle, 1 printing, 2 done, 4 stopped, 5 paused (7 and 9 are moments in between).
-    if (!ps.state && ws.state !== undefined) p.gcode_state = { 0: "IDLE", 1: "RUNNING", 2: "FINISH", 4: "STOPPED", 5: "PAUSE", 7: "RUNNING", 9: "RUNNING" }[Number(ws.state)] || "UNKNOWN";
+    // Without Moonraker, Creality's own state: 0 idle, 1 printing, 2 done, 4 stopped, 5 paused;
+    // 6 pausing, 8 resuming (the nozzle heats up again, about a minute on a K2), 9 starting, 7 stopping (recorded from a K2).
+    if (!ps.state && ws.state !== undefined) p.gcode_state = { 0: "IDLE", 1: "RUNNING", 2: "FINISH", 4: "STOPPED", 5: "PAUSE", 6: "PAUSE", 7: "RUNNING", 8: "RUNNING", 9: "RUNNING" }[Number(ws.state)] || "UNKNOWN";
     var fr = k2Num(ws.curFeedratePct);
-    if (p.spd_lvl === undefined && fr > 0) p.spd_lvl = fr <= 60 ? 1 : fr <= 85 ? 2 : fr <= 110 ? 3 : 4;
+    if (p.spd_lvl === undefined && fr > 0) p.spd_lvl = Number(ws.speedMode) === 1 ? 1 : fr <= 75 ? 2 : fr <= 110 ? 3 : 4;
     // Before the file itself starts (heating, levelling, the purge line) Klipper still says
     // "standby" or "complete" from the last job; Creality's own state 1 says it is printing.
     if (Number(ws.state) === 1 && (p.gcode_state === "IDLE" || p.gcode_state === "FINISH" || p.gcode_state === "UNKNOWN")) {
@@ -1012,7 +1029,7 @@
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
-    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; k2Tool = isDict(data.k2.moon) && isDict(data.k2.moon.toolhead) ? data.k2.moon.toolhead : {}; k2Moon = isDict(data.k2.moon) && Object.keys(data.k2.moon).length > 0; k2Rtc = isDict(data.k2.ws) && Number(data.k2.ws.webrtcSupport) === 1; data = k2Report(data.k2); raw = {}; k2Mode = true; }
+    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; k2Tool = isDict(data.k2.moon) && isDict(data.k2.moon.toolhead) ? data.k2.moon.toolhead : {}; k2Moon = isDict(data.k2.moon) && Object.keys(data.k2.moon).length > 0; if (!k2Moon && isDict(data.k2.ws)) k2Tool = k2ToolFromSocket(data.k2.ws); k2Rtc = isDict(data.k2.ws) && Number(data.k2.ws.webrtcSupport) === 1; data = k2Report(data.k2); raw = {}; k2Mode = true; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();

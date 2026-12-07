@@ -590,6 +590,10 @@ void PrintedHub::on_message(const std::string& text)
         // longer (the screen asks again every few seconds while it is open), and say what
         // has been heard so far.
         look_for_printers();
+        // A Creality has to be asked. Not again and again: once one is listed, the list is enough.
+        if (text_of(data, "maker") == "creality" &&
+            std::none_of(m_found.begin(), m_found.end(), [](const json& p) { return text_of(p, "maker") == "creality"; }))
+            m_finder->ask_creality();
         broadcast({{"type", "found"}, {"printers", m_found}});
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
@@ -1099,7 +1103,8 @@ void PrintedHub::look_for_printers()
     if (!m_finder) {
         m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
             on_gui([this, p] {
-                const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only}};
+                const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only},
+                                    {"maker", p.creality ? "creality" : "bambu"}};
                 for (auto& known : m_found) {
                     if (text_of(known, "serial") == p.serial) {
                         if (known == entry)
