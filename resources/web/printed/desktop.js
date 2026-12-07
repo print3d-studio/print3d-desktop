@@ -304,7 +304,7 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "";
+  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null;
   function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
   function rtcStart() {
     rtcStop();
@@ -314,7 +314,11 @@
     var pc;
     try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
     pc.addTransceiver("video", { direction: "recvonly" });
-    pc.ontrack = function (e) { if (pc !== rtc) return; rtcTracks++; v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+    pc.ontrack = function (e) {
+      if (pc !== rtc) return; rtcTracks++;
+      // Show each frame as soon as it arrives: no waiting to smooth the stream out (that is where the lag comes from).
+      try { if (e.receiver) { if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; } } catch (x) {} v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+    rtcLag = 0; rtcLagHits = 0; rtcJb = null;
     pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
     pc.onconnectionstatechange = function () {
       if (pc !== rtc) return;
@@ -348,6 +352,16 @@
     var playing = v && v.readyState >= 2 && v.videoWidth > 0 && rtc && rtc.connectionState !== "failed";
     if (playing) {
       showCam("");
+      // Falling behind: how long frames waited lately. Over a second, three checks running, start fresh (a second or two of black beats watching the past).
+      rtc.getStats().then(function (r) {
+        r.forEach(function (x) {
+          if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video" || !x.jitterBufferEmittedCount) return;
+          if (rtcJb && x.jitterBufferEmittedCount > rtcJb.n) rtcLag = (x.jitterBufferDelay - rtcJb.d) / (x.jitterBufferEmittedCount - rtcJb.n);
+          rtcJb = { d: x.jitterBufferDelay, n: x.jitterBufferEmittedCount };
+        });
+        rtcLagHits = rtcLag > 1 ? rtcLagHits + 1 : 0;
+        if (rtcLagHits >= 3) rtcStart();
+      }).catch(function () {});
       var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     } else {
