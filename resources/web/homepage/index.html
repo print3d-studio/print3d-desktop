@@ -30,8 +30,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .bd{border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);overflow:hidden;cursor:pointer}
 .bd:hover{border-color:rgba(255,255,255,0.22)}
 /* The picture sits on a light tile, like a photo on paper: dark parts stand out and the picture fills it. */
-.bd .th{position:relative;height:150px;margin:6px 6px 0;border-radius:12px;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#F1F2F3 0%,#DCDFE1 100%);color:#8A9095}
-.bd .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px 16px;mix-blend-mode:multiply}
+.bd .th{position:relative;height:150px;margin:6px 6px 0;border-radius:12px;display:grid;place-items:center;background:#E6E8E9;overflow:hidden;color:#8A9095}
+.bd .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px 16px}
+/* A picture with its own background (a photo, or a render on grey) fills the tile edge to edge instead of sitting in it as a box. */
+.bd .th img.full{object-fit:cover;padding:0}
 .bd .meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px}.bd .meta b{font-size:14px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd .meta .r{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--mu);white-space:nowrap;min-width:0}
 .bd .meta .r i{display:inline-flex;align-items:center;gap:5px;font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -176,7 +178,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       card.className = "bd" + (date ? "" : " gone");
       card.title = path;
       var th = document.createElement("div"); th.className = "th";
-      if (img) { var i = document.createElement("img"); i.src = img; i.alt = ""; i.onerror = function(){ th.innerHTML = CUBE; }; th.appendChild(i); }
+      if (img) { var i = document.createElement("img"); i.alt = ""; i.onload = function(){ fit(i); }; i.onerror = function(){ th.innerHTML = CUBE; }; i.src = img; th.appendChild(i); }
       else th.innerHTML = CUBE;
       var meta = document.createElement("div"); meta.className = "meta";
       var b = document.createElement("b"); b.textContent = (f.project_name || "").replace(/\.3mf$/i, "");
@@ -197,6 +199,17 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // Print history: what PRINT3D watched finish on this printer (hubcore's stats), newest first.
   var lastHist = "", allShown = "";
   var RES = {done: "Done", stopped: "Stopped", failed: "Failed"};
+  // A picture whose corners are not see-through has a background of its own: it fills the tile.
+  // A render on a clear background stays whole in the middle, on the tile's own grey.
+  function fit(img) {
+    try {
+      var c = document.createElement("canvas"), w = c.width = 24, h = c.height = 24, x = c.getContext("2d");
+      x.drawImage(img, 0, 0, w, h);
+      var px = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(function (q) { return x.getImageData(q[0], q[1], 1, 1).data[3]; });
+      img.classList.toggle("full", px.every(function (a) { return a > 200; }));
+    } catch (e) {}
+  }
+  window.P3DFit = fit;
   var CLOCK = '<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>';
   var PRN = '<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 15h8M9 11h6"/></svg>';
   function histCard(h){
@@ -204,7 +217,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
     var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
     var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
+    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" onload="P3DFit(this)" src="' + esc(h.thumb) + '">' : CUBE;
     var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My printer";
     return '<div class="bd h"><div class="th">' + pic + '</div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +

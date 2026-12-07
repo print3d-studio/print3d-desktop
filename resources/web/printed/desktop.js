@@ -304,21 +304,23 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0, rtcStill = 0;
+  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0, rtcStill = 0, rtcFrames = 0;
   // The tag on the picture: "Live", or "Connection unstable" (amber) while the K2's video is losing
   // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
-  function camTag(unstable) {
+  function camTag(unstable, words) {
     var t = document.getElementById("p3-cam-tag"); if (!t) return;
-    var want = unstable ? "Connection unstable" : "Live";
+    var want = words || (unstable ? "Connection unstable" : "Live");
     if (t.lastChild && t.lastChild.nodeValue === want) return;
     t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
   }
-  function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
-  function rtcStart() {
-    rtcStop();
+  // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
+  function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
+  function rtcStart(keep) {
+    rtcStop(keep);
     var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
     if (!window.RTCPeerConnection || !v) { showCam("Connecting to camera"); return; }
-    rtcAt = Date.now(); rtcStage = "starting"; rtcPrev = null; rtcBad = 0; rtcGood = 0; camTag(false);
+    rtcAt = Date.now(); rtcStage = "starting"; rtcPrev = null; rtcBad = 0; rtcGood = 0; rtcStill = 0; rtcFrames = 0;
+    camTag(!!keep, keep ? "Reconnecting" : "");
     var pc;
     try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
     pc.addTransceiver("video", { direction: "recvonly" });
@@ -357,41 +359,37 @@
   // Called every 1.5 s while Live View is open: shows the video once it plays, starts again when stuck.
   function rtcCheck() {
     var v = document.getElementById("p3-cam-vid");
-    var playing = v && v.readyState >= 2 && v.videoWidth > 0 && rtc && rtc.connectionState !== "failed";
-    if (playing) {
-      showCam("");
-      // Falling behind: how long frames waited lately. Over a second, three checks running, start fresh (a second or two of black beats watching the past).
-      rtc.getStats().then(function (r) {
-        r.forEach(function (x) {
-          if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
-          // Since the last check: share of pieces lost, and pictures shown.
-          if (rtcPrev) {
-            var got = (x.packetsReceived || 0) - rtcPrev.rcv, lost = (x.packetsLost || 0) - rtcPrev.lost, shown = (x.framesDecoded || 0) - rtcPrev.dec;
-            var bad = (got + lost > 0 && lost / (got + lost) > 0.02) || shown < 2;
-            if (bad) { rtcBad++; rtcGood = 0; } else { rtcGood++; if (rtcGood >= 3) rtcBad = 0; }
-            // No new picture for about 6 s (the K2 restarts its camera when a print starts): connect again.
-            rtcStill = shown > 0 ? 0 : rtcStill + 1;
-            if (rtcStill >= 4) { rtcStill = 0; rtcStart(); return; }
-            camTag(rtcBad > 0);
-          }
-          rtcPrev = { rcv: x.packetsReceived || 0, lost: x.packetsLost || 0, dec: x.framesDecoded || 0 };
-          if (!x.jitterBufferEmittedCount) return;
-          if (rtcJb && x.jitterBufferEmittedCount > rtcJb.n) rtcLag = (x.jitterBufferDelay - rtcJb.d) / (x.jitterBufferEmittedCount - rtcJb.n);
-          rtcJb = { d: x.jitterBufferDelay, n: x.jitterBufferEmittedCount };
-        });
-        rtcLagHits = rtcLag > 1 ? rtcLagHits + 1 : 0;
-        if (rtcLagHits >= 3) rtcStart();
-      }).catch(function () {});
+    var live = rtc && rtc.connectionState === "connected";
+    if (v && v.videoWidth > 0) {
       var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
-    } else {
-      // Until the video plays, one plain line (rtcStage keeps how far it got, for debugging).
-      // The detail shows only when it is slow, to say where it stuck.
-      showCam("Connecting to camera");
-      // The K2 can take over 10 s to send its first picture: a quicker retry would cut it off every time.
-      if (Date.now() - rtcAt > 20000) rtcStart();
     }
+    if (!live) {
+      // Not connected yet. The K2 can take 10 to 20 s to send its first picture: only after 30 s try again.
+      if (!(v && v.videoWidth > 0)) showCam("Connecting to camera");
+      if (Date.now() - rtcAt > 30000) rtcStart(v && v.videoWidth > 0);
+      return;
+    }
+    rtc.getStats().then(function (r) {
+      r.forEach(function (x) {
+        if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
+        var dec = x.framesDecoded || 0;
+        if (dec > 0 && v && v.videoWidth > 0) showCam("");
+        if (rtcPrev) {
+          // Since the last check (1.5 s): share of pieces lost, and pictures shown.
+          var got = (x.packetsReceived || 0) - rtcPrev.rcv, lost = (x.packetsLost || 0) - rtcPrev.lost, shown = dec - rtcPrev.dec;
+          var bad = (got + lost > 0 && lost / (got + lost) > 0.02) || shown < 2;
+          if (bad) { rtcBad++; rtcGood = 0; } else { rtcGood++; if (rtcGood >= 3) rtcBad = 0; }
+          if (dec > 0) camTag(rtcBad >= 2);
+          // Connected but no new picture for 20 s (the K2 restarts its camera when a print starts): connect again, keeping the last picture up.
+          rtcStill = shown > 0 ? 0 : rtcStill + 1;
+          if (rtcStill >= 13) { rtcStart(true); return; }
+        }
+        rtcPrev = { rcv: x.packetsReceived || 0, lost: x.packetsLost || 0, dec: dec };
+      });
+    }).catch(function () {});
   }
+
   function camStart() {
     var vid = document.getElementById("p3-cam-vid"), pic = document.getElementById("p3-cam-img");
     if (vid) vid.style.display = isK2Cam() ? "block" : "none";
