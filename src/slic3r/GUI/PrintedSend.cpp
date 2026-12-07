@@ -102,24 +102,13 @@ std::string history_picture(const fs::path& png)
         return {};
     const int w = 360, h = std::max(1, image.GetHeight() * w / image.GetWidth());
     image.Rescale(w, h, wxIMAGE_QUALITY_HIGH);
-    // Flattened onto the light grey of Home's picture tiles and kept as a JPEG: a few KB each, so
-    // the 40 kept in the history stay light.
-    if (image.HasAlpha()) {
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                const int a = image.GetAlpha(x, y);
-                auto mix = [a](int c, int bg) { return static_cast<unsigned char>((c * a + bg * (255 - a)) / 255); };
-                image.SetRGB(x, y, mix(image.GetRed(x, y), 0xE6), mix(image.GetGreen(x, y), 0xE8), mix(image.GetBlue(x, y), 0xE9));
-            }
-        image.ClearAlpha();
-    }
-    image.SetOption(wxIMAGE_OPTION_QUALITY, 82);
+    // Kept as a PNG with its clear background, so Home can put it on any tile colour.
     wxMemoryOutputStream out;
-    if (!image.SaveFile(out, wxBITMAP_TYPE_JPEG))
+    if (!image.SaveFile(out, wxBITMAP_TYPE_PNG))
         return {};
     std::vector<char> bytes(out.GetSize());
     out.CopyTo(bytes.data(), bytes.size());
-    return "data:image/jpeg;base64," + std::string(wxBase64Encode(bytes.data(), bytes.size()).utf8_str());
+    return "data:image/png;base64," + std::string(wxBase64Encode(bytes.data(), bytes.size()).utf8_str());
 }
 
 std::string text_at(const DynamicPrintConfig& cfg, const char* key, size_t idx)

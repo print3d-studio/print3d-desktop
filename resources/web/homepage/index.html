@@ -30,7 +30,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .bd{border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);overflow:hidden;cursor:pointer}
 .bd:hover{border-color:rgba(255,255,255,0.22)}
 /* The picture sits on a light tile, like a photo on paper: dark parts stand out and the picture fills it. */
-.bd .th{position:relative;height:150px;margin:6px 6px 0;border-radius:12px;display:grid;place-items:center;background:#E6E8E9;overflow:hidden;color:#8A9095}
+.bd .th{position:relative;height:150px;margin:6px 6px 0;border-radius:12px;display:grid;place-items:center;background:#3A3E43;overflow:hidden;color:#8A9095}
 .bd .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px 16px}
 /* A picture with its own background (a photo, or a render on grey) fills the tile edge to edge instead of sitting in it as a box. */
 .bd .th img.full{object-fit:cover;padding:0}
@@ -202,27 +202,65 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // A project picture that is a photo (a solid rectangle, maybe with clear padding round it, like a
   // MakerWorld cover) is cropped to the photo and fills the tile. A render of the part on a clear
   // background stays whole in the middle, on the tile's grey. History pictures are already made on that grey.
+  // Every picture on a tile gets the same treatment, whatever it was saved with:
+  //  - a part drawn on a solid background (black, white or grey from older saves) loses that background,
+  //    so it sits straight on the tile like a part with a clear background does;
+  //  - a photo, with or without a plain margin round it, fills the tile.
   function fit(img) {
     if (img.getAttribute("data-fit")) return;
+    img.setAttribute("data-fit", "1");
     try {
-      var n = 64, c = document.createElement("canvas"); c.width = c.height = n;
-      var x = c.getContext("2d"); x.drawImage(img, 0, 0, n, n);
-      var d = x.getImageData(0, 0, n, n).data, bg = [d[0], d[1], d[2], d[3]];
-      // "Background" is clear, or the corner's own colour (a white or grey margin round a photo).
-      var isBg = function (i, y) { var k = (y * n + i) * 4; if (d[k + 3] < 200) return true; return bg[3] > 200 && Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]) < 24; };
-      var x0 = n, y0 = n, x1 = -1, y1 = -1, i, y;
-      for (y = 0; y < n; y++) for (i = 0; i < n; i++) if (!isBg(i, y)) { x0 = Math.min(x0, i); y0 = Math.min(y0, y); x1 = Math.max(x1, i); y1 = Math.max(y1, y); }
-      if (x1 < 0 || (x1 - x0 + 1) * (y1 - y0 + 1) < n * n * 0.25) return;
-      // A photo is a solid rectangle: nearly every point along the edge of what is not background is
-      // picture. A part's outline only touches its box here and there.
-      var edge = 0, hit = 0;
-      for (i = x0; i <= x1; i++) { edge += 2; hit += (isBg(i, y0) ? 0 : 1) + (isBg(i, y1) ? 0 : 1); }
-      for (y = y0; y <= y1; y++) { edge += 2; hit += (isBg(x0, y) ? 0 : 1) + (isBg(x1, y) ? 0 : 1); }
-      if (hit / edge < 0.85) return;
-      var W = img.naturalWidth, H = img.naturalHeight, sx = (x0 + 1) / n * W, sy = (y0 + 1) / n * H, sw = (x1 - x0 - 1) / n * W, sh = (y1 - y0 - 1) / n * H;
-      var o = document.createElement("canvas"); o.width = Math.round(sw); o.height = Math.round(sh);
-      o.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, o.width, o.height);
-      img.setAttribute("data-fit", "1"); img.classList.add("full"); img.src = o.toDataURL("image/jpeg", 0.9);
+      var W = img.naturalWidth, H = img.naturalHeight;
+      if (!W || !H) return;
+      var s = Math.min(1, 480 / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      var x = c.getContext("2d"); x.drawImage(img, 0, 0, w, h);
+      var px = x.getImageData(0, 0, w, h), d = px.data;
+      // The border's colour, and whether the border is one plain colour (or clear) at all.
+      var rs = [], gs = [], bs = [], n = 0, clear = 0, k, i, y;
+      var each = function (f) { for (i = 0; i < w; i++) { f(i, 0); f(i, h - 1); } for (y = 1; y < h - 1; y++) { f(0, y); f(w - 1, y); } };
+      each(function (a, b) { k = (b * w + a) * 4; n++; if (d[k + 3] < 128) clear++; else { rs.push(d[k]); gs.push(d[k + 1]); bs.push(d[k + 2]); } });
+      var med = function (v) { v.sort(function (p, q) { return p - q; }); return v.length ? v[v.length >> 1] : 0; };
+      var bg = [med(rs), med(gs), med(bs)];
+      var dist = function (k) { return Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]); };
+      var TOL = 36, plain = 0;
+      each(function (a, b) { k = (b * w + a) * 4; if (d[k + 3] < 128 || dist(k) < TOL) plain++; });
+      if (plain < n * 0.9) { img.classList.add("full"); return; } // a photo to the edges
+      // Clear the background from the edges inwards (only what touches the edge, so a black part on
+      // a black background keeps its own dark areas inside its outline).
+      var bgm = new Uint8Array(w * h), st = [];
+      var isBg = function (p) { var q = p * 4; return d[q + 3] < 128 || dist(q) < TOL; };
+      each(function (a, b) { var p = b * w + a; if (!bgm[p] && isBg(p)) { bgm[p] = 1; st.push(p); } });
+      while (st.length) {
+        var p = st.pop(), px0 = p % w, py0 = (p / w) | 0;
+        var nb = [px0 > 0 ? p - 1 : -1, px0 < w - 1 ? p + 1 : -1, py0 > 0 ? p - w : -1, py0 < h - 1 ? p + w : -1];
+        for (var j = 0; j < 4; j++) { var q = nb[j]; if (q >= 0 && !bgm[q] && isBg(q)) { bgm[q] = 1; st.push(q); } }
+      }
+      var x0 = w, y0 = h, x1 = -1, y1 = -1, edge = 0, hit = 0;
+      for (y = 0; y < h; y++) for (i = 0; i < w; i++) if (!bgm[y * w + i]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) return;
+      // A photo inside a plain margin: what is left is a solid rectangle. Crop to it and fill the tile.
+      for (i = x0; i <= x1; i++) { edge += 2; hit += (bgm[y0 * w + i] ? 0 : 1) + (bgm[y1 * w + i] ? 0 : 1); }
+      for (y = y0; y <= y1; y++) { edge += 2; hit += (bgm[y * w + x0] ? 0 : 1) + (bgm[y * w + x1] ? 0 : 1); }
+      var o = document.createElement("canvas");
+      if (hit / edge > 0.85 && (x1 - x0) * (y1 - y0) > w * h * 0.25) {
+        o.width = x1 - x0 - 1; o.height = y1 - y0 - 1;
+        o.getContext("2d").drawImage(c, x0 + 1, y0 + 1, o.width, o.height, 0, 0, o.width, o.height);
+        img.classList.add("full"); img.src = o.toDataURL("image/jpeg", 0.9); return;
+      }
+      // A part: make the background clear, soften the outline, and trim to the part.
+      for (var p2 = 0; p2 < w * h; p2++) {
+        if (bgm[p2]) { d[p2 * 4 + 3] = 0; continue; }
+        var px2 = p2 % w, py2 = (p2 / w) | 0;
+        if ((px2 > 0 && bgm[p2 - 1]) || (px2 < w - 1 && bgm[p2 + 1]) || (py2 > 0 && bgm[p2 - w]) || (py2 < h - 1 && bgm[p2 + w])) {
+          var t = Math.min(1, dist(p2 * 4) / (TOL * 3)); d[p2 * 4 + 3] = Math.round(d[p2 * 4 + 3] * t);
+        }
+      }
+      x.putImageData(px, 0, 0);
+      var pad = 2; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+      o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      o.getContext("2d").drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      img.src = o.toDataURL("image/png");
     } catch (e) {}
   }
   window.P3DFit = fit;
@@ -233,7 +271,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
     var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
     var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
+    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" onload="P3DFit(this)" src="' + esc(h.thumb) + '">' : CUBE;
     var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My printer";
     return '<div class="bd h"><div class="th">' + pic + '</div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +
