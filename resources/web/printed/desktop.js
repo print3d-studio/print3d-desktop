@@ -323,9 +323,12 @@
         pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
       });
     }).then(function () {
-      var d = pc.localDescription;
+      var d = pc.localDescription, me = window.P3DHub && window.P3DHub.k2Local ? window.P3DHub.k2Local() : "";
+      // The page names itself by a private alias (x.local) that the K2 cannot look up, and then the
+      // video never starts: give it this computer's real address instead (the app knows it).
+      var sdp = me ? d.sdp.replace(/[0-9a-f-]{36}\.local/gi, me) : d.sdp;
       rtcStage = "asking the printer";
-      return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: d.sdp })) });
+      return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: sdp })) });
     }).then(function (r) { return r.text(); }).then(function (t) {
       if (pc !== rtc) return;
       var a = JSON.parse(atob(t.trim()));

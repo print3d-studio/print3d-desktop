@@ -36,7 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
-  var k2Mode = false;                             // the printer is a Creality K2 (its reports say so)
+  var k2Mode = false, k2Me = "";                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -952,7 +952,7 @@
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
-    if (isDict(data.k2)) { data = k2Report(data.k2); raw = {}; k2Mode = true; }
+    if (isDict(data.k2)) { if (typeof data.k2.me === "string") k2Me = data.k2.me; data = k2Report(data.k2); raw = {}; k2Mode = true; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();
@@ -968,5 +968,5 @@
   function hello() { return JSON.stringify({ pushing: { sequence_id: "0", command: "pushall" } }); }
 
   loadAll();
-  root.P3DHub = { k2Report: k2Report, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
+  root.P3DHub = { k2Report: k2Report, k2Local: function () { return k2Me; }, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
 })(typeof globalThis !== "undefined" ? globalThis : this);

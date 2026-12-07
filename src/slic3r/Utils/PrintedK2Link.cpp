@@ -200,6 +200,10 @@ private:
                                 return;
                             }
                             self->m_attempt  = 0;
+                            // This computer's own address on the printer's network: the camera page needs it.
+                            boost::system::error_code lec;
+                            const auto here = beast::get_lowest_layer(*ws).socket().local_endpoint(lec);
+                            self->m_me      = lec ? std::string() : here.address().to_string();
                             self->m_last_in  = std::chrono::steady_clock::now();
                             self->m_ticks    = 0;
                             set_connected(self);
@@ -336,7 +340,7 @@ private:
         if (!m_dirty || !m_callbacks.on_report)
             return;
         m_dirty = false;
-        json out = {{"k2", {{"moon", m_moon}, {"ws", m_ws_seen}, {"boxs", m_boxes}}}};
+        json out = {{"k2", {{"moon", m_moon}, {"ws", m_ws_seen}, {"boxs", m_boxes}, {"me", m_me}}}};
         m_callbacks.on_report(out.dump());
     }
 
@@ -414,7 +418,7 @@ private:
     bool                                                       m_writing{false}, m_polling{false}, m_dirty{false}, m_wanted{false};
 
     json        m_ws_seen = json::object(), m_moon = json::object(), m_boxes = json::object();
-    std::string m_host, m_serial, m_error;
+    std::string m_host, m_serial, m_error, m_me;
     State       m_state{State::Idle};
     int         m_attempt{0}, m_generation{0}, m_ticks{0};
     std::chrono::steady_clock::time_point m_last_in;
