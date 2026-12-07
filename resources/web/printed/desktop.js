@@ -32,11 +32,11 @@
   function set(id, text) { var e = document.getElementById(id); if (e && e.textContent !== text) e.textContent = text; }
   function showNow(s) {
     if (!now) return;
-    var active = s && s.connected && s.job && (s.phase === "printing" || s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE");
+    var active = s && s.connected && s.job && (s.phase === "printing" || s.state === "RUNNING" || s.state === "PAUSE" || s.state === "PREPARE" || s.state === "FINISH"), fin = active && s.state === "FINISH";
     now.style.display = active ? "flex" : "none";
     document.body.classList.toggle("p3-busy", !!active);   // the printer drawing makes room (desktop.css)
     if (!active) return;
-    set("p3-now-lab", s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing Now"));
+    set("p3-now-lab", fin ? "Finished" : s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing Now"));
     document.getElementById("p3-now-lab").style.color = s.state === "PAUSE" ? "#F5B759" : "#5BE38A";   // amber when paused, with the reason
     set("p3-now-plate", s.plates > 1 ? "Plate " + s.plate + " of " + s.plates : "");
     set("p3-now-job", s.job);
@@ -46,7 +46,8 @@
     var left = typeof s.remaining_min === "number" ? s.remaining_min : null;
     set("p3-now-left", left == null ? "" : mins(left));
     set("p3-now-layer", s.total_layers ? s.layer + " / " + s.total_layers : "");
-    set("p3-now-done", left == null ? "" : new Date(Date.now() + left * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    if (fin) { set("p3-now-left", "0m"); set("p3-now-done", s.done_at ? new Date(s.done_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "-"); if (!s.total_layers) set("p3-now-layer", "-"); }
+    else set("p3-now-done", left == null ? "" : new Date(Date.now() + left * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
   }
 
   // ---------- filament box ----------

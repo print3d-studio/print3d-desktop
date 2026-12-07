@@ -488,9 +488,10 @@
         stats.next_thumb = null;
         event = true;
       } else if (name && !cur.name) cur.name = name;
+      if (Number(p.total_layer_num) > 0) cur.layers = Number(p.total_layer_num);   // a K2 forgets it the moment it is done
     } else if (cur && (st === "FINISH" || st === "FAILED" || st === "STOPPED" || st === "IDLE")) {
       var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
-      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "", plate: (cur.sent && cur.sent.plate) || 0 });
+      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, layers: cur.layers || 0, task: cur.task, seen: ls !== "", partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "", plate: (cur.sent && cur.sent.plate) || 0 });
       stats.history = stats.history.slice(-40);
       stats.prints += 1;
       if (result !== "done") stats.failed += 1;
@@ -742,6 +743,16 @@
     // filament (the printer keeps naming the last slot after it has been pulled back).
     if (out.nozzles.some(function (n) { return n.has_filament === true || n.has_filament === false; }))
       out.ams.forEach(function (a) { a.active = out.nozzles.some(function (n) { return n.feed && n.feed.name === a.slot; }); });
+    // Finished, on every printer: 100%, nothing left, all the layers, and the time it was done (when PRINT3D saw it end).
+    out.done_at = null;
+    if (out.state === "FINISH") {
+      var fin = stats.history[stats.history.length - 1] || {};
+      if (fin.result !== "done" || !("task" in fin) || fin.task !== String(p.task_id || "") || fin.name !== (p.subtask_name || p.gcode_file || "")) fin = {};
+      out.percent = 100; out.remaining_min = 0;
+      out.total_layers = out.total_layers || fin.layers || null;
+      out.layer = out.total_layers;
+      if (fin.seen) out.done_at = fin.end;
+    }
     out.stats = {
       since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: !!stats.manual,
       prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse(), log: stats.history.slice().reverse()
