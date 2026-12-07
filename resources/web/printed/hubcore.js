@@ -599,6 +599,8 @@
         var r = num(tray.remain);
         out.ams.push({
           slot: String.fromCharCode(65 + u) + (t + 1), type: tray.tray_type || "",
+          // what to call it on screen: Bambu's A1 to A4; Creality's own 1A to 1D
+          label: unit.k2 ? (u + 1) + String.fromCharCode(65 + t) : String.fromCharCode(65 + u) + (t + 1),
           color: hexcolor(tray.tray_color),
           remain: (r !== null && r >= 0) ? Math.trunc(r) : null,
           active: trayNow === String(u * 4 + t),
@@ -656,12 +658,12 @@
         } else {
           var slot = String.fromCharCode(65 + unit) + (tray + 1);
           out.ams.forEach(function (a) {
-            if (a.slot === slot) n.feed = { name: slot, type: a.type, color: a.color, label: (a.lib || {}).name || null };
+            if (a.slot === slot) n.feed = { name: slot, shown: a.label, type: a.type, color: a.color, label: (a.lib || {}).name || null };
           });
         }
       } else if (out.nozzles.length === 1) {
         out.ams.forEach(function (a) {
-          if (a.active) n.feed = { name: a.slot, type: a.type, color: a.color, label: (a.lib || {}).name || null };
+          if (a.active) n.feed = { name: a.slot, shown: a.label, type: a.type, color: a.color, label: (a.lib || {}).name || null };
         });
       }
     });

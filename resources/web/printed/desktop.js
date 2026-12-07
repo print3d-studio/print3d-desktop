@@ -244,10 +244,10 @@
     var DOT = "width:30px;height:30px;border-radius:50%;", tiles = "";
     slots.forEach(function (a) {
       var on = a.slot === loaded, empty = !a.type, pick = a.slot === boxPick;
-      tiles += '<div role="button" tabindex="0" data-slot="' + esc(a.slot) + '" aria-label="Slot ' + esc(a.slot) + '" style="flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px solid ' + (on ? "rgba(91,227,138,0.7)" : pick ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.10)") + '">' +
+      tiles += '<div role="button" tabindex="0" data-slot="' + esc(a.slot) + '" aria-label="Slot ' + esc(a.label || a.slot) + '" style="flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px solid ' + (on ? "rgba(91,227,138,0.7)" : pick ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.10)") + '">' +
         (empty ? '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>' :
           '<span style="' + DOT + 'background:' + safeColor(a.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>') +
-        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.slot) + '</span>' +
+        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.label || a.slot) + '</span>' +
         '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
     });
     // One tile per external position; with none reported, a plain placeholder as before.
