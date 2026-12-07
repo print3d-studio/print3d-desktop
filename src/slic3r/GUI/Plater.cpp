@@ -13894,7 +13894,6 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
         this->preview->reload_print(false);
         q->mark_plate_toolbar_image_dirty();
         q->SetDropTarget(new PlaterDropTarget(*main_frame, *q));
-        main_frame->printed_slice_done(evt.success() && !has_error);
     }
     else
     {

@@ -575,11 +575,8 @@ public:
     mutable bool          m_print_enable{ true };
     bool get_enable_slice_status();
     bool get_enable_print_status();
-    // printed: Print on a plate that is not sliced yet slices it first, then opens Send To Printer.
-    bool printed_can_slice_to_print();
+    // printed: Print on the plate in view, moving Prepare to the user's own printer first if it is on another.
     void printed_print_plate();
-    void printed_slice_done(bool ok);
-    int  m_print_after_slice{-1}; // the plate Print is slicing, or -1
     //BBS
     void update_side_button_style();
     void update_slice_print_status(SlicePrintEventType event, bool can_slice = true, bool can_print = true);
