@@ -348,7 +348,8 @@
     } else {
       // Until the video plays, say how far it got (the K2 camera is new: this shows what to fix).
       if (rtc && rtc.getStats) rtc.getStats().then(function (r) { r.forEach(function (x) { if (x.type === "inbound-rtp" && (x.kind === "video" || x.mediaType === "video")) rtcStats = "bytes " + (x.bytesReceived || 0) + ", frames " + (x.framesDecoded || 0) + (x.decoderImplementation ? ", " + x.decoderImplementation : ""); }); }).catch(function () {});
-      showCam("Connecting to the camera (" + rtcStage + ", " + (rtc ? rtc.connectionState : "-") + ", tracks " + rtcTracks + ", " + (v ? (v.paused ? "paused" : "playing") + " " + v.readyState + " " + v.videoWidth : "") + (rtcStats ? ", " + rtcStats : "") + ")");
+      // The detail shows only when it is slow, to say where it stuck.
+      if (Date.now() - rtcAt < 6000) showCam("Connecting to the camera"); else showCam("Connecting to the camera (" + rtcStage + ", " + (rtc ? rtc.connectionState : "-") + ", tracks " + rtcTracks + ", " + (v ? (v.paused ? "paused" : "playing") + " " + v.readyState + " " + v.videoWidth : "") + (rtcStats ? ", " + rtcStats : "") + ")");
       if (Date.now() - rtcAt > 10000) rtcStart();
     }
   }
