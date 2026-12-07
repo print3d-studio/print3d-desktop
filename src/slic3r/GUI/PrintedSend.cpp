@@ -304,8 +304,11 @@ void printed_send_plate(Plater* plater, int plate_idx)
             show_error(plater, _L("Slice the plate first."));
             return;
         }
+        // A K2 takes the G-code slicing already wrote; send_gcode would open the slicer's own
+        // "Send G-code to printer host" window for a printer that is not Bambu's.
+        const bool k2_plate = model_key(printed_plate_json(plater).value("printer_model", std::string())) == "k2";
         // Pack the sliced plate the way it is sent to a printer (gcode and its settings, no model).
-        if (plater->send_gcode(plate_idx, nullptr) < 0) {
+        if (!k2_plate && plater->send_gcode(plate_idx, nullptr) < 0) {
             show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
             return;
         }
