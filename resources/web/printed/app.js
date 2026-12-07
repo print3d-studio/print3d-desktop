@@ -54,8 +54,8 @@
     function send(body) {
       note.textContent = '';
       fetch('/api/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().then(function (d) { if (!r.ok) note.textContent = d.error || 'That did not work'; }); })
-        .catch(function () { note.textContent = 'That did not work'; });
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) note.textContent = d.error || 'That Did Not Work'; }); })
+        .catch(function () { note.textContent = 'That Did Not Work'; });
     }
     for (var i = 0; i < bs.length; i++) (function (b) {
       b.removeAttribute('data-off');           // so the page does not grey these out

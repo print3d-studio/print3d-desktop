@@ -1,5 +1,5 @@
 // printed desktop: what the Printer page adds to the phone's screen.
-//   - "Printing now" (job, percent, time left, layer, done at) above the fans
+//   - "Printing Now" (job, percent, time left, layer, done at) above the fans
 //   - the filament box card: one tile per slot, with what the printer reports is loaded
 //   - the Connect Your Printer screen, shown until a printer has been set up
 (function () {
@@ -16,14 +16,14 @@
     var fans = document.getElementById("fans");
     if (!fans || now) return;
     now = el('<div id="p3-now" style="display:none;flex-direction:column;gap:8px;padding:14px 0 12px;border-top:1px solid rgba(255,255,255,0.08)">' +
-      '<div style="display:flex;align-items:baseline;justify-content:space-between"><span id="p3-now-lab" style="' + LAB + ';color:#5BE38A">Printing now</span><span id="p3-now-plate" style="' + LAB + '"></span></div>' +
+      '<div style="display:flex;align-items:baseline;justify-content:space-between"><span id="p3-now-lab" style="' + LAB + ';color:#5BE38A">Printing Now</span><span id="p3-now-plate" style="' + LAB + '"></span></div>' +
       '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><span id="p3-now-job" style="font-family:Outfit,Inter,sans-serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0"></span>' +
       '<span style="' + NUM + ';font-size:30px;line-height:1;color:#5BE38A;flex:none"><span id="p3-now-pct">0</span><span style="font-family:Inter,sans-serif;font-size:16px;font-weight:500">%</span></span></div>' +
       '<div style="height:6px;border-radius:9px;background:rgba(255,255,255,0.08);overflow:hidden"><div id="p3-now-bar" style="height:100%;width:0;border-radius:9px;background:#5BE38A"></div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding-top:6px">' +
-      '<div><div style="' + LAB + '">Time left</div><div id="p3-now-left" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div>' +
+      '<div><div style="' + LAB + '">Time Left</div><div id="p3-now-left" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div>' +
       '<div><div style="' + LAB + '">Layer</div><div id="p3-now-layer" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div>' +
-      '<div><div style="' + LAB + '">Done at</div><div id="p3-now-done" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div></div></div>');
+      '<div><div style="' + LAB + '">Done At</div><div id="p3-now-done" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div></div></div>');
     fans.parentNode.insertBefore(now, fans);
     var pt = document.getElementById("ptotals");
     if (pt) pt.style.display = "none";   // hours and print counts live in Settings on the desktop
@@ -36,7 +36,7 @@
     now.style.display = active ? "flex" : "none";
     document.body.classList.toggle("p3-busy", !!active);   // the printer drawing makes room (desktop.css)
     if (!active) return;
-    set("p3-now-lab", s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing now"));
+    set("p3-now-lab", s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing Now"));
     document.getElementById("p3-now-lab").style.color = s.state === "PAUSE" ? "#F5B759" : "#5BE38A";   // amber when paused, with the reason
     set("p3-now-plate", s.plates > 1 ? "Plate " + s.plate + " of " + s.plates : "");
     set("p3-now-job", s.job);
@@ -314,7 +314,7 @@
       var cb = document.getElementById("p3-cam"), shape = img.naturalWidth + " / " + img.naturalHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     } else {
-      showCam(Date.now() - picSince > 12000 ? "No camera found on this printer" : "Connecting To Camera");
+      showCam(Date.now() - picSince > 12000 ? "No Camera Found On This Printer" : "Connecting To Camera");
       if (Date.now() - camSrcAt > 8000) camStart();
     }
   }
@@ -376,7 +376,7 @@
     var b = el('<button type="button" id="p3-live" aria-pressed="false" aria-label="Live View"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5l5-2.5v8l-5-2.5"/></svg>Live View</button>');
     state.parentNode.insertBefore(b, state.nextSibling);
     state.parentNode.style.alignItems = "center";
-    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
+    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live View Of The Printer"><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });
@@ -480,15 +480,15 @@
       '<div class="hs"><b>2</b><span id="p3-s2"></span></div>' +
       '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +
       '<div class="found" id="p3-found"></div>' +
-      '<div class="hs" id="p3-s4"><b>4</b>Enter your access code</div>' +
-      '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
-      '<label id="p3-cl">Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
+      '<div class="hs" id="p3-s4"><b>4</b>Enter Your Access Code</div>' +
+      '<div class="row" id="p3-row"><label id="p3-hl">Printer Address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
+      '<label id="p3-cl">Access Code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
       '<div class="warn" id="p3-warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
       '<div class="net" id="p3-net">The printer and this computer must be on the same network. Guest, office and apartment Wi-Fi often keeps devices apart.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
-      '<div role="button" tabindex="0" class="alt" id="p3-other">Choose another maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
+      '<div role="button" tabindex="0" class="alt" id="p3-other">Choose Another Maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var mk = e.target.closest("[data-maker]");
@@ -517,9 +517,9 @@
     var waited = lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
     var html = mine.map(function (p) {
       var k = known(p), have = saved(p), unsupported = (k && !k[0]) || have, m = k ? k[1] : "";
-      var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality printer" : "Printer");
+      var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality Printer" : "Printer");
       var sub = (m && p.name ? m + " · " : "") + p.host;
-      var note = have ? '<span class="nt">Already added</span>' : unsupported ? '<span class="nt">Not supported yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode is off</span>' : "");
+      var note = have ? '<span class="nt">Already Added</span>' : unsupported ? '<span class="nt">Not Supported Yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode Is Off</span>' : "");
       var pic = (k && k[0] && (window.P3D_PRINTERS || {})[k[0]]) || "";
       return '<div role="button" tabindex="0" class="fnd' + (p.serial === picked ? " on" : "") + (unsupported ? " no" : "") + '" data-serial="' + esc(p.serial) + '">' + pic +
         '<div class="tx"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' + note + '</div>';
@@ -553,7 +553,7 @@
     g("p3-row").classList.toggle("one", !manual || isK2());
     g("p3-row").style.display = isK2() && !manual ? "none" : "";
     g("p3-alt").style.display = pickOnly ? "none" : "";
-    g("p3-alt").textContent = manual ? (ours().length ? "Pick it from the list instead" : "") : "Type the address instead";
+    g("p3-alt").textContent = manual ? (ours().length ? "Pick It From The List Instead" : "") : "Type The Address Instead";
     g("p3-s1").textContent = isK2() ? "Turn the printer on and join it to your Wi-Fi" : "Go to Settings, then Network, then toggle on LAN Only Mode";
     g("p3-s2").textContent = isK2() ? (manual ? "On the printer's screen, open Settings, then Network, to see its address" : "You'll see your printer pop up below") : "Toggle on Developer Mode";
     g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
@@ -563,7 +563,7 @@
     g("p3-warn").style.display = isK2() ? "none" : "";
     // Adding another printer: a way back to the one it was just on (put aside last).
     var back = ((window.P3DBridge.info() || {}).others || []).slice(-1)[0];
-    g("p3-back").textContent = back && !busy ? "Cancel and go back to " + (back.name || "My printer") : "";
+    g("p3-back").textContent = back && !busy ? "Cancel And Go Back To " + (back.name || "My Printer") : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
     var ok = pickOnly ? !!model : (model && host && (isK2() || code.length >= 6) && !busy);
     g("p3-go").classList.toggle("off", !ok);
@@ -578,7 +578,7 @@
     error("");
     var c = chosen(), host = manual ? g("p3-host").value : (c ? c.host : "");
     fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: host, code: isK2() ? "" : g("p3-code").value, model: model }) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); g("p3-msg").textContent = "Connecting to the printer"; }); });
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); g("p3-msg").textContent = "Connecting To The Printer"; }); });
   }
   // The app's answer to "printed_find": every printer heard so far.
   window.P3DFound = function (list) {

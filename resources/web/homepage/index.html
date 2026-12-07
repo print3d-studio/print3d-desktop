@@ -103,8 +103,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 <div class="body">
   <div class="col">
     <div class="starts">
-      <div role="button" class="glass st drop" data-cmd="printed_open_model"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></div><b>Open a Model</b><span>Pick a 3MF, STL, STEP or OBJ from your computer.</span></div>
-      <div role="button" class="glass st" data-cmd="homepage_openproject"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div><b>Open a Project</b><span>Pick up a saved project where you left off.</span></div>
+      <div role="button" class="glass st drop" data-cmd="printed_open_model"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></div><b>Open A Model</b><span>Pick a 3MF, STL, STEP or OBJ from your computer.</span></div>
+      <div role="button" class="glass st" data-cmd="homepage_openproject"><div class="ico"><svg class="ic" viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div><b>Open A Project</b><span>Pick up a saved project where you left off.</span></div>
     </div>
     <div class="glass shelf" id="projects">
       <div class="hd"><div class="lab">Projects</div>
@@ -130,17 +130,17 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     <div class="glass pc" id="printers"><div style="display:flex;align-items:center;margin-bottom:6px"><div class="lab">Printers</div><div role="button" tabindex="0" id="pswitch" aria-label="Change printer" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7;cursor:pointer">Change Printer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div><div id="plist"></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#D0D4D7;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
-      <b>Add your first printer</b><span>It takes about a minute.</span>
+      <b>Add Your First Printer</b><span>It takes about a minute.</span>
       <div class="pill" style="margin-top:6px;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14)" data-tab="printer"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div>
     </div>
     <div class="glass pc"><div class="lab">AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
     <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14)">Sign In</span></div>
     <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
-      <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow rate</div><div class="s">Makes walls the right thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line sharpness</div><div class="s">Crisp corners at speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div role="button" class="cr" data-cal="temperature"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></div><div><div class="n">Temperature</div><div class="s">Best heat for a new filament</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div role="button" class="cr" data-cal="retraction"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></div><div><div class="n">Retraction</div><div class="s">Stops stringing between parts</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div role="button" class="cr" data-cal="max_volumetric"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 20l7-7M4 20v-5M4 20h5M20 4l-7 7M20 4v5M20 4h-5"/></svg></div><div><div class="n">Max speed</div><div class="s">How fast this filament can flow</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow Rate</div><div class="s">Makes Walls The Right Thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line Sharpness</div><div class="s">Crisp Corners At Speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div role="button" class="cr" data-cal="temperature"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></div><div><div class="n">Temperature</div><div class="s">Best Heat For A New Filament</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div role="button" class="cr" data-cal="retraction"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></div><div><div class="n">Retraction</div><div class="s">Stops Stringing Between Parts</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div role="button" class="cr" data-cal="max_volumetric"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 20l7-7M4 20v-5M4 20h5M20 4l-7 7M20 4v5M20 4h-5"/></svg></div><div><div class="n">Max Speed</div><div class="s">How Fast This Filament Can Flow</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
     </div>
   </div>
 </div>
@@ -274,7 +274,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
     var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" onload="P3DFit(this)" src="' + esc(h.thumb) + '">' : CUBE;
-    var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My printer";
+    var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My Printer";
     return '<div class="bd h"><div class="th">' + pic + '</div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +
       '<div class="r">' + (len ? '<i>' + CLOCK + esc(len) + '</i>' : '') + '<i>' + PRN + esc(who) + '</i></div>' +
@@ -350,7 +350,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else line = '<span class="dot"></span>' + (s.state === "FINISH" ? "Finished" : "Ready");
     if (nal) line += ' \u00b7 <span style="color:#FF6B5E">' + (nal > 1 ? nal + " Alerts" : "1 Alert") + '</span>';
     document.getElementById("plist").innerHTML = '<div role="button" class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
-      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
+      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My Printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
   }
   // Calibration: each test remembers the day it was last opened from here.
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -373,7 +373,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!on) return;
     var pct = u.size ? Math.min(100, Math.floor(u.done / u.size * 100)) : 0, busy = st === "downloading" || st === "installing";
     document.getElementById("uptitle").textContent = "PRINT3D " + u.version + (st === "ready" ? " is ready" : " is out");
-    document.getElementById("upnote").textContent = busy ? (st === "installing" ? "Checking the update" : "Downloading, " + pct + "%") : st === "ready" ? "Restart PRINT3D to finish." : "See what's new.";
+    document.getElementById("upnote").textContent = busy ? (st === "installing" ? "Checking The Update" : "Downloading, " + pct + "%") : st === "ready" ? "Restart PRINT3D to finish." : "See what's new.";
     document.getElementById("upgo").textContent = st === "ready" ? "Restart" : busy ? "Show" : "Update";
   }
   window.P3DUpdate = showUpdate;

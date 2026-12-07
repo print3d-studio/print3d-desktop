@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Send to printer</title>
+<title>Send To Printer</title>
 <script src="bridge.js"></script><script src="hubcore.js"></script><script src="printers.js"></script>
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
@@ -81,7 +81,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
         <div class="nums">
           <div><div class="lab">Time</div><div class="v" id="n-time"></div></div>
           <div><div class="lab">Filament</div><div class="v" id="n-grams"></div></div>
-          <div id="n-bed-box"><div class="lab">Build plate</div><div class="v" id="n-bed"></div></div>
+          <div id="n-bed-box"><div class="lab">Build Plate</div><div class="v" id="n-bed"></div></div>
         </div>
       </div>
     </div>
@@ -104,7 +104,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   <!-- copying the file to the printer -->
   <div class="view" id="v-sending">
     <div class="mid">
-      <div class="lab" id="s-lab">Sending to your printer</div>
+      <div class="lab" id="s-lab">Sending To Your Printer</div>
       <div class="pct" id="s-pct">0%</div>
       <div class="bar"><i id="s-bar"></i></div>
       <div class="note" id="s-note">Keep PRINT3D open until this finishes.</div>
@@ -184,7 +184,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
     var busy = ["RUNNING","PAUSE","PREPARE","SLICING"].indexOf(s.state) >= 0;
     var known = s.connected && s.state && s.state !== "UNKNOWN";
-    var name = s.printer_name || "My printer";
+    var name = s.printer_name || "My Printer";
     $("dr").innerHTML = (window.P3D_PRINTERS || {})[info.model] || "";
     $("pn").textContent = name;
     $("ps").textContent = MODEL[info.model] || "";
@@ -216,7 +216,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
       fils.forEach(function(f){
         var sel = slots.filter(function(x){ return x.n === picks[f.index]; })[0];
         var sub = grams(f.grams), cls = "d";
-        if (sel && kind(sel.type) !== kind(f.type)) { sub = "Sliced for " + (f.type || "another material") + ". " + (sel.label || sel.slot) + " holds " + sel.type + "."; cls = "d warn"; }
+        if (sel && kind(sel.type) !== kind(f.type)) { sub = "Sliced For " + (f.type || "another material") + ". " + (sel.label || sel.slot) + " holds " + sel.type + "."; cls = "d warn"; }
         html += '<div class="row"><span class="sw" title="Spool" style="background:radial-gradient(circle,#0c0d0e 0 4.5px,rgba(255,255,255,0.4) 4.5px 5.5px,' + css(sel ? sel.color : f.color) + ' 6px)"></span><div style="min-width:0"><div class="t">' + esc(f.type || "Filament") + '</div><div class="' + cls + '">' + esc(sub) + '</div></div>';
         if (slots.length) {
           html += '<div class="slots">';
@@ -270,7 +270,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   function send(){
     if (!job || view !== "review" || $("go").classList.contains("off")) return;
     started = false;
-    $("s-lab").textContent = "Sending to your printer"; $("s-pct").textContent = "0%"; $("s-bar").style.width = "0"; $("s-cancel").classList.remove("hide");
+    $("s-lab").textContent = "Sending To Your Printer"; $("s-pct").textContent = "0%"; $("s-bar").style.width = "0"; $("s-cancel").classList.remove("hide");
     show("sending");
     P3DBridge.post("printed_send_upload");
   }
@@ -278,7 +278,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
   // The file is on the printer: ask it to start, through the same request the phone app uses.
   function startPrint(){
     if (started) return; started = true;
-    $("s-lab").textContent = "Starting the print"; $("s-pct").textContent = "100%"; $("s-bar").style.width = "100%"; $("s-cancel").classList.add("hide");
+    $("s-lab").textContent = "Starting The Print"; $("s-pct").textContent = "100%"; $("s-bar").style.width = "100%"; $("s-cancel").classList.add("hide");
     var s = P3DHub.state(), slots = boxSlots(s), map = [], i, useAms = slots.length > 0;
     for (i = 0; i < Math.max(job.slots || 0, 1); i++) map.push(-1);
     (job.filaments || []).forEach(function(f){ if (useAms && picks[f.index] !== undefined) { while (map.length <= f.index) map.push(-1); map[f.index] = picks[f.index]; } });
@@ -288,7 +288,8 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.
         if (r.ok) { show("sent"); note("sent", "The file is on the printer and the print has been started." + (job.sport ? " It will run at Sport speed." : ""));
           if (job.sport) P3DBridge.post("printed_sport", {});
           // Tell the filament library what this print will take from which spool; it comes off when the print ends.
-          var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: picks[f.index] > 3 ? "Ext" : "A" + (picks[f.index] + 1), grams: f.grams }; });
+          var uses = (job.filaments || []).filter(function(f){ return useAms && picks[f.index] !== undefined && f.grams > 0; }).map(function(f){ return { slot: picks[f.index] > 3 ? "Ext" : "A" + (picks[f.index] + 1), grams: f.grams, price: f.price }; });
+          if (!uses.length) uses = (job.filaments || []).filter(function(f){ return f.grams > 0; }).map(function(f){ return { slot: "Ext", grams: f.grams, price: f.price }; });
           fetch("/api/library", { method: "POST", body: JSON.stringify({ action: uses.length ? "usage" : "skip", uses: uses }) }).catch(function(){});
           // The plate's picture, for this print's card in Home's Print History.
           if (job.history_thumb || job.history_file) fetch("/api/history_thumb", { method: "POST", body: JSON.stringify({ thumb: job.history_thumb || "", file: job.history_file || "", project: job.history_project || "", plate: job.plate || 0 }) }).catch(function(){}); if (job.auto) setTimeout(function(){ act("close"); }, 5000); }

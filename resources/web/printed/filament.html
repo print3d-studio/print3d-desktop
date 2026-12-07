@@ -68,13 +68,13 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
   <div class="hd"><div style="flex:1;min-width:0"><h1>FILAMENT LIBRARY</h1><p>Every spool you own, and what is left on it.</p></div>
     <div class="stats">
       <div class="glass stat"><div class="lab">Spools</div><div class="v" id="s-count">0</div><div class="s" id="s-loaded">&nbsp;</div></div>
-      <div class="glass stat"><div class="lab">On hand</div><div class="v" id="s-kg">0 kg</div><div class="s" id="s-worth">&nbsp;</div></div>
+      <div class="glass stat"><div class="lab">On Hand</div><div class="v" id="s-kg">0 kg</div><div class="s" id="s-worth">&nbsp;</div></div>
     </div></div>
   <div class="bar2" id="filters"></div>
   <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
   <div class="glass emp hide" id="empty">
     <svg class="ic" style="color:#6F767B;stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v5M12 15.5v5"/></svg>
-    <b>Your shelf is empty</b><span>Add the spools you own, and PRINT3D keeps track of what is left on each one.</span>
+    <b>Your Shelf Is Empty</b><span>Add the spools you own, and PRINT3D keeps track of what is left on each one.</span>
     <button class="pill main" style="margin-top:6px" data-act="add"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Filament</button>
     <button class="pill sec hide" id="addloaded" data-act="addloaded">Add What Is Loaded Now</button>
   </div>
@@ -86,10 +86,10 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
   <div class="two"><label>Brand<input id="f-brand" maxlength="40" placeholder="Optional"></label>
     <label>Material<select id="f-material"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>PC</option><option>PA</option></select></label></div>
   <div class="two"><label>Color<input id="f-color" type="color" value="#F2F2F2"></label>
-    <label>Price per kg<input id="f-price" inputmode="decimal" placeholder="18"></label></div>
-  <div class="two"><label>Spool size, grams<input id="f-full" inputmode="numeric" placeholder="1000"></label>
-    <label>Grams left<input id="f-grams" inputmode="numeric" placeholder="1000"></label></div>
-  <label id="l-slot">Loaded in<select id="f-slot"></select></label>
+    <label>Price Per Spool<input id="f-price" inputmode="decimal" placeholder="18"></label></div>
+  <div class="two"><label>Spool Size, Grams<input id="f-full" inputmode="numeric" placeholder="1000"></label>
+    <label>Grams Left<input id="f-grams" inputmode="numeric" placeholder="1000"></label></div>
+  <label id="l-slot">Loaded In<select id="f-slot"></select></label>
   <div class="err" id="p-err"></div>
   <div class="ft"><button class="pill del hide" id="p-del" data-act="delete">Delete</button><span style="flex:1"></span><button class="pill main" data-act="save">Save</button></div>
 </div>
@@ -125,13 +125,13 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     var items = LIB.items || [], key = JSON.stringify([items, LIB.slots, filter, query, slotKeys(), (window.P3DBridge && P3DBridge.info() || {}).others]);
     if (key === lastKey) return; lastKey = key;
     var kg = 0, worth = 0, lows = [], loaded = 0, mats = {};
-    items.forEach(function(it){ var g = left(it); kg += g; worth += g / 1000 * (it.price || 0); if (isLow(it)) lows.push(it); if (slotOf(it.id) || elsewhere(it.id)) loaded++; mats[it.material] = 1; });
+    items.forEach(function(it){ var g = left(it); kg += g; worth += g / (Number(it.full) || 1000) * (it.price || 0); if (isLow(it)) lows.push(it); if (slotOf(it.id) || elsewhere(it.id)) loaded++; mats[it.material] = 1; });
     $("s-count").textContent = String(items.length);
-    $("s-loaded").textContent = items.length ? loaded + " loaded now" : "\u00a0";
+    $("s-loaded").textContent = items.length ? loaded + " Loaded Now" : "\u00a0";
     $("s-kg").textContent = (kg / 1000).toFixed(1) + " kg";
-    $("s-worth").textContent = items.length ? "Estimated value $" + Math.round(worth) : "\u00a0";
+    $("s-worth").textContent = items.length ? "Estimated Value $" + Math.round(worth) : "\u00a0";
 
-    var fs = [["all","All"]]; Object.keys(mats).sort().forEach(function(m){ fs.push(["m:" + m, m]); }); fs.push(["loaded","Loaded now"], ["low","Running low"]);
+    var fs = [["all","All"]]; Object.keys(mats).sort().forEach(function(m){ fs.push(["m:" + m, m]); }); fs.push(["loaded","Loaded Now"], ["low","Running Low"]);
     if (!fs.some(function(f){ return f[0] === filter; })) filter = "all";
     $("filters").innerHTML = fs.map(function(f){ return '<div class="f' + (f[0] === filter ? " on" : "") + '" data-filter="' + esc(f[0]) + '">' + esc(f[1]) + '</div>'; }).join("") +
       '<span style="flex:1"></span><div class="search"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search spools" value="' + esc(query) + '"></div>';
@@ -148,14 +148,14 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
       // Where the spool is: a slot of the live printer, or of another saved printer. With more
       // than one printer the badge says which.
       var inf = (window.P3DBridge && P3DBridge.info()) || {}, oth = inf.others || [], away = null;
-      if (!slot) oth.forEach(function(o){ for (var k in (o.slots || {})) if (!away && o.slots[k] === it.id) away = [k, o.name || "My printer"]; });
+      if (!slot) oth.forEach(function(o){ for (var k in (o.slots || {})) if (!away && o.slots[k] === it.id) away = [k, o.name || "My Printer"]; });
       // The slot on the left, the printer's name on the right, both faint.
-      function line(k, name){ return '<span>' + (k === "Ext" ? "External" : esc(k)) + '</span>' + (oth.length ? '<span class="pn">' + esc(name || "My printer") + '</span>' : ""); }
+      function line(k, name){ return '<span>' + (k === "Ext" ? "External" : esc(k)) + '</span>' + (oth.length ? '<span class="pn">' + esc(name || "My Printer") + '</span>' : ""); }
       var badge = slot ? line(slot, inf.name) : away ? line(away[0], away[1]) : (low ? '<span class="lw">Low</span>' : "");
       return '<div class="glass sc" data-id="' + it.id + '"><div class="bd">' + badge + '</div><div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
         '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
         '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +
-        '<div class="ln"><span><b>' + Math.round(g) + ' g</b> left</span><span>$' + (it.price || 0) + '/kg</span></div></div>';
+        '<div class="ln"><span><b>' + Math.round(g) + ' g</b> Left</span><span>$' + (it.price || 0) + ' A Spool</span></div></div>';
     }).join("");
     var none = items.length === 0;
     $("empty").classList.toggle("hide", !none); $("scroll").classList.toggle("hide", none); $("filters").classList.toggle("hide", none);
@@ -173,7 +173,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
     // others' by what that model has. The value is "printer:slot" ("live" for the live one).
     var keys = slotKeys(), cur = it ? whereIs(it.id) : "", inf = (window.P3DBridge && P3DBridge.info()) || {}, oth = inf.others || [];
     function opts(owner, ks){ return ks.map(function(k){ var v = owner + ":" + k; return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + '>' + esc(k === "Ext" ? "External Spool" : "Slot " + k) + '</option>'; }).join(""); }
-    function group(name, body){ return body ? (oth.length ? '<optgroup label="' + esc(name || "My printer") + '">' + body + '</optgroup>' : body) : ""; }
+    function group(name, body){ return body ? (oth.length ? '<optgroup label="' + esc(name || "My Printer") + '">' + body + '</optgroup>' : body) : ""; }
     var html = group(inf.name, opts("live", keys));
     oth.forEach(function(o){
       var ks = (P3D_MODELS[o.model] || {}).ams ? ["A1", "A2", "A3", "A4", "Ext"] : ["Ext"];

@@ -107,7 +107,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     <div class="tiles2">
       <div role="button" tabindex="0" class="tile2 grow2" id="ptile" aria-label="Printer" aria-haspopup="listbox">
         <div class="dr" id="dr"></div>
-        <div class="tx"><div class="n" id="pn">My printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div>
+        <div class="tx"><div class="n" id="pn">My Printer</div><div class="s" id="pm"></div><div class="st off" id="st"><i></i><span id="stt">Offline</span></div></div>
         <svg class="chev" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
       <div role="button" tabindex="0" class="tile2 plt" id="pltile" aria-label="Build plate" aria-haspopup="listbox">
@@ -117,7 +117,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       </div>
     </div>
     <div class="menu hide" id="pmenu" role="listbox" aria-label="Printers"></div>
-    <div class="pick nozq hide" id="nozq"><div class="q">Nozzle size, mm</div><div class="seg c4" id="noz"></div></div>
+    <div class="pick nozq hide" id="nozq"><div class="q">Nozzle Size, mm</div><div class="seg c4" id="noz"></div></div>
     <div class="menu hide" id="plmenu" role="listbox" aria-label="Build plates"></div>
   </div>
 
@@ -143,7 +143,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   </div>
   <div id="done" class="stack hide">
     <div class="glass card">
-      <div class="hd"><div class="lab">Sliced</div><div class="ok"><i></i>Ready to print</div></div>
+      <div class="hd"><div class="lab">Sliced</div><div class="ok"><i></i>Ready To Print</div></div>
       <div class="tiles">
         <div class="tile"><div class="k">Time</div><div class="v" id="d-time"></div></div>
         <div class="tile"><div class="k">Layers</div><div class="v" id="d-layers"></div></div>
@@ -155,11 +155,11 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       <div class="note" id="d-cnote">A calibration test: each colour is a different setting being tried.</div>
     </div>
     <div class="glass card">
-      <div class="lab">Filament used</div>
+      <div class="lab">Filament Used</div>
       <div class="use"><span class="sw" id="d-sw"></span><div class="n" id="d-spool"></div><div class="g" id="d-use"></div></div>
     </div>
     <div class="glass card">
-      <div class="lab">Before you print</div>
+      <div class="lab">Before You Print</div>
       <div class="checks" id="checks"></div>
     </div>
   </div>
@@ -177,11 +177,11 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   function draw(){
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
     $("dr").innerHTML = (window.P3D_PRINTERS || {})[info.model] || "";
-    $("pn").textContent = s.printer_name || "My printer";
+    $("pn").textContent = s.printer_name || "My Printer";
     $("pm").setAttribute("data-model", MODEL[info.model] || ""); if (!$("pm").textContent) $("pm").textContent = MODEL[info.model] || "";
     var busy = ["RUNNING","PAUSE","PREPARE"].indexOf(s.state) >= 0;
     $("st").className = "st" + (s.connected ? "" : " off");
-    $("stt").textContent = !link.configured ? "Not set up yet" : !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : busy ? (s.state === "PAUSE" ? "Paused" : "Printing") : "Ready";
+    $("stt").textContent = !link.configured ? "Not Set Up Yet" : !s.connected ? (link.state === "connecting" ? "Connecting" : "Offline") : busy ? (s.state === "PAUSE" ? "Paused" : "Printing") : "Ready";
     var slots = P3DBridge.spools.slots(s), key = JSON.stringify([slots, P3DBridge.spools.empties(s), choice.slot, s.ext, s.connected]);
     if (key === last) return; last = key;
     if (choice.slot === null && slots.length) choice.slot = slots[0].n;
@@ -211,7 +211,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
   }
   function machineOf(n){ return n.replace(/ [0-9.]+ nozzle$/, ""); }
   function nozzleOf(n){ var m = /([0-9.]+) nozzle$/.exec(n); return m ? m[1] : ""; }
-  // "Before you print": only things printed can really tell. A tick is a fact, never decoration.
+  // "Before You Print": only things printed can really tell. A tick is a fact, never decoration.
   var libCache = null, libAt = 0;
   var OKI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/></svg>';
   var WAI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/></svg>';
@@ -220,11 +220,11 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (Date.now() - libAt > 4000) { libAt = Date.now(); fetch("/api/library").then(function(r){ return r.json(); }).then(function(d){ libCache = d; }).catch(function(){}); }
     var st = P3DHub.state(), rows = [];
     function row(ok, text){ rows.push('<div class="ck2' + (ok ? "" : " warn") + '">' + (ok ? OKI : WAI) + '<span>' + esc(text) + '</span></div>'); }
-    row(true, "Fits on the plate");
+    row(true, "Fits On The Plate");
     var busy = st.state === "RUNNING" || st.state === "PAUSE" || st.state === "PREPARE";
-    if (!st.connected) row(false, "Your printer is offline");
-    else if (busy) row(false, "Your printer is busy with another print");
-    else row(true, "Your printer is ready");
+    if (!st.connected) row(false, "Your Printer Is Offline");
+    else if (busy) row(false, "Your Printer Is Busy With Another Print");
+    else row(true, "Your Printer Is Ready");
     if (sp && m.filament_type) {
       if (kindOf(sp.type) === kindOf(m.filament_type)) row(true, (sp.label || sp.slot) + " holds " + sp.type + ", as sliced");
       else row(false, "Sliced for " + m.filament_type + ", but " + (sp.label || sp.slot) + " holds " + sp.type);
@@ -234,13 +234,13 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       if (it) {
         // A spool with no amount recorded counts as full, as its card in the library shows it.
         var left = typeof it.grams === "number" ? it.grams : (it.full || 1000);
-        if (left >= m.grams) row(true, "Enough on the spool: " + Math.round(left) + " g left");
-        else row(false, "Not enough on the spool: " + Math.round(left) + " g left, this needs " + (Math.round(m.grams * 10) / 10) + " g");
+        if (left >= m.grams) row(true, "Enough On The Spool: " + Math.round(left) + " g Left");
+        else row(false, "Not Enough On The Spool: " + Math.round(left) + " g Left, Needs " + (Math.round(m.grams * 10) / 10) + " g");
       }
     }
     $("checks").innerHTML = rows.join("");
     var warn = rows.join("").indexOf("warn") >= 0, ok = document.querySelector("#done .ok");
-    if (ok) ok.lastChild.textContent = warn ? "Check before printing" : "Ready to print";
+    if (ok) ok.lastChild.textContent = warn ? "Check Before Printing" : "Ready To Print";
   }
   var lists = {printers: [], printer: "", plates: [], plate: ""}, PLATE_IMG = {"Textured PEI Plate": "bed_pei", "Smooth PEI Plate": "bed_high_templ", "Cool Plate": "bed_cool",
     "Textured Cool Plate": "bed_pei_cool", "Engineering Plate": "bed_engineering", "Cool Plate SuperTack": "bed_cool_supertack"};
@@ -265,9 +265,9 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     // Short enough for one line on the tile ("Cool Plate SuperTack" left one word on its own).
     $("plname").textContent = lists.plate.replace(/^Cool Plate SuperTack$/, "SuperTack").replace(/ Plate$/, "") || "Build plate";
     $("plimg").src = plateImg(lists.plate);
-    var saved = !others.length ? "" : '<div class="mh">Your printers</div>' +
-      (P3DBridge.link().configured ? '<div role="option" class="mi on" data-live="1">' + esc(inf.name || "My printer") + '<span class="mm">' + esc(MOD[inf.model] || "") + '</span>' + CK + '</div>' : "") +
-      others.map(function(o){ return '<div role="option" tabindex="0" class="mi" data-switch="' + esc(o.id) + '">' + esc(o.name || "My printer") + '<span class="mm">' + esc(MOD[o.model] || "") + '</span></div>'; }).join("");
+    var saved = !others.length ? "" : '<div class="mh">Your Printers</div>' +
+      (P3DBridge.link().configured ? '<div role="option" class="mi on" data-live="1">' + esc(inf.name || "My Printer") + '<span class="mm">' + esc(MOD[inf.model] || "") + '</span>' + CK + '</div>' : "") +
+      others.map(function(o){ return '<div role="option" tabindex="0" class="mi" data-switch="' + esc(o.id) + '">' + esc(o.name || "My Printer") + '<span class="mm">' + esc(MOD[o.model] || "") + '</span></div>'; }).join("");
     $("pmenu").innerHTML = saved;
     $("plmenu").innerHTML = lists.plates.map(function(n){ return '<div role="option" tabindex="0" class="mi' + (n === lists.plate ? " on" : "") + '" data-plate2="' + esc(n) + '"><img alt="" src="' + plateImg(n) + '">' + esc(n) + CK + '</div>'; }).join("");
   }
@@ -318,7 +318,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       var cost = m.cost, spc = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
       if (spc && libCache && libCache.slots && libCache.items) {
         var lit = libCache.items.filter(function(x){ return x.id === libCache.slots[spc.slot]; })[0];
-        if (lit && lit.price > 0) cost = m.grams / 1000 * lit.price;
+        if (lit && lit.price > 0) cost = m.grams / (Number(lit.full) || 1000) * lit.price;
       }
       $("d-cost").textContent = cost > 0 ? "$" + cost.toFixed(2) : "-";
       // Auto always shows the colour it will print in (the spool picked above). A calibration test
@@ -327,7 +327,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
       if ((m.colour_by === "part" || m.colour_by === "speed") && Date.now() - lastColourFix > 2000) { lastColourFix = Date.now(); P3DBridge.post("printed_easy", {set: "colour_by", value: "filament"}); }
       var sp = P3DBridge.spools.slots(P3DHub.state()).filter(function(k){ return k.n === choice.slot; })[0];
       $("d-sw").style.background = sp ? safe(sp.color) : "transparent";
-      $("d-spool").textContent = sp ? (sp.label || sp.slot) + " \u00b7 " + sp.type : "Spool on the printer";
+      $("d-spool").textContent = sp ? (sp.label || sp.slot) + " \u00b7 " + sp.type : "Spool On The Printer";
       $("d-use").textContent = (Math.round(m.grams * 10) / 10) + " g";
       drawChecks(m, sp);
     }

@@ -112,7 +112,7 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
         if (!m_first && layer >= 2 && layers > 2 && mode == "printing") {
             m_first = true;
             if (m_low && !begin)
-                tell("first", "First layer is done", "A good time to look at " + m_job + ".");
+                tell("first", "First Layer Is Done", "A good time to look at " + m_job + ".");
         }
         const bool changed = m_last.is_null() || m_last["mode"] != card["mode"] || m_last["label"] != card["label"] || m_last["job"] != card["job"] || m_last["msg"] != card["msg"];
         const bool moved   = !m_last.is_null() && m_last["pct"] != card["pct"];
@@ -137,11 +137,11 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
             card["mode"] = "idle";
         else if (mode == "done") {
             const long long took = number(in, "took");
-            tell("done", "Print complete", m_job + " is done." + (took > 0 ? " It took " + length(took) + "." : ""));
+            tell("done", "Print Complete", m_job + " is done." + (took > 0 ? " Completion time " + length(took) + "." : ""));
             m_bed_until = now + BED_WATCH;
             m_bed_hot   = false;
         } else if (mode == "failed")
-            tell("needs", text(p, "title").empty() ? std::string("The print failed") : text(p, "title"),
+            tell("needs", text(p, "title").empty() ? std::string("The Print Failed") : text(p, "title"),
                  text(p, "msg").empty() ? "Open PRINT3D to see what happened." : text(p, "msg"));
         out["run"]  = m_run;
         out["card"] = card;
@@ -159,7 +159,7 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
             m_bed_until = 0;
             if (m_bed_hot) {
                 out["run"]   = m_run;
-                out["alert"] = {{"kind", "bed"}, {"title", "Bed is cool"}, {"body", m_job + " is ready to take off."}};
+                out["alert"] = {{"kind", "bed"}, {"title", "Bed Is Cool"}, {"body", m_job + " is ready to take off."}};
                 return out;
             }
         }

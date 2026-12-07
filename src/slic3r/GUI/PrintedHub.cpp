@@ -330,7 +330,7 @@ std::string PrintedHub::printer_name() const
     const auto store = m_data.find("store");
     const json settings = store != m_data.end() ? json::parse(text_of(*store, "settings"), nullptr, false) : json();
     const std::string name = settings.is_object() ? text_of(settings, "name") : std::string();
-    return name.empty() ? std::string("My printer") : name;
+    return name.empty() || name == "My printer" ? std::string("My Printer") : name;
 }
 
 // Sets the live printer aside with everything that is its own, leaving no live printer.
@@ -415,7 +415,7 @@ json PrintedHub::saved_printers(bool with_host) const
     if (configured())
         out.push_back({{"id", text_of(m_data, "id")}, {"name", printer_name()}, {"model", text_of(m_data, "model")}, {"live", true}});
     for (const json& other : others_json())
-        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name").empty() ? std::string("My printer") : text_of(other, "name")},
+        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name").empty() ? std::string("My Printer") : text_of(other, "name")},
                        {"model", text_of(other, "model")}, {"live", false}});
     // For the owner's paired phone, which then needs no address typed. Never an access code or a serial number.
     if (with_host) {

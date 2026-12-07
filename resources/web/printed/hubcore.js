@@ -38,7 +38,7 @@
   var raw = {};                                   // merged printer report
   var k2Mode = false, k2Me = "", k2ErrText = "", k2ErrKey = 0, k2ErrSlot = "", k2Back = 0, k2Tool = {}, k2Moon = false, k2Rtc = false;                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
-  var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
+  var settings = { price_per_kg: 18.0, farmloop: false, name: "My Printer", hide_ludicrous: false };
   var library = null;
   function saveLibrary() {
     var shared = {}, k;
@@ -144,45 +144,45 @@
     var w = code.split("-"), mod = w[0].slice(0, 2), unit = parseInt(w[0].slice(2), 16) || 0, kind = w[1].charAt(0);
     var busy = ["RUNNING", "PAUSE", "PREPARE"].indexOf((raw.print || {}).gcode_state) >= 0;
     var say = function (title, detail, clears, level) { return { title: title, detail: detail, clears: clears || "Clears when you resume the print.", level: level || "serious" }; };
-    if (STOP_CODES.indexOf(code) >= 0) return say("Print was stopped", "The last print was cancelled.", "Clears when the next print starts.", "info");
+    if (STOP_CODES.indexOf(code) >= 0) return say("Print Was Stopped", "The last print was cancelled.", "Clears when the next print starts.", "info");
     if (mod === "07" || mod === "12" || mod === "18") {
       var ext = unit === 0xFE || unit === 0xFF;
       var box = boxName;
       if (w[1] === "8011" || w[1] === "8015" || w[1] === "8030" || w[1] === "C030")
-        return say("Filament ran out", (ext ? "The external spool" : "The slot the print is using in the " + box) + " is empty. Load filament, then resume the print.", "Clears when you load filament.");
+        return say("Filament Ran Out", (ext ? "The external spool" : "The slot the print is using in the " + box) + " is empty. Load filament, then resume the print.", "Clears when you load filament.");
       if (ext && (kind === "C" || w[1] === "8006" || w[1] === "8007" || w[1] === "8003"))
-        return say("The printer is waiting for you", "It is loading or unloading filament and has a question. Answer it on the Printer page or on the printer's screen.", "Clears when you answer it.", "warning");
-      if (w[1] === "8010") return say("Spool is tangled or stuck", "The filament is hard to pull. Look for a tangle on the spool, then resume the print.");
-      if (w[1] === "8007" || w[1] === "8016" || w[1] === "8013") return say("Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print.");
+        return say("The Printer Is Waiting For You", "It is loading or unloading filament and has a question. Answer it on the Printer page or on the printer's screen.", "Clears when you answer it.", "warning");
+      if (w[1] === "8010") return say("Spool Is Tangled Or Stuck", "The filament is hard to pull. Look for a tangle on the spool, then resume the print.");
+      if (w[1] === "8007" || w[1] === "8016" || w[1] === "8013") return say("Filament Is Not Coming Out", "Look for a tangle on the spool or a clogged nozzle, then resume the print.");
       if (w[1] === "C008") return say("The " + box + " came unplugged", "Check its cable. The print carries on when it is back.", "Clears when it is connected.");
-      if (kind === "8") return say("Filament change problem", "The printer could not load or unload filament. Look for a tangle or a stuck piece; the printer's screen says more.", "Check the printer screen to clear it.");
+      if (kind === "8") return say("Filament Change Problem", "The printer could not load or unload filament. Look for a tangle or a stuck piece; the printer's screen says more.", "Check the printer screen to clear it.");
     }
     var known = {
-      "0300-8001": ["Print is paused", "Somebody paused it. Resume when you are ready.", "info"],
-      "0300-8013": ["Print is paused", "The print file asked for a pause here. Resume when you are ready.", "warning"],
-      "0300-8003": ["The print may have failed", "The camera thinks the print has turned to spaghetti. Look at Live View, then resume or stop it."],
-      "0500-8099": ["The print may have moved", "The camera thinks the print has shifted or fallen over. Look at Live View, then resume or stop it."],
-      "0300-8005": ["Print head cover came off", "Put the front cover back on, check the print, then resume it."],
-      "0300-8007": ["The power went out", "The printer lost power during a print. If the print is still stuck to the plate, you can resume it."],
-      "0300-800F": ["Front door is open", "The print paused because the door is open. Close it, then resume the print."],
-      "0300-8042": ["Front door is open", "The print paused because the door is open. Close it, then resume the print."],
-      "0300-8016": ["Nozzle is clogged", "Stop the print and clean the nozzle, or resume if it looks fine."],
-      "0300-8014": ["Check the nozzle and the plate", "There is filament on the nozzle, or the plate is not seated. Stop the print and clean it, or resume if it looks fine."],
-      "0300-8017": ["Something is on the plate", "The camera sees something on the plate. Clear it, then resume the print."],
-      "0500-806E": ["Something is on the plate", "The camera sees something on the plate. Clear it, then resume the print."],
-      "0300-8019": ["No plate on the bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
-      "0500-8061": ["No plate on the bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
-      "0500-8051": ["A different plate is on the bed", "The plate does not match the one the print was made for. Change the plate, or slice it again for this one."],
-      "0300-800D": ["Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
-      "0300-801A": ["Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
-      "0300-800E": ["The print file is missing", "The printer cannot read the file. Check its USB drive or memory card."],
-      "0500-8013": ["The print file is missing", "The printer cannot read the file. Check its USB drive or memory card."]
+      "0300-8001": ["Print Is Paused", "Somebody paused it. Resume when you are ready.", "info"],
+      "0300-8013": ["Print Is Paused", "The print file asked for a pause here. Resume when you are ready.", "warning"],
+      "0300-8003": ["The Print May Have Failed", "The camera thinks the print has turned to spaghetti. Look at Live View, then resume or stop it."],
+      "0500-8099": ["The Print May Have Moved", "The camera thinks the print has shifted or fallen over. Look at Live View, then resume or stop it."],
+      "0300-8005": ["Print Head Cover Came Off", "Put the front cover back on, check the print, then resume it."],
+      "0300-8007": ["The Power Went Out", "The printer lost power during a print. If the print is still stuck to the plate, you can resume it."],
+      "0300-800F": ["Front Door Is Open", "The print paused because the door is open. Close it, then resume the print."],
+      "0300-8042": ["Front Door Is Open", "The print paused because the door is open. Close it, then resume the print."],
+      "0300-8016": ["Nozzle Is Clogged", "Stop the print and clean the nozzle, or resume if it looks fine."],
+      "0300-8014": ["Check The Nozzle And The Plate", "There is filament on the nozzle, or the plate is not seated. Stop the print and clean it, or resume if it looks fine."],
+      "0300-8017": ["Something Is On The Plate", "The camera sees something on the plate. Clear it, then resume the print."],
+      "0500-806E": ["Something Is On The Plate", "The camera sees something on the plate. Clear it, then resume the print."],
+      "0300-8019": ["No Plate On The Bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
+      "0500-8061": ["No Plate On The Bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
+      "0500-8051": ["A Different Plate Is On The Bed", "The plate does not match the one the print was made for. Change the plate, or slice it again for this one."],
+      "0300-800D": ["Filament Is Not Coming Out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
+      "0300-801A": ["Filament Is Not Coming Out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
+      "0300-800E": ["The Print File Is Missing", "The printer cannot read the file. Check its USB drive or memory card."],
+      "0500-8013": ["The Print File Is Missing", "The printer cannot read the file. Check its USB drive or memory card."]
     }[code];
     if (known) return say(known[0], known[1], "", known[2]);
-    if (kind === "C") return say("The printer has a note for you", "Its screen says what it needs.", "Clears when the printer clears it.", "warning");
-    if (kind === "8" && busy) return say("The printer needs you", "It is waiting for somebody to look at it. Its screen says why.", "Check the printer screen to clear it.");
-    if (kind === "4" || (raw.print || {}).gcode_state === "FAILED") return say("Print stopped with an error", "The printer could not start or finish the print. Its screen says why.", "Check the printer screen to clear it.");
-    return say("The printer needs a look", "Its screen says what is wrong.", "Check the printer screen to clear it.", "warning");
+    if (kind === "C") return say("The Printer Has A Note For You", "Its screen says what it needs.", "Clears when the printer clears it.", "warning");
+    if (kind === "8" && busy) return say("The Printer Needs You", "It is waiting for somebody to look at it. Its screen says why.", "Check the printer screen to clear it.");
+    if (kind === "4" || (raw.print || {}).gcode_state === "FAILED") return say("Print Stopped With An Error", "The printer could not start or finish the print. Its screen says why.", "Check the printer screen to clear it.");
+    return say("The Printer Needs A Look", "Its screen says what is wrong.", "Check the printer screen to clear it.", "warning");
   }
   // Plain words for a code. Exact wording only where the code's meaning is known; otherwise the part of the printer it came from.
   function describeAlert(code) {
@@ -197,56 +197,56 @@
     if (mod === "C2") {
       var n = parseInt(w[2] + w[3], 16);
       // Known by the K2's own key (its console says what each means); the slot comes with it.
-      if (k2ErrKey === 849) return { title: "Filament did not unload", detail: "The filament" + (k2ErrSlot ? " in " + k2ErrSlot : "") + " did not pull back into the CFS. Find where it is caught, pull it out by hand, then follow the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
-      return { title: "The printer reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
+      if (k2ErrKey === 849) return { title: "Filament Did Not Unload", detail: "The filament" + (k2ErrSlot ? " in " + k2ErrSlot : "") + " did not pull back into the CFS. Find where it is caught, pull it out by hand, then follow the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
+      return { title: "The Printer Reported A Problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
     }
     if (w.length === 2) return describeStop(code);
     if ((mod === "07" || mod === "12") && slot && w[3] === "0001")
-      return { title: "Filament ran out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
+      return { title: "Filament Ran Out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
     // printed's own plain wording, by the part of the printer a code names (its second block).
     // Each entry: what happened, then what to do. Codes not listed fall through to the general lines.
     if (w.length === 4) {
       var part = w[1], n2 = parseInt(part, 16);
       var say = function (title, detail, clears) { return { title: title, detail: detail, clears: clears || "Check the printer screen to clear it.", level: level }; };
       if (mod === "03") {
-        if (part === "9600") return say("Front door is open", "The printer noticed its door open. Close it; if the print paused, resume it.", "Clears when the door is closed.");
-        if (part === "9700") return say("Top cover is open", "The printer noticed its top cover open. Put it back; if the print paused, resume it.", "Clears when the cover is back.");
-        if (part === "9800" || part === "9900") return say("Side window is open", "A side window looks open. Close it; if the print paused, resume it.", "Clears when it is closed.");
-        if (part === "0100" || part === "A400") return say("Bed heating problem", "The bed is not reaching or holding its temperature. Let it cool, then try again; if it repeats the bed heater or its sensor needs a look.");
-        if (part === "0200" || part === "1E00" || (n2 >= 0xB000 && n2 <= 0xB600)) return say("Nozzle heating problem", "A nozzle is not reaching or holding its temperature. Check the nozzle is seated and its cables are plugged in.");
-        if (part === "0900") return say("Filament is not feeding", "The print head is struggling to push filament. Look for a tangle on the spool, a clogged nozzle, or filament stuck in the head.");
-        if (part === "0D00" || part === "2D00" || part === "4A00" || part === "2000") return say("Bed or homing check failed", "The printer could not find the bed or level it. Seat the build plate properly and clear anything on or under the bed, then try again.");
-        if (part === "2C00") return say("Something is under the bed", "The printer felt an obstacle under the bed. Remove it before printing.");
-        if (part === "0A00" || part === "0B00" || part === "0C00" || part === "1B00") return say("Bed sensor problem", "A bed sensor is reading wrong. Clear any stray filament around the bed, then restart the printer.");
-        if (["0300", "0400", "1700", "3100", "3200", "3300", "3500", "3600", "3900", "3A00", "3C00", "3D00", "3E00"].indexOf(part) >= 0) return say("A fan is slow or stopped", "One of the printer's fans is not spinning as it should. Look for stray filament in it and check its plug.");
-        if (part === "0600" || part === "0700" || part === "0800" || part === "E500") return say("Movement problem", "A motor is not moving as it should. Check nothing is blocking the print head or the bed, then restart the printer.");
-        if (part === "1000" || part === "1100") return say("A belt may be loose", "The printer's vibration check came back low. The belts may need tightening.");
-        if (part === "1200") return say("Print head cover came off", "The front cover of the print head is off. Put it back on.");
-        if (n2 >= 0x9000 && n2 <= 0x9400) return say("Chamber heating problem", "The chamber is not heating as expected. Close the door and top cover; if it repeats the chamber heater needs a look.");
-        if (part === "A100" || part === "A700" || part === "AD00" || (n2 >= 0xAB00 && n2 <= 0xAB09)) return say("It is too hot inside", "The inside of the printer is hot, which can clog the nozzle with PLA. Open the door or top cover to let heat out.");
-        if (n2 >= 0x4100 && n2 <= 0x4200) return say("Power problem", "The printer reported a power fault. Turn it off, check the cables, and turn it back on.");
+        if (part === "9600") return say("Front Door Is Open", "The printer noticed its door open. Close it; if the print paused, resume it.", "Clears when the door is closed.");
+        if (part === "9700") return say("Top Cover Is Open", "The printer noticed its top cover open. Put it back; if the print paused, resume it.", "Clears when the cover is back.");
+        if (part === "9800" || part === "9900") return say("Side Window Is Open", "A side window looks open. Close it; if the print paused, resume it.", "Clears when it is closed.");
+        if (part === "0100" || part === "A400") return say("Bed Heating Problem", "The bed is not reaching or holding its temperature. Let it cool, then try again; if it repeats the bed heater or its sensor needs a look.");
+        if (part === "0200" || part === "1E00" || (n2 >= 0xB000 && n2 <= 0xB600)) return say("Nozzle Heating Problem", "A nozzle is not reaching or holding its temperature. Check the nozzle is seated and its cables are plugged in.");
+        if (part === "0900") return say("Filament Is Not Feeding", "The print head is struggling to push filament. Look for a tangle on the spool, a clogged nozzle, or filament stuck in the head.");
+        if (part === "0D00" || part === "2D00" || part === "4A00" || part === "2000") return say("Bed Or Homing Check Failed", "The printer could not find the bed or level it. Seat the build plate properly and clear anything on or under the bed, then try again.");
+        if (part === "2C00") return say("Something Is Under The Bed", "The printer felt an obstacle under the bed. Remove it before printing.");
+        if (part === "0A00" || part === "0B00" || part === "0C00" || part === "1B00") return say("Bed Sensor Problem", "A bed sensor is reading wrong. Clear any stray filament around the bed, then restart the printer.");
+        if (["0300", "0400", "1700", "3100", "3200", "3300", "3500", "3600", "3900", "3A00", "3C00", "3D00", "3E00"].indexOf(part) >= 0) return say("A Fan Is Slow Or Stopped", "One of the printer's fans is not spinning as it should. Look for stray filament in it and check its plug.");
+        if (part === "0600" || part === "0700" || part === "0800" || part === "E500") return say("Movement Problem", "A motor is not moving as it should. Check nothing is blocking the print head or the bed, then restart the printer.");
+        if (part === "1000" || part === "1100") return say("A Belt May Be Loose", "The printer's vibration check came back low. The belts may need tightening.");
+        if (part === "1200") return say("Print Head Cover Came Off", "The front cover of the print head is off. Put it back on.");
+        if (n2 >= 0x9000 && n2 <= 0x9400) return say("Chamber Heating Problem", "The chamber is not heating as expected. Close the door and top cover; if it repeats the chamber heater needs a look.");
+        if (part === "A100" || part === "A700" || part === "AD00" || (n2 >= 0xAB00 && n2 <= 0xAB09)) return say("It Is Too Hot Inside", "The inside of the printer is hot, which can clog the nozzle with PLA. Open the door or top cover to let heat out.");
+        if (n2 >= 0x4100 && n2 <= 0x4200) return say("Power Problem", "The printer reported a power fault. Turn it off, check the cables, and turn it back on.");
       }
       if (mod === "07" || mod === "12") {
         var last = w[3];
-        if (slot && w[2] === "0001" && /^008[1-6]$/.test(last)) return say("Spool tag could not be read", where + ": the printer could not read the spool's tag. Fine for spools without one; set the filament type by hand.", "Clears when the spool is changed or set by hand.");
-        if (slot && (last === "0002")) return say("Slot is empty", where + " has no filament. Load a spool.", "Clears when you load filament.");
-        if (slot && (last === "0003" || last === "0004")) return say("Filament may have snapped", where + ": the filament looks broken on its way to the print head. Pull it out and reload it.");
-        if (slot && last === "0005") return say("Filament ran out", where + " is empty and the old filament did not clear cleanly. Check the print head for a stuck piece, then load a new spool.", "Clears when you load filament.");
-        if (n2 >= 0x6000 && n2 <= 0x6300) return say("Spool is tangled or stuck", (slot ? where : "A slot in " + where.replace(/^The /, "the ")) + ": the filament is hard to pull. Look for a tangle on the spool.");
-        if ((n2 >= 0x1000 && n2 <= 0x1300) || part === "0100") return say("Filament is slipping", "The " + boxName + " cannot grip the filament. Check the spool turns freely and the filament end is not chewed up.");
-        if (part === "5000") return say(boxName + " is not answering", "The printer lost contact with the " + boxName + ". Check its cable.");
-        if (part === "5500") return say("Filament tube is connected wrong", "The tube between the print head and the filament buffer is in the wrong place. Reconnect it.");
-        if (part === "5600") return say(boxName + " is cooling after drying", "Wait for it to cool before loading or unloading.", "Clears by itself.");
+        if (slot && w[2] === "0001" && /^008[1-6]$/.test(last)) return say("Spool Tag Could Not Be Read", where + ": the printer could not read the spool's tag. Fine for spools without one; set the filament type by hand.", "Clears when the spool is changed or set by hand.");
+        if (slot && (last === "0002")) return say("Slot Is Empty", where + " has no filament. Load a spool.", "Clears when you load filament.");
+        if (slot && (last === "0003" || last === "0004")) return say("Filament May Have Snapped", where + ": the filament looks broken on its way to the print head. Pull it out and reload it.");
+        if (slot && last === "0005") return say("Filament Ran Out", where + " is empty and the old filament did not clear cleanly. Check the print head for a stuck piece, then load a new spool.", "Clears when you load filament.");
+        if (n2 >= 0x6000 && n2 <= 0x6300) return say("Spool Is Tangled Or Stuck", (slot ? where : "A slot in " + where.replace(/^The /, "the ")) + ": the filament is hard to pull. Look for a tangle on the spool.");
+        if ((n2 >= 0x1000 && n2 <= 0x1300) || part === "0100") return say("Filament Is Slipping", "The " + boxName + " cannot grip the filament. Check the spool turns freely and the filament end is not chewed up.");
+        if (part === "5000") return say(boxName + " Is Not Answering", "The printer lost contact with the " + boxName + ". Check its cable.");
+        if (part === "5500") return say("Filament Tube Is Connected Wrong", "The tube between the print head and the filament buffer is in the wrong place. Reconnect it.");
+        if (part === "5600") return say(boxName + " Is Cooling After Drying", "Wait for it to cool before loading or unloading.", "Clears by itself.");
       }
       if (mod === "0C") {
-        if (part === "0300" && w[2] === "0003" && w[3] === "0008") return say("The print may have failed", "The camera thinks the print has turned to spaghetti. Look at Live View and stop the print if it has.", "Clears when the print ends or you resume.");
-        if (part === "0300") return say("First layer check problem", "The printer could not check the first layer properly. Have a look at it yourself.");
-        if (part === "0100" || part === "0200") return say("Print head scanner problem", "The scanner on the print head is not working. Printing continues without its checks.");
-        if (part === "0400") return say("Camera problem", "The printer's overhead camera is not working. Restart the printer.");
+        if (part === "0300" && w[2] === "0003" && w[3] === "0008") return say("The Print May Have Failed", "The camera thinks the print has turned to spaghetti. Look at Live View and stop the print if it has.", "Clears when the print ends or you resume.");
+        if (part === "0300") return say("First Layer Check Problem", "The printer could not check the first layer properly. Have a look at it yourself.");
+        if (part === "0100" || part === "0200") return say("Print Head Scanner Problem", "The scanner on the print head is not working. Printing continues without its checks.");
+        if (part === "0400") return say("Camera Problem", "The printer's overhead camera is not working. Restart the printer.");
       }
       if (mod === "05" && part === "0100") {
-        if (w[3] === "0002") return say("Live View camera is not connected", "The printer cannot reach its own camera. Restart it; if it repeats the camera cable needs a look.");
-        if (w[2] === "0003") return say("Recording storage problem", "The printer cannot record video or timelapses: its memory card is missing, full or read-only. Printing is not affected.");
+        if (w[3] === "0002") return say("Live View Camera Is Not Connected", "The printer cannot reach its own camera. Restart it; if it repeats the camera cable needs a look.");
+        if (w[2] === "0003") return say("Recording Storage Problem", "The printer cannot record video or timelapses: its memory card is missing, full or read-only. Printing is not affected.");
       }
       if (mod === "05" && part === "0200") return { title: "Printer has no internet", detail: "The printer could not reach the internet. That is normal in LAN Only mode and does not affect printed.", clears: "Nothing to do.", level: "info" };
     }
@@ -254,24 +254,24 @@
     // The system group (05) says which part it is in its second block.
     if (mod === "05" && w.length === 4) {
       var sys = {
-        "0100": ["Video problem", "The printer's camera or its recording reported a problem."],
-        "0200": ["Network problem", "The printer reported a problem with its network connection."],
-        "0300": ["Printer system problem", "The printer's main system reported a problem."],
-        "0400": ["Print file problem", "The printer had trouble with the print file it was given."],
-        "0500": ["Printer system problem", "The printer's control board reported a problem."],
-        "0600": ["Print head camera problem", "The camera on the print head is not answering."]
+        "0100": ["Video Problem", "The printer's camera or its recording reported a problem."],
+        "0200": ["Network Problem", "The printer reported a problem with its network connection."],
+        "0300": ["Printer System Problem", "The printer's main system reported a problem."],
+        "0400": ["Print File Problem", "The printer had trouble with the print file it was given."],
+        "0500": ["Printer System Problem", "The printer's control board reported a problem."],
+        "0600": ["Print Head Camera Problem", "The camera on the print head is not answering."]
       }[w[1]];
       if (sys) return { title: sys[0], detail: sys[1], clears: "The printer's screen says what to do. Clear it there.", level: level };
     }
     var t = {
-      "03": ["Printer reported a problem", "Something with heating, fans or movement."],
-      "05": ["Printer reported a problem", "Something with storage, Wi-Fi or the camera."],
-      "07": [boxName + " problem", where + " needs a look."],
-      "12": [boxName + " problem", where + " needs a look."],
+      "03": ["Printer Reported A Problem", "Something with heating, fans or movement."],
+      "05": ["Printer Reported A Problem", "Something with storage, Wi-Fi or the camera."],
+      "07": [boxName + " Problem", where + " needs a look."],
+      "12": [boxName + " Problem", where + " needs a look."],
       "18": ["Filament dryer problem", "The filament dryer reported a fault."],
       "08": ["Print head problem", "The print head reported a fault."],
       "0C": ["Camera spotted a problem", "The printer camera flagged the print."]
-    }[mod] || ["Printer reported a problem", "Check the printer for details."];
+    }[mod] || ["Printer Reported A Problem", "Check the printer for details."];
     return { title: t[0], detail: t[1], clears: "Check the printer screen to clear it.", level: level };
   }
   function buildAlerts(p) {
@@ -427,14 +427,17 @@
       // printed desktop: a print was just sent. Note which spool each filament prints from, how
       // much it will take, and what the spool held, so the end of the print can take it off.
       // Amounts are kept as "what was there before", so every open page lands on the same number.
-      var uses = [];
+      var uses = [], job = [];
       (Array.isArray(d.uses) ? d.uses : []).slice(0, 16).forEach(function (u) {
         var sl = String(u.slot || "").slice(0, 4), g = Number(u.grams);
         var id = library.slots[sl];
         var item = items.filter(function (x) { return x.id === id; })[0];
+        // What it costs: the spool's own price, else the slicer's for that filament, else the price in Settings.
+        var kg = item && item.price > 0 ? item.price * 1000 / (Number(item.full) || 1000) : Number(u.price) > 0 ? Number(u.price) : settings.price_per_kg;
+        if (isFinite(g) && g > 0) job.push({ grams: g, cost: g / 1000 * kg, name: item ? item.name : "", spool: item && item.price > 0 ? item.price : 0 });
         if (item && isFinite(g) && g > 0) uses.push({ id: id, slot: sl, grams: g, base: (item.grams === null || item.grams === undefined) ? (Number(item.full) || 1000) : Number(item.grams), used: Number(item.used) || 0 });
       });
-      library.pending = uses.length ? { t: now(), uses: uses } : null;
+      library.pending = job.length ? { t: now(), uses: uses, job: job } : null;
     } else if (act === "skip") {
       library.pending = null;
     } else {
@@ -461,6 +464,7 @@
       item.grams = Math.max(0, Math.round((u.base - took) * 10) / 10);
       item.used = Math.round((u.used + took) * 10) / 10;
     });
+    if (Array.isArray(pend.job)) { total = 0; pend.job.forEach(function (j) { total += j.grams * share; }); }   // a spool that is not in the library counts too
     library.pending = null;
     saveLibrary();
     return Math.round(total * 10) / 10;
@@ -504,17 +508,17 @@
 
   // What the printer is doing right now (its "stg_cur" step), in plain words (Ian, Dec 6).
   // 0 is plain printing; 255 or -1 means no step. Codes match Bambu's own list (DeviceManager.cpp).
-  var STEP_NAMES = {1:"Leveling the bed",2:"Heating the bed",3:"Vibration test",4:"Changing filament",5:"Waiting",6:"Out of filament",
-    7:"Heating the nozzle",8:"Calibrating flow",9:"Scanning the bed",10:"First layer check",11:"Plate type check",
-    12:"Calibrating the lidar",13:"Homing",14:"Cleaning the nozzle",15:"Nozzle heat check",16:"Paused by you",
-    17:"Front cover came off",18:"Calibrating the lidar",19:"Calibrating flow",20:"Nozzle heat problem",21:"Bed heat problem",
-    22:"Unloading filament",23:"Motor skipped steps",24:"Loading filament",25:"Motor noise tuning",26:"AMS disconnected",
-    27:"Hotend fan too slow",28:"Chamber heat problem",29:"Cooling the chamber",30:"Paused by print file",31:"Motor noise test",
-    32:"Filament on nozzle",33:"Cutter problem",34:"First layer problem",35:"Nozzle clog",36:"Motion accuracy check",
-    37:"Motion tuning",38:"Motion accuracy check",39:"Nozzle offset check",40:"Leveling the bed",
-    41:"Release lever check",42:"Door and cover check",43:"Laser calibration",44:"Plate check",90:"Getting ready",
-    45:"Locating the camera",46:"Calibrating the camera",47:"Leveling the bed",48:"Leveling the bed",49:"Heating the chamber",
-    50:"Cooling the bed",51:"Purging",52:"Filament check",53:"Calibrating the camera",54:"Waiting on bed heat"};
+  var STEP_NAMES = {1:"Leveling The Bed",2:"Heating The Bed",3:"Vibration Test",4:"Changing Filament",5:"Waiting",6:"Out Of Filament",
+    7:"Heating The Nozzle",8:"Calibrating Flow",9:"Scanning The Bed",10:"First Layer Check",11:"Plate Type Check",
+    12:"Calibrating The Lidar",13:"Homing",14:"Cleaning The Nozzle",15:"Nozzle Heat Check",16:"Paused By You",
+    17:"Front Cover Came Off",18:"Calibrating The Lidar",19:"Calibrating Flow",20:"Nozzle Heat Problem",21:"Bed Heat Problem",
+    22:"Unloading Filament",23:"Motor Skipped Steps",24:"Loading Filament",25:"Motor Noise Tuning",26:"AMS Disconnected",
+    27:"Hotend Fan Too Slow",28:"Chamber Heat Problem",29:"Cooling The Chamber",30:"Paused By Print File",31:"Motor Noise Test",
+    32:"Filament On Nozzle",33:"Cutter Problem",34:"First Layer Problem",35:"Nozzle Clog",36:"Motion Accuracy Check",
+    37:"Motion Tuning",38:"Motion Accuracy Check",39:"Nozzle Offset Check",40:"Leveling The Bed",
+    41:"Release Lever Check",42:"Door And Cover Check",43:"Laser Calibration",44:"Plate Check",90:"Getting Ready",
+    45:"Locating The Camera",46:"Calibrating The Camera",47:"Leveling The Bed",48:"Leveling The Bed",49:"Heating The Chamber",
+    50:"Cooling The Bed",51:"Purging",52:"Filament Check",53:"Calibrating The Camera",54:"Waiting On Bed Heat"};
   function stepName(code, state) {
     if (state !== "RUNNING" && state !== "PAUSE" && state !== "PREPARE") return "";
     return STEP_NAMES[code] || "";
@@ -597,9 +601,16 @@
     out.mapping = (p.mapping || []).filter(function (m) { return Number.isInteger(m) && m !== 65535; });
     out.price_per_kg = settings.price_per_kg;
     out.has_farmloop = !!settings.farmloop;
-    out.printer_name = settings.name || "My printer";
+    out.printer_name = !settings.name || settings.name === "My printer" ? "My Printer" : settings.name;
     out.hide_ludicrous = !!settings.hide_ludicrous;
     out.jobfile = null;
+    // What the print running now will take and cost, when it was sent from PRINT3D (the phone's Home page shows it).
+    var pj = library && library.pending && Array.isArray(library.pending.job) ? library.pending.job : null;
+    out.use = null;
+    if (pj && pj.length) {
+      var ug = 0, uc = 0; pj.forEach(function (j) { ug += j.grams; uc += j.cost; });
+      out.use = { grams: Math.round(ug * 10) / 10, cost: Math.round(uc * 100) / 100, name: pj.length === 1 ? pj[0].name : "", spool: pj.length === 1 ? pj[0].spool : 0, spools: pj.length };
+    }
 
     // nozzles: newer dual-nozzle layout first, classic single-nozzle fields as fallback
     try {
@@ -741,35 +752,35 @@
   // ---- what the phone's lock screen is told -------------------------------
   // One short line for a problem: what to do, in words that fit the card without wrapping.
   var SHORT = {
-    "Spool is tangled or stuck": "Free the spool, then resume.", "Filament is not coming out": "Check the spool and the nozzle, then resume.",
-    "Filament is not feeding": "Check the spool and the nozzle.", "Filament is slipping": "Check that the spool turns freely.",
-    "Filament may have snapped": "Pull it out and load it again.", "Filament change problem": "The printer could not change filament.",
-    "Filament did not unload": "Free it at the CFS, then see the printer.",
-    "Slot is empty": "Load a spool to carry on.", "Front door is open": "Close it, then resume the print.", "Top cover is open": "Put it back, then resume the print.",
-    "Side window is open": "Close it, then resume the print.", "Print head cover came off": "Put it back on, then resume the print.",
-    "The print may have failed": "Look at the camera, then resume or stop it.", "The print may have moved": "Look at the camera, then resume or stop it.",
-    "The power went out": "You can resume if it is still on the plate.", "Nozzle is clogged": "Clean it, or resume if it looks fine.",
-    "Check the nozzle and the plate": "Clean them, or resume if it looks fine.", "Something is on the plate": "Clear it, then resume the print.",
-    "Something is under the bed": "Take it out before printing.", "No plate on the bed": "Put the plate on straight, then resume.",
-    "A different plate is on the bed": "Change the plate, then resume.", "The print file is missing": "Check the printer's USB drive or card.",
-    "The printer is waiting for you": "It has a question about the filament.", "The printer has a note for you": "Its screen says what it needs.",
-    "The printer needs you": "Its screen says why.", "The printer needs a look": "Its screen says what is wrong.",
-    "Print stopped with an error": "The printer's screen says why.", "The printer reported a problem": "The printer's screen says what it is.",
-    "Bed or homing check failed": "Seat the plate and clear the bed.", "It is too hot inside": "Open the door or the top cover.",
-    "A fan is slow or stopped": "One of the printer's fans needs a look.", "Nozzle heating problem": "The nozzle is not holding its heat.",
-    "Bed heating problem": "The bed is not holding its heat.", "Movement problem": "Check that nothing blocks the head or bed.",
-    "First layer check problem": "Have a look at it yourself."
+    "Spool Is Tangled Or Stuck": "Free the spool, then resume.", "Filament Is Not Coming Out": "Check the spool and the nozzle, then resume.",
+    "Filament Is Not Feeding": "Check the spool and the nozzle.", "Filament Is Slipping": "Check that the spool turns freely.",
+    "Filament May Have Snapped": "Pull it out and load it again.", "Filament Change Problem": "The printer could not change filament.",
+    "Filament Did Not Unload": "Free it at the CFS, then see the printer.",
+    "Slot Is Empty": "Load a spool to carry on.", "Front Door Is Open": "Close it, then resume the print.", "Top Cover Is Open": "Put it back, then resume the print.",
+    "Side Window Is Open": "Close it, then resume the print.", "Print Head Cover Came Off": "Put it back on, then resume the print.",
+    "The Print May Have Failed": "Look at the camera, then resume or stop it.", "The Print May Have Moved": "Look at the camera, then resume or stop it.",
+    "The Power Went Out": "You can resume if it is still on the plate.", "Nozzle Is Clogged": "Clean it, or resume if it looks fine.",
+    "Check The Nozzle And The Plate": "Clean them, or resume if it looks fine.", "Something Is On The Plate": "Clear it, then resume the print.",
+    "Something Is Under The Bed": "Take it out before printing.", "No Plate On The Bed": "Put the plate on straight, then resume.",
+    "A Different Plate Is On The Bed": "Change the plate, then resume.", "The Print File Is Missing": "Check the printer's USB drive or card.",
+    "The Printer Is Waiting For You": "It has a question about the filament.", "The Printer Has A Note For You": "Its screen says what it needs.",
+    "The Printer Needs You": "Its screen says why.", "The Printer Needs A Look": "Its screen says what is wrong.",
+    "Print Stopped With An Error": "The printer's screen says why.", "The Printer Reported A Problem": "The printer's screen says what it is.",
+    "Bed Or Homing Check Failed": "Seat the plate and clear the bed.", "It Is Too Hot Inside": "Open the door or the top cover.",
+    "A Fan Is Slow Or Stopped": "One of the printer's fans needs a look.", "Nozzle Heating Problem": "The nozzle is not holding its heat.",
+    "Bed Heating Problem": "The bed is not holding its heat.", "Movement Problem": "Check that nothing blocks the head or bed.",
+    "First Layer Check Problem": "Have a look at it yourself."
   };
   function shortAlert(list) {
     if (!list.length) return null;
     var title = list[0].title, same = list.filter(function (a) { return a.title === title; }), msg = SHORT[title] || "Open PRINT3D to see what to do.";
-    if (title === "Filament ran out") {
+    if (title === "Filament Ran Out") {
       var slot = null;
       same.forEach(function (a) { slot = slot || /^(Slot \w{1,3}|The (?:\w+ )?external spool) is empty/.exec(a.detail); });
       msg = slot ? slot[0] + ". Load it, then resume." : "Load filament, then resume the print.";
     }
     // again: worth saying every time, not once an hour. (Named by its words: the printer may give it two codes.)
-    return { id: title, title: title, msg: msg, again: title === "Filament ran out" };
+    return { id: title, title: title, msg: msg, again: title === "Filament Ran Out" };
   }
   function card() {
     var s = normalize();
@@ -781,16 +792,16 @@
     var last = stats.history[stats.history.length - 1] || {};
     if (["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(s.state) >= 0) {
       out.alert = shortAlert(s.alerts.filter(function (a) { return a.level === "serious" || (s.state === "PAUSE" && a.level === "warning"); }));
-      if (s.state === "PAUSE" && out.alert) { out.mode = "needs"; out.label = "Needs you"; out.job = out.alert.title; out.msg = out.alert.msg; }
+      if (s.state === "PAUSE" && out.alert) { out.mode = "needs"; out.label = "Needs You"; out.job = out.alert.title; out.msg = out.alert.msg; }
       else if (s.state === "PAUSE") { out.mode = "paused"; out.label = "Paused"; }
-      else if (s.phase === "printing") { out.mode = "printing"; out.label = s.step_name && s.step !== 0 ? s.step_name : "Printing now"; }
-      else { out.mode = "ready"; out.label = s.step_name || "Getting ready"; if (!out.left && !out.layers) out.msg = "It starts printing in a few minutes."; }
+      else if (s.phase === "printing") { out.mode = "printing"; out.label = s.step_name && s.step !== 0 ? s.step_name : "Printing Now"; }
+      else { out.mode = "ready"; out.label = s.step_name || "Getting Ready"; if (!out.left && !out.layers) out.msg = "It starts printing in a few minutes."; }
       return out;
     }
     var ended = { FINISH: "done", STOPPED: "stopped", FAILED: "failed" }[s.state];
     if (!ended) ended = s.state === "IDLE" && last.end && now() - last.end < 600 ? last.result : "idle";
     out.mode = ended; out.left = 0;
-    out.label = { done: "Print complete", stopped: "Stopped", failed: "Print failed" }[ended] || "";
+    out.label = { done: "Print Complete", stopped: "Stopped", failed: "Print Failed" }[ended] || "";
     if (ended === "done") { out.pct = 100; out.took = last.partial ? 0 : Math.round(last.seconds || 0); out.grams = Math.round(last.grams || 0); }
     if (ended === "failed") { out.alert = shortAlert(s.alerts.filter(function (a) { return a.level === "serious"; })); if (out.alert) { out.job = out.alert.title; out.msg = out.alert.msg; } }
     return out;

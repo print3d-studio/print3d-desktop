@@ -212,7 +212,7 @@ private:
     void start()
     {
         if (m_host.empty() || (m_code.empty() && !m_k2)) {
-            say("Connect a printer first");
+            say("Connect A Printer First");
             return;
         }
         stop(true);
@@ -331,38 +331,38 @@ private:
         m_k2_video = PrintedK2Video::start(m_host, std::move(hooks));
     }
 
-    // The pieces arrive in clumps. Each picture is shown at its own time, a moment behind, so movement is even.
+    // Pictures arrive unevenly (10 to 140 ms apart for an average of 67). They wait in a short line and leave it at the
+    // average pace. The times a K2 writes on its video are no use for this: they run about twenty times too fast
+    // (measured 2026-12-07). A picture in line is always shown unless the line has grown long, so this can never starve.
     void pace(std::string jpeg)
     {
-        const auto now = Clock::now();
-        const auto at  = [this](uint32_t stamp) {
-            return m_pace_from + std::chrono::milliseconds(static_cast<int32_t>(stamp - m_pace_stamp) / 90);
-        };
-        if (m_waiting.empty() && !m_paced) {
-            m_paced      = true;
-            m_pace_from  = now + std::chrono::milliseconds(200);
-            m_pace_stamp = m_stamp;
+        const auto   now = Clock::now();
+        const double gap = std::chrono::duration<double, std::milli>(now - m_last_in).count();
+        m_last_in = now;
+        if (gap < 500)
+            m_every += (gap - m_every) * 0.04;
+        m_waiting.push_back(std::move(jpeg));
+        while (m_waiting.size() > 6) // far behind: skip ahead
+            m_waiting.pop_front();
+        if (!m_pacing) {
+            m_pacing = true;
+            show_next(120);
         }
-        const auto due = at(m_stamp);
-        if (due < now || due > now + std::chrono::milliseconds(700)) { // the printer's clock and ours have parted: start counting again from here
-            m_pace_from  = now + std::chrono::milliseconds(200);
-            m_pace_stamp = m_stamp;
-            m_waiting.clear();
-        }
-        m_waiting.emplace_back(at(m_stamp), std::move(jpeg));
-        if (m_waiting.size() == 1)
-            show_next();
     }
-    void show_next()
+    void show_next(double ms)
     {
-        m_pace.expires_at(m_waiting.front().first);
+        m_pace.expires_after(std::chrono::microseconds(static_cast<long long>(ms * 1000)));
         m_pace.async_wait([self = shared_from_this(), gen = m_generation](const boost::system::error_code& ec) {
-            if (ec || gen != self->m_generation || self->m_waiting.empty())
+            if (ec || gen != self->m_generation)
                 return;
-            self->publish(std::move(self->m_waiting.front().second));
+            if (self->m_waiting.empty()) {
+                self->m_pacing = false;
+                return;
+            }
+            self->publish(std::move(self->m_waiting.front()));
             self->m_waiting.pop_front();
-            if (!self->m_waiting.empty())
-                self->show_next();
+            const size_t left = self->m_waiting.size();
+            self->show_next(std::max(15.0, std::min(150.0, self->m_every)) * (left > 3 ? 0.7 : left > 2 ? 0.9 : left == 0 ? 1.15 : 1.0));
         });
     }
 
@@ -398,7 +398,7 @@ private:
         }
         m_pace.cancel();
         m_waiting.clear();
-        m_paced = false;
+        m_pacing = false;
         if (m_step == Step::Streaming && !m_pictures && !m_k2)
             request("TEARDOWN", url(), "");
         ++m_generation;
@@ -919,7 +919,7 @@ private:
         frame.reserve(16 + (key ? m_sps.size() + m_pps.size() + 8 : 0));
         frame.push_back('V');
         frame.push_back(key ? 1 : 0);
-        put32(frame, m_stamp);
+        put32(frame, m_k2 ? static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count() * 90) : m_stamp);
         auto unit = [&](const Bytes& n) {
             put32(frame, static_cast<uint32_t>(n.size()));
             frame.append(reinterpret_cast<const char*>(n.data()), n.size());
@@ -964,12 +964,12 @@ private:
     bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
     uint32_t          m_stamp{0}; // RTP time of the packet being read
-    bool              m_k2{false}, m_paced{false}; // a K2's camera (PrintedK2Video)
+    bool              m_k2{false}, m_pacing{false}; // a K2's camera (PrintedK2Video)
     int               m_seq{-1};
     std::shared_ptr<PrintedK2Video> m_k2_video;
-    std::deque<std::pair<Clock::time_point, std::string>> m_waiting; // pictures and when each is shown
-    Clock::time_point m_pace_from{};
-    uint32_t          m_pace_stamp{0};
+    std::deque<std::string> m_waiting; // pictures in line to be shown
+    Clock::time_point m_last_in{};
+    double            m_every{67}; // ms between pictures, on average
     std::mutex        m_tap_mutex;
     std::function<void(std::string, bool)> m_tap;
     Bytes             m_sps, m_pps, m_fragment;

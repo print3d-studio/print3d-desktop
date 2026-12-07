@@ -254,7 +254,8 @@ json printed_plate_json(Plater* plater)
             job["filaments"].push_back({{"index", static_cast<int>(idx)},
                                         {"type", text_at(cfg, "filament_type", idx)},
                                         {"color", text_at(cfg, "filament_colour", idx)},
-                                        {"grams", std::round(grams * 10.0) / 10.0}});
+                                        {"grams", std::round(grams * 10.0) / 10.0},
+                                        {"price", number_at(cfg, "filament_cost", idx)}}); // dollars per kilogram, as the slicer has it
             if (idx < nozzle_of.size() && (nozzle_of[idx] == 1 || nozzle_of[idx] == 2))
                 job["filaments"].back()["nozzle"] = nozzle_of[idx];
         }

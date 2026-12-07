@@ -150,7 +150,7 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
     function row(html, attrs) { return '<div role="menuitem" tabindex="0" ' + attrs + ' style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;cursor:pointer;white-space:nowrap">' + html + '</div>'; }
     function safe(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
     var tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', gap = '<span style="width:14px;flex:none"></span>';
-    function label(name, model) { return '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + safe(name || "My printer") + '</span><span style="margin-left:auto;padding-left:14px;color:#A3A9AD;font-size:12px">' + safe(MODEL_NAMES[model] || "") + '</span>'; }
+    function label(name, model) { return '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + safe(name || "My Printer") + '</span><span style="margin-left:auto;padding-left:14px;color:#A3A9AD;font-size:12px">' + safe(MODEL_NAMES[model] || "") + '</span>'; }
     var html = "";
     if (link && link.configured) html += row(tick + label(info.name, info.model), 'data-live="1"');
     others.forEach(function (o) { html += row(gap + label(o.name, o.model), 'data-id="' + safe(o.id) + '"'); });

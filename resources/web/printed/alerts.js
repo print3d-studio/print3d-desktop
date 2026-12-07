@@ -76,7 +76,7 @@
     chipKey = key;
     c.style.display = connected ? "inline-flex" : "none";
     c.disabled = !n;
-    c.setAttribute("aria-label", n ? "Open alerts, " + n : "All clear, no alerts");
+    c.setAttribute("aria-label", n ? "Open Alerts, " + n : "All Clear, No Alerts");
     c.innerHTML = (n ? CROSS : CHECK) + (n ? (n > 1 ? n + " Alerts" : "1 Alert") : "All Clear");
   }
   function show() { if (open) return; open = true; paint(); $("al").setAttribute("aria-hidden", "false"); $("al").classList.add("on"); $("al-dim").classList.add("on"); }
