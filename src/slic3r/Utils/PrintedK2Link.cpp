@@ -78,6 +78,7 @@ public:
             self->m_self_test = self_test;
             self->m_wanted  = true;
             self->m_attempt = 0;
+            self->m_serial.clear(); // said again, so the owner knows who is at this address
             self->m_ws_seen = self->m_moon = self->m_boxes = json::object();
             self->open();
         });

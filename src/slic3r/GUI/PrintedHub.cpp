@@ -120,6 +120,10 @@ PrintedHub::PrintedHub()
                     return;
                 m_state = name;
                 m_error = error;
+                if (name == "connected")
+                    m_fails = 0;
+                else if (name == "failed")
+                    look_again();
                 broadcast({{"type", "link"}, {"link", link_json()}});
             });
         };
@@ -127,6 +131,14 @@ PrintedHub::PrintedHub()
             on_gui([this, k2, text] {
                 if (k2 != is_k2())
                     return;
+                if (!m_moved_from.empty()) {
+                    // Not before the printer at the new address has said who it is.
+                    if (++m_unsure > 10) {
+                        m_not_there.push_back(text_of(m_data, "host"));
+                        back_to_old_address();
+                    }
+                    return;
+                }
                 broadcast({{"type", "report"}, {"text", text}});
                 sport_when_printing(text);
             });
@@ -135,6 +147,17 @@ PrintedHub::PrintedHub()
             on_gui([this, k2, serial] {
                 if (k2 != is_k2())
                     return;
+                if (!m_moved_from.empty()) {
+                    if (text_of(m_data, "serial") != serial) {
+                        // Another printer of the same model lives there.
+                        m_not_there.push_back(text_of(m_data, "host"));
+                        back_to_old_address();
+                        return;
+                    }
+                    m_moved_from.clear();
+                    save();
+                    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+                }
                 if (text_of(m_data, "serial") != serial) {
                     m_data["serial"] = serial;
                     save();
@@ -317,6 +340,12 @@ void PrintedHub::park_live()
     m_k2->stop();
     m_started = false;
     PrintedCamera::get().configure("", "", "", nullptr);
+    if (!m_moved_from.empty()) {
+        m_data["host"] = m_moved_from; // the new address was never confirmed
+        m_moved_from.clear();
+    }
+    m_fails     = 0;
+    m_next_look = {};
     if (configured()) {
         json other = json::object();
         other["id"]   = text_of(m_data, "id").empty() ? std::to_string(wxGetUTCTimeMillis().GetValue()) : text_of(m_data, "id");
@@ -612,6 +641,7 @@ void PrintedHub::on_message(const std::string& text)
             m_data.erase("pin");
             m_data.erase("cam_pin");
         }
+        m_moved_from.clear();
         m_data["host"] = host;
         m_data["code"] = code;
         if (k2)
@@ -656,6 +686,7 @@ void PrintedHub::on_message(const std::string& text)
         m_k2->stop();
         m_started = false;
         PrintedCamera::get().configure("", "", "", nullptr);
+        m_moved_from.clear();
         remember(m_data, m_data["store"]);
         for (const char* key : PRINTER_KEYS)
             m_data.erase(key);
@@ -772,6 +803,7 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_sport") {
         // The printer goes back to its standard speed for every new print, and takes a speed only
         // once it is printing: wait for the first layer (an hour covers heating and levelling).
+        m_print_state.clear();
         m_sport_until = std::chrono::steady_clock::now() + std::chrono::minutes(60);
     } else if (command == "printed_send_upload") {
         start_upload();
@@ -899,10 +931,15 @@ void PrintedHub::sport_when_printing(const std::string& report)
         return;
     const json&       print = msg["print"];
     const std::string state = print.value("gcode_state", std::string());
+    if (!state.empty())
+        m_print_state = state;
     if (state == "FAILED" || state == "FINISH") {
         m_sport_until = {};
         return;
     }
+    // While the print is being got ready, some printers still report the last one's layer.
+    if (m_print_state == "PREPARE" || m_print_state == "SLICING")
+        return;
     if (print.contains("layer_num") && print["layer_num"].is_number_integer() && print["layer_num"].get<int>() >= 1) {
         m_sport_until = {};
         // 3 is Sport. Never 4 (Ludicrous).
@@ -1065,6 +1102,7 @@ void PrintedHub::look_for_printers()
     if (!m_finder) {
         m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
             on_gui([this, p] {
+                heard(p);
                 const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only},
                                     {"maker", p.creality ? "creality" : "bambu"}};
                 for (auto& known : m_found) {
@@ -1084,6 +1122,75 @@ void PrintedHub::look_for_printers()
         });
     }
     m_finder->listen(20);
+}
+
+void PrintedHub::look_again()
+{
+    ++m_fails;
+    if (!m_moved_from.empty()) {
+        back_to_old_address();
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (!configured() || text_of(m_data, "serial").empty() || now < m_next_look)
+        return;
+    if (is_k2()) {
+        // Asking goes to every address of the network, and mostly the printer is just switched off.
+        if (m_fails < 3)
+            return;
+        m_next_look = now + std::chrono::minutes(10);
+        look_for_printers();
+        m_finder->ask_creality();
+    } else {
+        m_next_look = now + std::chrono::seconds(30);
+        look_for_printers(); // only listens
+    }
+}
+
+void PrintedHub::heard(const PrintedFinder::Printer& p)
+{
+    if (p.creality) {
+        const std::string host = text_of(m_data, "host");
+        if (m_fails < 3 || !is_k2() || m_state == "connected" || !m_moved_from.empty() || p.host == host || text_of(m_data, "serial").empty() ||
+            !printed_model_has_code(printer_model(), p.model) || std::find(m_not_there.begin(), m_not_there.end(), p.host) != m_not_there.end())
+            return;
+        for (const json& other : others_json())
+            if (text_of(other, "host") == p.host)
+                return;
+        m_moved_from   = host;
+        m_unsure       = 0;
+        m_data["host"] = p.host;
+    } else {
+        // A saved printer that is not in use: its new address is noted for when it is.
+        if (m_data.contains("parked") && m_data["parked"].is_array())
+            for (json& other : m_data["parked"])
+                if (text_of(other, "serial") == p.serial && !text_of(other, "pin").empty() && text_of(other, "host") != p.host) {
+                    other["host"] = p.host;
+                    save();
+                }
+        // Without its certificate on record anybody could say this, and be sent the access code.
+        if (is_k2() || m_state == "connected" || p.serial != text_of(m_data, "serial") || text_of(m_data, "pin").empty() ||
+            p.host == text_of(m_data, "host") || !configured())
+            return;
+        m_data["host"] = p.host;
+        save();
+    }
+    BOOST_LOG_TRIVIAL(info) << "printed: the printer has another address now";
+    m_state = "connecting";
+    m_error.clear();
+    connect();
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+}
+
+void PrintedHub::back_to_old_address()
+{
+    m_data["host"] = m_moved_from;
+    m_moved_from.clear();
+    save();
+    m_state = "connecting";
+    m_error.clear();
+    connect();
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }

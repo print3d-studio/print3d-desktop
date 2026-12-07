@@ -1,5 +1,6 @@
 #pragma once
 
+#include "slic3r/Utils/PrintedFinder.hpp"
 #include "slic3r/Utils/PrintedModels.hpp"
 
 #include <wx/panel.h>
@@ -19,7 +20,6 @@ class wxWindow;
 
 namespace Slic3r {
 
-class PrintedFinder;
 class PrintedLink;
 class PrintedK2Link;
 class Http;
@@ -144,6 +144,17 @@ private:
     // ("printed_find"): [{host, serial, model, name, lan_only}], newest notice per serial number.
     std::unique_ptr<PrintedFinder> m_finder;
     nlohmann::json                 m_found = nlohmann::json::array();
+    // The router gave the printer another address: while it cannot be reached it is listened for (a
+    // Creality is asked for), and when it is heard somewhere else the connection follows it there. A Bambu
+    // Lab printer is known by its serial number and then has to show the certificate it always had; a
+    // Creality by its model and, once connected, its serial number.
+    void                           look_again();
+    void                           heard(const PrintedFinder::Printer& p);
+    void                           back_to_old_address();
+    int                            m_fails{0}, m_unsure{0};
+    std::chrono::steady_clock::time_point m_next_look{};
+    std::string                    m_moved_from;   // a Creality's old address, until its serial number is confirmed at the new one
+    std::vector<std::string>       m_not_there;    // addresses where another Creality of the same model was found
 
     std::unique_ptr<PrintedLink> m_link;
     std::unique_ptr<PrintedK2Link> m_k2;   // a Creality K2: read-only, no access code
@@ -161,6 +172,7 @@ private:
     // a printed layer is answered by asking the printer for its Sport speed (once).
     std::chrono::steady_clock::time_point m_sport_until{};
     void                         sport_when_printing(const std::string& report);
+    std::string                  m_print_state;     // the printer's state as last reported
     nlohmann::json               m_next_job_picks;
     nlohmann::json               m_last_send;
     std::map<int, PageAnswer>    m_asked;           // requests put to a page, waiting for its answer

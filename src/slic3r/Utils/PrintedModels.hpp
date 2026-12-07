@@ -16,32 +16,33 @@ struct PrintedModel
     bool        usr_data;  // Creality only: keeps its files under /usr/data, not /mnt/UDISK
     const char* family;    // Creality only: its generic filaments are named "@Creality <family>-all"
     const char* nozzles;   // Creality only: the nozzle sizes its profiles come in
+    const char* codes;     // Creality only: how the printer names itself (GET /info)
 };
 
 inline const PrintedModel* printed_models(size_t& count)
 {
     static const PrintedModel MODELS[] = {
-        {"a1mini", "Bambu Lab A1 mini",   false, true,  false, "", ""},
-        {"a1",     "Bambu Lab A1",        false, true,  false, "", ""},
-        {"p1p",    "Bambu Lab P1P",       false, true,  false, "", ""},
-        {"p1s",    "Bambu Lab P1S",       false, true,  false, "", ""},
-        {"p2s",    "Bambu Lab P2S",       false, false, false, "", ""},
-        {"x1c",    "Bambu Lab X1 Carbon", false, false, false, "", ""},
-        {"x1e",    "Bambu Lab X1E",       false, false, false, "", ""},
-        {"h2s",    "Bambu Lab H2S",       false, false, false, "", ""},
-        {"h2d",    "Bambu Lab H2D",       false, false, false, "", ""},
-        {"h2c",    "Bambu Lab H2C",       false, false, false, "", ""},
-        {"x2d",    "Bambu Lab X2D",       false, false, false, "", ""},
-        {"k2",     "Creality K2",         true,  false, false, "K2", "0.2;0.4;0.6;0.8"},
-        {"k2pro",  "Creality K2 Pro",     true,  false, false, "K2", "0.2;0.4;0.6;0.8"},
-        {"k2plus", "Creality K2 Plus",    true,  false, false, "K2", "0.2;0.4;0.6;0.8"},
-        {"k1",     "Creality K1",         true,  false, true,  "K1", "0.4;0.6;0.8"},
-        {"k1c",    "Creality K1C",        true,  false, true,  "K1", "0.4;0.6;0.8"},
-        {"k1max",  "Creality K1 Max",     true,  false, true,  "K1", "0.4;0.6;0.8"},
-        {"k1se",   "Creality K1 SE",      true,  false, true,  "K1", "0.4;0.6;0.8"},
-        {"ender-3v3",     "Creality Ender-3 V3",      true, false, true, "Ender-3V3", "0.4;0.6;0.8"},
-        {"ender-3v3ke",   "Creality Ender-3 V3 KE",   true, false, true, "Ender-3V3", "0.2;0.4;0.6;0.8"},
-        {"ender-3v3plus", "Creality Ender-3 V3 Plus", true, false, true, "Ender-3V3", "0.4;0.6;0.8"},
+        {"a1mini", "Bambu Lab A1 mini",   false, true,  false, "", "", ""},
+        {"a1",     "Bambu Lab A1",        false, true,  false, "", "", ""},
+        {"p1p",    "Bambu Lab P1P",       false, true,  false, "", "", ""},
+        {"p1s",    "Bambu Lab P1S",       false, true,  false, "", "", ""},
+        {"p2s",    "Bambu Lab P2S",       false, false, false, "", "", ""},
+        {"x1c",    "Bambu Lab X1 Carbon", false, false, false, "", "", ""},
+        {"x1e",    "Bambu Lab X1E",       false, false, false, "", "", ""},
+        {"h2s",    "Bambu Lab H2S",       false, false, false, "", "", ""},
+        {"h2d",    "Bambu Lab H2D",       false, false, false, "", "", ""},
+        {"h2c",    "Bambu Lab H2C",       false, false, false, "", "", ""},
+        {"x2d",    "Bambu Lab X2D",       false, false, false, "", "", ""},
+        {"k2",     "Creality K2",         true,  false, false, "K2", "0.2;0.4;0.6;0.8", "F021"},
+        {"k2pro",  "Creality K2 Pro",     true,  false, false, "K2", "0.2;0.4;0.6;0.8", "F012"},
+        {"k2plus", "Creality K2 Plus",    true,  false, false, "K2", "0.2;0.4;0.6;0.8", "F008"},
+        {"k1",     "Creality K1",         true,  false, true,  "K1", "0.4;0.6;0.8", "K1;K1_CFS-C"},
+        {"k1c",    "Creality K1C",        true,  false, true,  "K1", "0.4;0.6;0.8", "K1C;K1C_CFS-C"},
+        {"k1max",  "Creality K1 Max",     true,  false, true,  "K1", "0.4;0.6;0.8", "K1 Max;K1 Max_CFS-C"},
+        {"k1se",   "Creality K1 SE",      true,  false, true,  "K1", "0.4;0.6;0.8", "K1 SE;K1 SE_CFS-C"},
+        {"ender-3v3",     "Creality Ender-3 V3",      true, false, true, "Ender-3V3", "0.4;0.6;0.8", "F001;Ender-3 V3"},
+        {"ender-3v3ke",   "Creality Ender-3 V3 KE",   true, false, true, "Ender-3V3", "0.2;0.4;0.6;0.8", "F005;Ender-3 V3 KE"},
+        {"ender-3v3plus", "Creality Ender-3 V3 Plus", true, false, true, "Ender-3V3", "0.4;0.6;0.8", "F002;Ender-3 V3 Plus"},
     };
     count = sizeof(MODELS) / sizeof(MODELS[0]);
     return MODELS;
@@ -75,6 +76,13 @@ inline const PrintedModel* printed_model_named(const std::string& name)
         if (want == plain(m[i].name))
             return &m[i];
     return nullptr;
+}
+
+// True when a Creality that names itself `code` is the model `key`.
+inline bool printed_model_has_code(const std::string& key, const std::string& code)
+{
+    const PrintedModel* m = printed_model(key);
+    return m != nullptr && !code.empty() && (";" + std::string(m->codes) + ";").find(";" + code + ";") != std::string::npos;
 }
 
 inline bool printed_is_creality(const std::string& key)

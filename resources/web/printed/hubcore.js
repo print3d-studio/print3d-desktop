@@ -133,7 +133,56 @@
     });
     var pe = toInt(p.print_error === undefined ? 0 : p.print_error, 0);
     if (pe) list.push(hex4(Math.floor(pe / 65536)) + "-" + hex4(pe));
-    return list.filter(function (c, i) { return list.indexOf(c) === i; });
+    return list.filter(function (c, i) { return list.indexOf(c) === i && QUIET_CODES.indexOf(c) < 0; });
+  }
+  // The printer's short codes (print_error): the code's third character says what kind it is.
+  // 4: a print could not start or was ended. 8: it is paused, or waiting for somebody. C: a question or a note.
+  // The ones the printer gives while it is fine (its own list has no words for them) are not alerts at all.
+  var QUIET_CODES = ["0500-8030", "0300-8012", "0500-C011"];
+  var STOP_CODES = ["0300-400C", "0500-400E"];
+  function describeStop(code) {
+    var w = code.split("-"), mod = w[0].slice(0, 2), unit = parseInt(w[0].slice(2), 16) || 0, kind = w[1].charAt(0);
+    var busy = ["RUNNING", "PAUSE", "PREPARE"].indexOf((raw.print || {}).gcode_state) >= 0;
+    var say = function (title, detail, clears, level) { return { title: title, detail: detail, clears: clears || "Clears when you resume the print.", level: level || "serious" }; };
+    if (STOP_CODES.indexOf(code) >= 0) return say("Print was stopped", "The last print was cancelled.", "Clears when the next print starts.", "info");
+    if (mod === "07" || mod === "12" || mod === "18") {
+      var ext = unit === 0xFE || unit === 0xFF;
+      var box = boxName;
+      if (w[1] === "8011" || w[1] === "8015" || w[1] === "8030" || w[1] === "C030")
+        return say("Filament ran out", (ext ? "The external spool" : "The slot the print is using in the " + box) + " is empty. Load filament, then resume the print.", "Clears when you load filament.");
+      if (ext && (kind === "C" || w[1] === "8006" || w[1] === "8007" || w[1] === "8003"))
+        return say("The printer is waiting for you", "It is loading or unloading filament and has a question. Answer it on the Printer page or on the printer's screen.", "Clears when you answer it.", "warning");
+      if (w[1] === "8010") return say("Spool is tangled or stuck", "The filament is hard to pull. Look for a tangle on the spool, then resume the print.");
+      if (w[1] === "8007" || w[1] === "8016" || w[1] === "8013") return say("Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print.");
+      if (w[1] === "C008") return say("The " + box + " came unplugged", "Check its cable. The print carries on when it is back.", "Clears when it is connected.");
+      if (kind === "8") return say("Filament change problem", "The printer could not load or unload filament. Look for a tangle or a stuck piece; the printer's screen says more.", "Check the printer screen to clear it.");
+    }
+    var known = {
+      "0300-8001": ["Print is paused", "Somebody paused it. Resume when you are ready.", "info"],
+      "0300-8013": ["Print is paused", "The print file asked for a pause here. Resume when you are ready.", "warning"],
+      "0300-8003": ["The print may have failed", "The camera thinks the print has turned to spaghetti. Look at Live View, then resume or stop it."],
+      "0500-8099": ["The print may have moved", "The camera thinks the print has shifted or fallen over. Look at Live View, then resume or stop it."],
+      "0300-8005": ["Print head cover came off", "Put the front cover back on, check the print, then resume it."],
+      "0300-8007": ["The power went out", "The printer lost power during a print. If the print is still stuck to the plate, you can resume it."],
+      "0300-800F": ["Front door is open", "The print paused because the door is open. Close it, then resume the print."],
+      "0300-8042": ["Front door is open", "The print paused because the door is open. Close it, then resume the print."],
+      "0300-8016": ["Nozzle is clogged", "Stop the print and clean the nozzle, or resume if it looks fine."],
+      "0300-8014": ["Check the nozzle and the plate", "There is filament on the nozzle, or the plate is not seated. Stop the print and clean it, or resume if it looks fine."],
+      "0300-8017": ["Something is on the plate", "The camera sees something on the plate. Clear it, then resume the print."],
+      "0500-806E": ["Something is on the plate", "The camera sees something on the plate. Clear it, then resume the print."],
+      "0300-8019": ["No plate on the bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
+      "0500-8061": ["No plate on the bed", "The printer cannot find the build plate. Put it on straight, then resume the print."],
+      "0500-8051": ["A different plate is on the bed", "The plate does not match the one the print was made for. Change the plate, or slice it again for this one."],
+      "0300-800D": ["Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
+      "0300-801A": ["Filament is not coming out", "Look for a tangle on the spool or a clogged nozzle, then resume the print."],
+      "0300-800E": ["The print file is missing", "The printer cannot read the file. Check its USB drive or memory card."],
+      "0500-8013": ["The print file is missing", "The printer cannot read the file. Check its USB drive or memory card."]
+    }[code];
+    if (known) return say(known[0], known[1], "", known[2]);
+    if (kind === "C") return say("The printer has a note for you", "Its screen says what it needs.", "Clears when the printer clears it.", "warning");
+    if (kind === "8" && busy) return say("The printer needs you", "It is waiting for somebody to look at it. Its screen says why.", "Check the printer screen to clear it.");
+    if (kind === "4" || (raw.print || {}).gcode_state === "FAILED") return say("Print stopped with an error", "The printer could not start or finish the print. Its screen says why.", "Check the printer screen to clear it.");
+    return say("The printer needs a look", "Its screen says what is wrong.", "Check the printer screen to clear it.", "warning");
   }
   // Plain words for a code. Exact wording only where the code's meaning is known; otherwise the part of the printer it came from.
   function describeAlert(code) {
@@ -149,10 +198,7 @@
       var n = parseInt(w[2] + w[3], 16);
       return { title: "The printer reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
     }
-    if (w.length === 2) {
-      if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
-      return { title: "Print stopped with an error", detail: "The printer could not finish the print.", clears: "Check the printer screen to clear it.", level: "serious" };
-    }
+    if (w.length === 2) return describeStop(code);
     if ((mod === "07" || mod === "12") && slot && w[3] === "0001")
       return { title: "Filament ran out", detail: where + " is empty.", clears: "Clears when you load filament.", level: level };
     // printed's own plain wording, by the part of the printer a code names (its second block).
@@ -398,11 +444,12 @@
 
   // ---- filament counted down when a print sent from printed ends ----------
   // A finished print takes all of it; a stopped or failed one takes the share that was printed.
-  function countFilament(result, p) {
+  function gettingReady(st) { return st === "PREPARE" || st === "SLICING"; }
+  function countFilament(result, p, unused) {
     var pend = library && library.pending;
     if (!pend || !Array.isArray(pend.uses)) return;
     var pct = Number(p.mc_percent);
-    var share = result === "done" ? 1 : (isFinite(pct) ? Math.max(0, Math.min(100, pct)) / 100 : 0);
+    var share = result === "done" ? 1 : unused ? 0 : (isFinite(pct) ? Math.max(0, Math.min(100, pct)) / 100 : 0);
     var items = library.items || [];
     pend.uses.forEach(function (u) {
       var item = items.filter(function (x) { return x.id === u.id; })[0];
@@ -441,7 +488,8 @@
       if (result !== "done") stats.failed += 1;
       stats.cur = null;
       event = true;
-      countFilament(result, p);
+      // Stopped before it began printing: the percentage is still the last print's, and nothing was used.
+      countFilament(result, p, gettingReady(ls) && t - lt < 120);
     }
     statsRt.t = t; statsRt.state = st;
     if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
@@ -472,14 +520,16 @@
   function normalize() {
     var p = JSON.parse(JSON.stringify(raw.print || {}));
     var dev = p.device || {};
+    // While a print is being got ready, some printers still report the last one's progress.
+    if (gettingReady(p.gcode_state)) { p.mc_percent = 0; p.layer_num = 0; }
     var out = {
       configured: meta.configured, connected: meta.connected, error: meta.error,
       age: meta.last_msg ? now() - meta.last_msg : null,
       build: 1,
       // A Creality: its speeds have other names, and it may have to home before it can be moved (the axes, and what to say).
       creality: k2Mode, unhomed: k2Mode ? k2Unhomed() : "", unhomed_note: k2Mode && k2Unhomed() ? K2_HOME : "",
-      // The printer says FAILED for a print somebody stopped (error 0300-400C). That is not a failure.
-      state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
+      // The printer says FAILED for a print somebody stopped (error 0300-400C or 0500-400E). That is not a failure.
+      state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || Number(p.print_error) === 83902478 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
       job: p.subtask_name || p.gcode_file || "",
       percent: num(p.mc_percent),
       remaining_min: num(p.mc_remaining_time),
