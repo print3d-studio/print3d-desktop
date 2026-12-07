@@ -1,5 +1,5 @@
 // Every printer PRINT3D can be set up with (the app keeps the same keys in PrintedModels.hpp).
-// ams: there is a drawing with the filament box on top. two: two nozzles. size: how far it moves, in mm. codes: how the printer names
+// ams: there is a drawing with the filament box on top. two: two nozzles. lan: has an Ethernet port. size: how far it moves, in mm. codes: how the printer names
 // its model when it announces itself on the network. soon: known to the app, not offered yet.
 window.P3D_MODELS = {
   a1mini: { name: "A1 mini", maker: "bambu", codes: ["N1"] },
@@ -14,8 +14,8 @@ window.P3D_MODELS = {
   h2c: { name: "H2C", maker: "bambu", ams: 1, two: 1, codes: ["O1C", "O1C2"] },
   x2d: { name: "X2D", maker: "bambu", ams: 1, two: 1, codes: ["N6"] },
   k2: { name: "K2", maker: "creality", ams: 1, rtc: 1, size: [260, 260, 260], codes: ["F021"] },
-  k2pro: { name: "K2 Pro", maker: "creality", rtc: 1, soon: 1, size: [300, 300, 300], codes: ["F012"] },
-  k2plus: { name: "K2 Plus", maker: "creality", rtc: 1, soon: 1, size: [350, 350, 350], codes: ["F008"] },
+  k2pro: { name: "K2 Pro", maker: "creality", rtc: 1, soon: 1, lan: 1, size: [300, 300, 300], codes: ["F012"] },
+  k2plus: { name: "K2 Plus", maker: "creality", rtc: 1, soon: 1, lan: 1, size: [350, 350, 350], codes: ["F008"] },
   k1: { name: "K1", maker: "creality", soon: 1, size: [220, 220, 250], codes: ["K1", "K1_CFS-C"] },
   k1c: { name: "K1C", maker: "creality", size: [220, 220, 250], codes: ["K1C", "K1C_CFS-C"] },
   k1max: { name: "K1 Max", maker: "creality", size: [300, 300, 300], codes: ["K1 Max", "K1 Max_CFS-C"] },

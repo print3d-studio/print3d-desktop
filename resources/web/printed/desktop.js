@@ -328,7 +328,9 @@
     var want = words || (unstable ? "Connection unstable" : "Live");
     if (t.lastChild && t.lastChild.nodeValue === want) return;
     t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
-    var h = document.getElementById("p3-cam-hint");
+    var h = document.getElementById("p3-cam-hint"), hi = window.P3DBridge ? window.P3DBridge.info() : null;
+    // Only a printer that has an Ethernet port is told to use it (the K2 does not).
+    if (h) h.textContent = "For a steadier picture, " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "connect this printer by Ethernet or " : "") + "move " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "it" : "this printer") + " closer to your router.";
     if (h) h.style.display = want === "Connection unstable" && t.style.display !== "none" ? "block" : "none";
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
@@ -473,7 +475,7 @@
     state.parentNode.insertBefore(b, state.nextSibling);
     state.parentNode.style.alignItems = "center";
     var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><video id="p3-cam-vid" autoplay muted playsinline aria-label="Live view of the printer"></video><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
-      '<div id="p3-cam-hint">For a steadier picture, connect this printer by Ethernet or move it closer to your router.</div>' +
+      '<div id="p3-cam-hint"></div>' +
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });

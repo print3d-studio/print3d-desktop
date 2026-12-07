@@ -172,11 +172,11 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   <div class="bars"></div>
   <div class="box">
     <div class="stag"></div>
-    <div class="hero">PLUG IN A USB DRIVE</div>
-    <img class="usb" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
-    <div class="ld">Plug a USB drive into the port on the front of your printer and leave it there.</div>
-    <div class="warn"><b>Why It Is Needed</b><p>PRINT3D sends each print to your printer over Wi-Fi, and the printer saves it to that drive before it starts.</p><p>Without a drive, prints from your computer will not send.</p><p id="sdnote" hidden>Your A1, P1 or X1 printer uses a microSD card in its card slot instead.</p></div>
-    <div class="go" data-go="s3">It's Plugged In<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="hero" id="stohero">PLUG IN A USB DRIVE</div>
+    <img class="usb" id="stoimg" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
+    <div class="ld" id="stold">Plug a USB drive into the port on the front of your printer and leave it there.</div>
+    <div class="warn"><b>Why It Is Needed</b><p>PRINT3D sends each print to your printer over Wi-Fi, and the printer saves it to that <span class="sto">drive</span> before it starts.</p><p>Without a <span class="sto">drive</span>, prints from your computer will not send.</p><p id="sdnote" hidden>Your A1, P1 or X1 printer uses a microSD card in its card slot instead.</p></div>
+    <div class="go" data-go="s3"><span id="stogo">It's Plugged In</span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
@@ -202,11 +202,10 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   <div class="box">
     <div class="stag"></div>
     <div class="hero">CONNECT YOUR PRINTER</div>
-    <div class="ld">All PRINT3D needs is the printer's address. No access code.</div>
+    <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
     <div class="need">
-      <div><b>1</b><span>Turn the printer on and join it to your Wi-Fi.</span></div>
-      <div><b>2</b><span>On its screen, open <strong>Settings</strong>, then <strong>Network</strong>.</span></div>
-      <div><b>3</b><span>Keep the <strong>address</strong> shown there handy. You type it next.</span></div>
+      <div><b>1</b><span>Turn the printer <strong>on</strong>.</span></div>
+      <div><b>2</b><span>Join it to your Wi-Fi on its <strong>Network</strong> screen.</span></div>
     </div>
     <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
     <div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
@@ -258,6 +257,20 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     // Before a maker is picked the number of steps is not known yet.
     if (t && at >= 0) t.textContent = "STEP " + (at + 1) + (maker ? " OF " + f.length : "");
   }
+  // The A1, P1 and X1 printers come with a microSD card in their slot; the P2, H2 and X2D need a USB drive
+  // of the owner's own. Someone with both kinds sees the USB drive and a line about the card.
+  function storage(sd){
+    var on = document.querySelectorAll(".tile[data-model].on"), all = sd && on.length > 0;
+    for (var i = 0; i < on.length; i++) if (!/ (A1|P1|X1)/.test(on[i].getAttribute("data-model"))) all = false;
+    var g = function(id){ return document.getElementById(id); }, w = document.querySelectorAll(".sto");
+    g("stohero").textContent = all ? "CHECK THE MEMORY CARD" : "PLUG IN A USB DRIVE";
+    g("stoimg").src = all ? "sd.svg" : "usb.svg";
+    g("stoimg").alt = all ? "A microSD card going into the printer's card slot" : "A USB drive going into the USB port on the front of the printer";
+    g("stold").textContent = all ? "Your printer came with a microSD card. Make sure it's in the card slot." : "Plug a USB drive into the port on the front of your printer and leave it there.";
+    g("stogo").textContent = all ? "It's In" : "It's Plugged In";
+    for (var k = 0; k < w.length; k++) w[k].textContent = all ? "card" : "drive";
+    if (all) g("sdnote").hidden = true;
+  }
   function pickMaker(m){
     if (m !== maker) { var on = document.querySelectorAll(".tile[data-model].on"); for (var i = 0; i < on.length; i++) on[i].classList.remove("on"); }
     maker = m; document.body.classList.toggle("bambu", m === "bambu"); document.body.classList.toggle("creality", m === "creality");
@@ -303,6 +316,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
       document.getElementById("donetext").setAttribute("data-base", "PRINT3D is set up for your " + (names.length > 1 ? names.slice(0,-1).join(", ") + " and " + names[names.length-1] : names[0]) + ".");
       var sd = models.some(function(m){ return /A1|P1|X1/.test(m); });
       document.getElementById("sdnote").hidden = !sd;
+      storage(sd);
       show(maker === "creality" ? "scre" : "sset"); return;
     }
     if (e.target.closest("#finish")) {
