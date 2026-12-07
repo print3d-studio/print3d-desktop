@@ -891,7 +891,24 @@
       // boxId 1 is the CFS; materialId its slot, 0 to 3. The printer heats, cuts and purges by itself.
       return set({ feedInOrOut: { boxId: 1, materialId: parseInt(fm[1], 10) - 1, isFeed: fd === "load" ? 1 : 0 } });
     }
-    if (path === "/api/print") return reply(409, { error: "Printing to a K2 from PRINT3D is not ready yet." });
+    if (path === "/api/print") {
+      // Starts a sliced file the app has just copied onto the K2 (its gcodes folder), as Creality
+      // Print does: which CFS slot feeds each filament (colorMatch), then the start (multiColorPrint).
+      // No slot named: it prints from whatever the printer is set to (opGcodeFile).
+      if (busy) return reply(409, { error: "The printer is already busy" });
+      var remote = String(d.remote || "");
+      if (!/^[A-Za-z0-9_.-]{1,80}\.gcode$/.test(remote)) return reply(400, { error: "bad file name" });
+      var slots = ((raw.print || {}).ams || {}).ams || [], cfs = slots[0] && slots[0].tray || [];
+      var list = [];
+      (Array.isArray(d.mapping) ? d.mapping : []).forEach(function (m, i) {
+        m = parseInt(m, 10);
+        if (!(m >= 0 && m <= 3) || i > 15) return;
+        var t = cfs.filter(function (x) { return String(x.id) === String(m); })[0] || {};
+        var c = String(t.tray_color || "FFFFFFFF").slice(0, 6);
+        list.push({ id: "T1" + String.fromCharCode(65 + i), type: t.tray_type || "PLA", color: "#" + c.toLowerCase(), boxId: 1, materialId: m });
+      });
+      return publish({ k2: { print: { gcode: "/mnt/UDISK/printer_data/gcodes/" + remote, list: list } } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" });
+    }
     return reply(404, { error: "not found" });
   }
 

@@ -758,6 +758,11 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_send_cancel") {
         if (m_upload)
             m_upload->cancel();
+        if (m_k2_upload) {
+            ++m_upload_run; // its progress callback cancels it
+            m_k2_upload.reset();
+            broadcast({{"type", "send"}, {"state", "cancelled"}});
+        }
     } else if (command == "printed_camera") {
         // A page showing Live View asks how the camera is doing; asking keeps it running.
         const PrintedCamera::Frame f = PrintedCamera::get().frame();
@@ -939,7 +944,7 @@ void PrintedHub::clear_job()
 // Starting the print is the page's next step (POST /api/print, answered by hubcore.js).
 void PrintedHub::start_upload()
 {
-    if (!m_job.is_object() || m_job_file.empty() || m_upload)
+    if (!m_job.is_object() || m_job_file.empty() || m_upload || m_k2_upload)
         return;
     const std::string remote = text_of(m_job, "remote");
     if (!configured() || remote.empty()) {
@@ -947,7 +952,7 @@ void PrintedHub::start_upload()
         return;
     }
     if (is_k2()) {
-        broadcast({{"type", "send"}, {"state", "failed"}, {"error", "Sending prints to a K2 is not ready yet."}});
+        start_k2_upload(remote);
         return;
     }
     const int run = ++m_upload_run;
@@ -973,6 +978,41 @@ void PrintedHub::start_upload()
                     broadcast({{"type", "send"}, {"state", "failed"}, {"error", error}});
             });
         });
+}
+
+// A K2 takes the sliced G-code over plain HTTP, POST http://<printer>/upload/<name>, the way
+// Creality Print sends it (CrealityPrint.cpp). Starting it is the page's next step, as for Bambu.
+void PrintedHub::start_k2_upload(const std::string& remote)
+{
+    const int run = ++m_upload_run;
+    broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", 0}, {"total", 0}});
+    m_k2_upload = Http::post("http://" + text_of(m_data, "host") + "/upload/" + Http::url_encode(remote))
+        .form_add_file("file", fs::path(m_job_file), remote)
+        .on_progress([this, run](Http::Progress p, bool& cancel) {
+            cancel = run != m_upload_run;
+            const std::uint64_t sent = p.ulnow, total = p.ultotal;
+            on_gui([this, run, sent, total] {
+                if (run == m_upload_run)
+                    broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", sent}, {"total", total}});
+            });
+        })
+        .on_complete([this, run](std::string, unsigned) {
+            on_gui([this, run] {
+                if (run != m_upload_run)
+                    return;
+                m_k2_upload.reset();
+                broadcast({{"type", "send"}, {"state", "uploaded"}});
+            });
+        })
+        .on_error([this, run](std::string, std::string error, unsigned status) {
+            on_gui([this, run, error, status] {
+                if (run != m_upload_run)
+                    return;
+                m_k2_upload.reset();
+                broadcast({{"type", "send"}, {"state", "failed"}, {"error", "The K2 did not take the file (" + (status ? "HTTP " + std::to_string(status) : error) + ")."}});
+            });
+        })
+        .perform();
 }
 
 void PrintedHub::ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done)

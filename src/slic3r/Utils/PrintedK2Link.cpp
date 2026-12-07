@@ -90,6 +90,29 @@ public:
             const json j = json::parse(text, nullptr, false);
             if (!j.is_object() || !j.contains("k2") || !j["k2"].is_object())
                 return;
+            // Start a file already on the printer, the way Creality Print does (CrealityPrint.cpp,
+            // start_print_commands): which slot feeds each filament, then the start; no slots named,
+            // a plain start from what is loaded.
+            if (j["k2"].contains("print") && j["k2"]["print"].is_object()) {
+                const json&       pr   = j["k2"]["print"];
+                const std::string path = pr.value("gcode", std::string());
+                const std::string dir  = "/mnt/UDISK/printer_data/gcodes/";
+                if (path.size() <= dir.size() || path.compare(0, dir.size(), dir) != 0 || path.find("..") != std::string::npos ||
+                    path.find('/', dir.size()) != std::string::npos)
+                    return;
+                json list = json::array();
+                if (pr.contains("list") && pr["list"].is_array())
+                    for (const json& it : pr["list"])
+                        if (it.is_object() && it.value("boxId", -1) == 1 && it.value("materialId", -1) >= 0 && it.value("materialId", -1) <= 3)
+                            list.push_back({{"id", it.value("id", std::string())}, {"type", it.value("type", std::string())},
+                                            {"color", it.value("color", std::string())}, {"boxId", 1}, {"materialId", it.value("materialId", 0)}});
+                if (!list.empty()) {
+                    self->write(json{{"method", "set"}, {"params", {{"colorMatch", {{"path", path}, {"list", list}}}}}}.dump());
+                    self->write(json{{"method", "set"}, {"params", {{"multiColorPrint", {{"gcode", path}, {"enableSelfTest", 0}}}}}}.dump());
+                } else
+                    self->write(json{{"method", "set"}, {"params", {{"opGcodeFile", "printprt:" + path}, {"enableSelfTest", 0}}}}.dump());
+                return;
+            }
             // A setting on Creality's own socket, the way its app sends it: only these few.
             if (j["k2"].contains("set") && j["k2"]["set"].is_object() && j["k2"]["set"].size() == 1) {
                 const std::string key = j["k2"]["set"].begin().key();

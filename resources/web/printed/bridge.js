@@ -63,7 +63,7 @@
   function boxSlots(s) {
     var two = ((s && s.exts) || []).length > 1;
     var out = ((s && s.ams) || []).filter(function (a) { return /^A[1-4]$/.test(a.slot) && a.type; }).map(function (a) {
-      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, type: a.type, color: a.color, remain: a.remain, nozzle: two ? 1 : 0 };
+      return { n: parseInt(a.slot.slice(1), 10) - 1, slot: a.slot, label: a.label && a.label !== a.slot ? a.label : undefined, type: a.type, color: a.color, remain: a.remain, nozzle: two ? 1 : 0 };
     });
     // Only an external spool that is really in a nozzle: the printer keeps describing a
     // position long after its spool has gone.

@@ -439,6 +439,8 @@ void printed_easy_message(const json& data)
             Tab*          tab    = wxGetApp().get_tab(Preset::TYPE_PRINTER);
             Plater*       p      = plater();
             PresetBundle& bundle = *wxGetApp().preset_bundle;
+            // A model matches when its name ends with the key: "k2" is the K2, not the K2 Plus.
+            auto is_model = [](const std::string& m, const std::string& key) { return m.size() >= key.size() && m.compare(m.size() - key.size(), key.size(), key) == 0; };
             auto model_of = [](const Preset& preset) {
                 const auto* opt = preset.config.option<ConfigOptionString>("printer_model");
                 std::string m;
@@ -448,12 +450,12 @@ void printed_easy_message(const json& data)
                 return m;
             };
             if (tab != nullptr && p != nullptr && !value.empty() && !p->is_background_process_slicing() &&
-                model_of(bundle.printers.get_edited_preset()).find(value) == std::string::npos) {
-                auto find_pick = [&bundle, &model_of, &value](bool visible_only) {
+                !is_model(model_of(bundle.printers.get_edited_preset()), value)) {
+                auto find_pick = [&bundle, &model_of, &is_model, &value](bool visible_only) {
                     for (size_t i = 0; i < bundle.printers.size(); ++i) {
                         const Preset& preset = bundle.printers.preset(i);
                         if (preset.is_system && !preset.is_default && (preset.is_visible || !visible_only) &&
-                            preset.name.find("0.4 nozzle") != std::string::npos && model_of(preset).find(value) != std::string::npos)
+                            preset.name.find("0.4 nozzle") != std::string::npos && is_model(model_of(preset), value))
                             return preset.name;
                     }
                     return std::string();
@@ -472,7 +474,7 @@ void printed_easy_message(const json& data)
                             for (const char c : model.name)
                                 if (c != ' ')
                                     n += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                            if (model_id.empty() && n.find(value) != std::string::npos) {
+                            if (model_id.empty() && is_model(n, value)) {
                                 vendor_id = id;
                                 model_id  = model.id;
                                 for (const auto& variant : model.variants)

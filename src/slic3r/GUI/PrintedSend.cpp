@@ -145,6 +145,9 @@ std::string model_key(const std::string& printer_model)
         return "x2d";
     if (m.find("a1mini") != std::string::npos)
         return "a1mini";
+    // Creality's K2 only, not the K2 Plus, Pro or SE.
+    if (m.size() >= 2 && m.compare(m.size() - 2, 2, "k2") == 0)
+        return "k2";
     return {};
 }
 
@@ -309,8 +312,11 @@ void printed_send_plate(Plater* plater, int plate_idx)
         PartPlate* plate = plater->get_partplate_list().get_curr_plate();
         if (plate == nullptr)
             return;
+        // A K2 takes the plain G-code; Bambu printers the packed .gcode.3mf made above.
+        const bool k2 = model_key(printed_plate_json(plater).value("printer_model", std::string())) == "k2";
         fs::path file(plate->get_tmp_gcode_path());
-        file.replace_extension("3mf");
+        if (!k2)
+            file.replace_extension("3mf");
         if (!fs::exists(file)) {
             show_error(plater, _L("The sliced file could not be made. Slice the plate again."));
             return;
@@ -318,6 +324,8 @@ void printed_send_plate(Plater* plater, int plate_idx)
 
         json job = printed_plate_json(plater);
         job["remote"] = remote_name(job.value("name", std::string()));
+        if (k2) // "<name>.gcode.3mf" -> "<name>.gcode"
+            job["remote"] = job["remote"].get<std::string>().substr(0, job["remote"].get<std::string>().size() - 4);
 
         fs::path picture = file;
         picture.replace_extension("send.png");
@@ -342,8 +350,10 @@ void printed_send_plate(Plater* plater, int plate_idx)
                 job["history_project"] = into_u8(project);
             ec.clear();
             const fs::path sliced = dir / (stamp + ".gcode.3mf");
-            fs::copy_file(file, sliced, fs::copy_options::overwrite_existing, ec);
-            if (!ec) {
+            // Print Again keeps Bambu's packed file only, for now.
+            if (!k2)
+                fs::copy_file(file, sliced, fs::copy_options::overwrite_existing, ec);
+            if (!k2 && !ec) {
                 job["history_file"] = sliced.string();
                 boost::nowide::ofstream out((dir / (stamp + ".json")).string());
                 out << job.dump();
