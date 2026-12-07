@@ -461,7 +461,10 @@ void printed_easy_message(const json& data)
                     return std::string();
                 };
                 std::string pick = find_pick(true);
-                if (pick.empty() && !find_pick(false).empty()) {
+                // A Creality K2 and the slicer never had a Creality printer: Creality's profiles are not
+                // loaded at all, so they are switched on by name (their vendor and model, as Creality.json names them).
+                const bool k2_new = pick.empty() && find_pick(false).empty() && value == "k2" && bundle.vendors.count("Creality") == 0;
+                if (pick.empty() && (k2_new || !find_pick(false).empty())) {
                     // The slicer knows this model but it was never switched on (only the first
                     // printer's model is, at setup): switch it on with every nozzle size, and
                     // the same kinds of filament that are on for the printers already here.
@@ -481,6 +484,12 @@ void printed_easy_message(const json& data)
                                     vendors[id][model.id].insert(variant.name);
                             }
                         }
+                    if (model_id.empty() && k2_new) {
+                        vendor_id = "Creality";
+                        model_id  = "Creality K2";
+                        for (const char* v : {"0.2", "0.4", "0.6", "0.8"})
+                            vendors[vendor_id][model_id].insert(v);
+                    }
                     if (!model_id.empty()) {
                         std::map<std::string, std::string> filaments = cfg->has_section(AppConfig::SECTION_FILAMENTS) ?
                             cfg->get_section(AppConfig::SECTION_FILAMENTS) : std::map<std::string, std::string>();
@@ -488,6 +497,11 @@ void printed_easy_message(const json& data)
                         for (const auto& [name, on] : filaments)
                             if (const Preset* f = bundle.filaments.find_preset(name, false); f != nullptr && !f->alias.empty())
                                 kinds.insert(f->alias);
+                        if (k2_new)
+                            for (const char* f : {"Generic PLA @Creality K2-all", "Generic PLA Matte @Creality K2-all", "Generic PLA Silk @Creality K2-all",
+                                                  "Generic PLA High Speed @Creality K2-all", "Generic PETG @Creality K2-all", "Generic ABS @Creality K2-all",
+                                                  "Generic ASA @Creality K2-all"})
+                                filaments[f] = "true";
                         const std::string tag = value == "a1mini" ? "@BBL A1M" : std::string();
                         if (!tag.empty())
                             for (size_t i = 0; i < bundle.filaments.size(); ++i) {
