@@ -299,7 +299,7 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0, rtcStage = "";
+  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "";
   function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
   function rtcStart() {
     rtcStop();
@@ -309,7 +309,7 @@
     var pc;
     try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
     pc.addTransceiver("video", { direction: "recvonly" });
-    pc.ontrack = function (e) { if (pc !== rtc) return; v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+    pc.ontrack = function (e) { if (pc !== rtc) return; rtcTracks++; v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
     pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
     pc.onconnectionstatechange = function () {
       if (pc !== rtc) return;
@@ -344,7 +344,8 @@
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     } else {
       // Until the video plays, say how far it got (the K2 camera is new: this shows what to fix).
-      showCam("Connecting to the camera (" + rtcStage + (v && rtc && rtc.connectionState === "connected" ? ", no picture yet" : "") + ")");
+      if (rtc && rtc.getStats) rtc.getStats().then(function (r) { r.forEach(function (x) { if (x.type === "inbound-rtp" && (x.kind === "video" || x.mediaType === "video")) rtcStats = "bytes " + (x.bytesReceived || 0) + ", frames " + (x.framesDecoded || 0) + (x.decoderImplementation ? ", " + x.decoderImplementation : ""); }); }).catch(function () {});
+      showCam("Connecting to the camera (" + rtcStage + ", " + (rtc ? rtc.connectionState : "-") + ", tracks " + rtcTracks + ", " + (v ? (v.paused ? "paused" : "playing") + " " + v.readyState + " " + v.videoWidth : "") + (rtcStats ? ", " + rtcStats : "") + ")");
       if (Date.now() - rtcAt > 10000) rtcStart();
     }
   }
@@ -365,6 +366,8 @@
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     box.style.display = on ? "block" : "none";
     if (d) d.style.display = on ? "none" : "";
+    // Played once now, inside the click, so the page may play the K2's video when it arrives.
+    if (on) { var vv = document.getElementById("p3-cam-vid"); if (vv && isK2Cam()) { try { vv.play().catch(function () {}); } catch (e) {} } }
     if (on) { camLive = false; showCam("Connecting to the camera"); camStart(); if (!isK2Cam()) window.P3DBridge.post("printed_camera"); }
     else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
   }
