@@ -272,7 +272,7 @@
     var out = unloadTarget(s), canUnload = free && !!out;
     var tag = function (slot) { var e = isExt(slot) ? extBy(s, slot) : null, a = e ? null : slotBy(s, slot); return e ? e.label : (a && a.label) || slot; };
     var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
-    var GO = BTN + "color:#03140A;background:#5BE38A;border-color:#5BE38A;font-weight:600;", OFF = "opacity:.4;cursor:default;";
+    var GO = BTN + "color:#6EF09A;background:rgba(91,227,138,0.14);border-color:rgba(91,227,138,0.6);font-weight:600;", OFF = "opacity:.4;cursor:default;";
     var inNow = [loaded ? tag(loaded) + " · " + ((slotBy(s, loaded) || {}).type || "") : ""].concat(extsIn.map(function (e) { return e.label + (e.type ? " · " + e.type : ""); })).filter(Boolean);
     var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : inNow.length ? "In the printer now: " + inNow.join(" and ") : boxPick ? "" : "Pick a slot to load it.";
     var buttons = '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(tag(boxPick)) : "Load") + '</div>' +
@@ -527,7 +527,7 @@
     '#p3-connect input:focus{border-color:rgba(91,227,138,0.6)}' +
     '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid rgba(255,154,77,0.45);background:rgba(255,154,77,0.07);padding:10px 14px;font-size:12.5px;color:#FFD2B0;line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(255,107,94,0.08);padding:10px 14px;font-size:13px;color:#FFB4AC;line-height:1.45;box-sizing:border-box}' +
-    '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:#03140A;background:linear-gradient(180deg,#74F2A2,#4FDB82);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(91,227,138,.9),0 10px 30px rgba(91,227,138,.28);cursor:pointer;border:none;font-family:Inter,sans-serif}' +
+    '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.6);color:#6EF09A;cursor:pointer;font-family:Inter,sans-serif}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
     '#p3-connect .msg{font-size:13px;color:#A3A9AD;min-height:18px}' +
     '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}' +

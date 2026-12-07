@@ -296,7 +296,8 @@ void Button::SetVertical(bool vertical)
 //                           Background                                             Foreground                       Border on focus
 // Button Colors             0-Disabled 1-Pressed  2-Hover    3-Normal   4-Enabled  5-Disabled 6-Normal   7-Hover    8-Dark     9-Light
 wxString btn_regular[10]  = {"#DFDFDF", "#DFDFDF", "#D4D4D4", "#DFDFDF", "#DFDFDF", "#6B6A6A", "#262E30", "#262E30", "#22A35C", "#22A35C"};
-wxString btn_confirm[10]  = {"#DFDFDF", "#22A35C", "#2EB869", "#22A35C", "#22A35C", "#6B6A6A", "#FEFEFE", "#FEFEFE", "#22bfb0", "#00FFD4"};
+// printed: the main button is never a slab of green: a faint green fill, a green outline, green words (as New Project).
+wxString btn_confirm[10]  = {"#DFDFDF", "#1F4A30", "#193724", "#12271B", "#12271B", "#6B6A6A", "#6EF09A", "#6EF09A", "#5BE38A", "#5BE38A"};
 wxString btn_alert[10]    = {"#DFDFDF", "#DFDFDF", "#E14747", "#DFDFDF", "#DFDFDF", "#6B6A6A", "#262E30", "#FFFFFD", "#22A35C", "#22A35C"};
 wxString btn_disabled[10] = {"#DFDFDF", "#DFDFDF", "#DFDFDF", "#DFDFDF", "#DFDFDF", "#6B6A6A", "#6B6A6A", "#262E30", "#DFDFDF", "#DFDFDF"};
 
@@ -358,9 +359,9 @@ void Button::SetStyle(const ButtonStyle style, const ButtonType type)
     this->SetBackgroundColor(bg_color);
     wxColour focus_clr = clr_arr[is_dark ? 8 : 9];
     auto border_color  = StateColor(std::pair(wxColour(clr_arr[0]), (int) StateColor::Disabled),
-                                    std::pair(wxColour(clr_arr[2]), (int) (StateColor::Hovered | ~StateColor::Focused)),
+                                    std::pair(wxColour(style == ButtonStyle::Confirm ? wxString("#4DBB73") : clr_arr[2]), (int) (StateColor::Hovered | ~StateColor::Focused)),
                                     std::pair(wxColour(focus_clr), (int) StateColor::Focused),
-                                    std::pair(wxColour(clr_arr[3]), (int) StateColor::Normal));
+                                    std::pair(wxColour(style == ButtonStyle::Confirm ? wxString("#3D905A") : clr_arr[3]), (int) StateColor::Normal));
     border_color.setTakeFocusedAsHovered(false);
     this->SetBorderColor(border_color);
     this->SetTextColor(StateColor(std::pair(wxColour(clr_arr[5]), (int) StateColor::Disabled),

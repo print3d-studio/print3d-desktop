@@ -262,12 +262,10 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     }
 
     bool own_arrow = false;
-    // printed: the main action is lit from above instead of being one flat slab of colour.
+    // printed: the main action, drawn like New Project: a green outline round a faint green fill.
     if (finish && radius > 1e-5 && !(states & StateColor::Disabled)) {
         if (std::unique_ptr<wxGraphicsContext> gc{wxGraphicsContext::CreateFromUnknownDC(dc)}) {
             const wxColour base = background_color.colorForStates(states);
-            const wxColour hi   = base.ChangeLightness(112);
-            const wxColour lo   = base.ChangeLightness(84);
             const bool round_left  = icon.bmp().IsOk() || layout_style == 1;
             const bool round_right = !icon.bmp().IsOk() || layout_style == 1;
             const double w = size.x, h = size.y, r = radius;
@@ -282,16 +280,12 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
             };
             gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
             gc->SetPen(*wxTRANSPARENT_PEN);
-            // A deeper rim, then the lit face inside it, then a soft bright band under the top edge.
-            gc->SetBrush(wxBrush(base.ChangeLightness(74)));
+            // The outline, then the faint fill inside it.
+            gc->SetBrush(wxBrush(border_color.colorForStates(states)));
             gc->FillPath(shape(0), wxWINDING_RULE);
-            gc->SetBrush(gc->CreateLinearGradientBrush(0, 0, 0, h, hi, lo));
+            gc->SetBrush(wxBrush(base));
             gc->FillPath(shape(1), wxWINDING_RULE);
-            gc->Clip(0, 1, w, h * 0.5);
-            gc->SetBrush(gc->CreateLinearGradientBrush(0, 1, 0, h * 0.5, wxColour(255, 255, 255, 46), wxColour(255, 255, 255, 0)));
-            gc->FillPath(shape(1), wxWINDING_RULE);
-            gc->ResetClip();
-            // The option arrow, in the same dark as the word beside it: the white one is lost on green.
+            // The option arrow, in the colour of the word beside it.
             if (icon.bmp().IsOk() && GetLabel().IsEmpty()) {
                 const double cx = w / 2 + icon_offset, cy = h / 2 + 0.5, half = FromDIP(4), drop = FromDIP(2);
                 wxGraphicsPath arrow = gc->CreatePath();

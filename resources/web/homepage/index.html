@@ -93,8 +93,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .aipill .dot{margin-right:7px}
 .dot.off{background:var(--dim);box-shadow:none}
 .pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
-.pill.main{background:linear-gradient(180deg,#74F2A2 0%,#4FDB82 100%);color:#03140A;box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),inset 0 -1px 0 rgba(0,0,0,0.12),0 0 0 1px rgba(91,227,138,0.9),0 8px 26px rgba(91,227,138,0.28)}
+
 .hide{display:none!important}
+.pill.main{background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.6);color:#6EF09A}.pill.main:hover{background:rgba(91,227,138,0.22);border-color:rgba(91,227,138,0.8)}
 </style>
 </head>
 <body>
@@ -125,7 +126,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   <div class="col">
     <div role="button" tabindex="0" class="glass pc hide" id="update" style="flex:none;cursor:pointer;border-color:rgba(91,227,138,0.45)"><div class="lab">Update</div>
       <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
-      <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#03140A;background:#5BE38A" id="upgo">Update</div></div></div>
+      <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.6);color:#6EF09A" id="upgo">Update</div></div></div>
     <div class="glass pc" id="printers"><div style="display:flex;align-items:center;margin-bottom:6px"><div class="lab">Printers</div><div role="button" tabindex="0" id="pswitch" aria-label="Change printer" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7;cursor:pointer">Change Printer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div><div id="plist"></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#D0D4D7;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
