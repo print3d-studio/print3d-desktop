@@ -111,7 +111,7 @@
 
   // ---- more than one printer: the menu that changes which one is live -----------------
   // Opens under `anchor`: every saved printer (the live one ticked) and "Add Another Printer".
-  var MODEL_NAMES = { x2d: "X2D", a1mini: "A1 mini" };
+  var MODEL_NAMES = { x2d: "X2D", a1mini: "A1 mini", k2: "K2" };
   function closeMenu() { var m = document.getElementById("p3d-pmenu"); if (m) m.parentNode.removeChild(m); document.removeEventListener("mousedown", awayMenu, true); }
   function awayMenu(e) { var m = document.getElementById("p3d-pmenu"); if (m && !m.contains(e.target)) closeMenu(); }
   function printerMenu(anchor) {

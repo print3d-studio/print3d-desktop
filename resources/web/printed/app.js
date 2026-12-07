@@ -10,8 +10,8 @@
   document.documentElement.appendChild(st);
 
   // Enclosed models have a drawing with the AMS on top; the open-frame ones are drawn on their own.
-  var WITH_AMS = { p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1 };
-  var KNOWN = { a1mini: 1, a1: 1, p1p: 1, p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1, x2d: 1 };
+  var WITH_AMS = { k2: 1, p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1 };
+  var KNOWN = { k2: 1, a1mini: 1, a1: 1, p1p: 1, p1s: 1, p2s: 1, x1c: 1, x1e: 1, h2s: 1, h2d: 1, h2c: 1, x2d: 1 };
 
   /** Swaps the printer picture for the model chosen in setup. The page's own drawing (an X2D with an AMS)
    *  stays in the page, hidden, so the page's code that updates it keeps working. */
