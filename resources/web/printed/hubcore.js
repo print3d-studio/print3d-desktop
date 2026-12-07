@@ -460,7 +460,7 @@
     27:"Hotend fan too slow",28:"Chamber heat problem",29:"Cooling the chamber",30:"Paused by print file",31:"Motor noise test",
     32:"Filament on nozzle",33:"Cutter problem",34:"First layer problem",35:"Nozzle clog",36:"Motion accuracy check",
     37:"Motion tuning",38:"Motion accuracy check",39:"Nozzle offset check",40:"Leveling the bed",
-    41:"Release lever check",42:"Door and cover check",43:"Laser calibration",44:"Plate check",
+    41:"Release lever check",42:"Door and cover check",43:"Laser calibration",44:"Plate check",90:"Getting ready",
     45:"Locating the camera",46:"Calibrating the camera",47:"Leveling the bed",48:"Leveling the bed",49:"Heating the chamber",
     50:"Cooling the bed",51:"Purging",52:"Filament check",53:"Calibrating the camera",54:"Waiting on bed heat"};
   function stepName(code, state) {
@@ -954,6 +954,16 @@
     var fpc = function (v) { v = k2Num(v); return v === undefined ? undefined : v > 0 && v <= 15 ? 16 : v; };
     p.cooling_fan_speed = fpc(ws.modelFanPct); p.big_fan1_speed = fpc(ws.auxiliaryFanPct); p.big_fan2_speed = fpc(ws.caseFanPct);
     if (!ps.state && ws.state !== undefined) p.gcode_state = ws.state === 0 ? "IDLE" : "UNKNOWN";
+    // What it is doing before the first layer: the K2 says no step, so it is read from the heaters
+    // and the CFS (Bambu's step numbers, so the same names show). From layer 1 on, just printing.
+    if (p.gcode_state === "RUNNING" && !(p.layer_num >= 1)) {
+      var nT = k2Num(p.nozzle_temper), nG = k2Num(p.nozzle_target_temper), bT = k2Num(p.bed_temper), bG = k2Num(p.bed_target_temper);
+      if (k2Num(ws.feedState) > 0) p.stg_cur = 24;                                  // loading filament from the CFS
+      else if (bG > 0 && bT < bG - 3) p.stg_cur = 2;                                // heating the bed
+      else if (nG > 0 && nT < nG - 5) p.stg_cur = 7;                                // heating the nozzle
+      else if (nG > 0 && nG < 175) p.stg_cur = 90;                                  // wiping, homing and levelling run with a warm nozzle
+      else if (nG >= 175) p.stg_cur = 51;                                           // hot and not printing yet: the purge line
+    }
     var boxes = (isDict(k.boxs) && Array.isArray(k.boxs.materialBoxs)) ? k.boxs.materialBoxs : [];
     boxes.forEach(function (b) {
       if (b.id === 0) {                  // the external spool holder

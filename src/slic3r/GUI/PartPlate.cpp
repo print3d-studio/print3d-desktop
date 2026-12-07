@@ -4981,10 +4981,17 @@ void PartPlate::generate_logo_polygon(ExPolygon &logo_polygon)
 	if (m_shape.size() == 4)
 	{
         bool is_bbl_vendor = false;
+        // printed: the Creality K2's plate has two lips 16 mm in front of the printable area; its
+        // texture runs onto them (the warning and the wordmark are printed there on the real plate).
+        float lip = 0.f;
 
 		if (m_plater) {
-            if (auto preset_bundle = wxGetApp().preset_bundle; preset_bundle)
+            if (auto preset_bundle = wxGetApp().preset_bundle; preset_bundle) {
                 is_bbl_vendor = preset_bundle->is_bbl_vendor();
+                const auto* pm = preset_bundle->printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
+                if (pm != nullptr && pm->value == "Creality K2")
+                    lip = 16.f;
+            }
 		}
 
         //rectangle case
@@ -4992,7 +4999,7 @@ void PartPlate::generate_logo_polygon(ExPolygon &logo_polygon)
 		{
 			const Vec2d& p = m_shape[i];
 			if ((i  == 0) || (i  == 1)) {
-                logo_polygon.contour.append({scale_(p(0)), scale_(is_bbl_vendor ? p(1) - 12.f : p(1))});
+                logo_polygon.contour.append({scale_(p(0)), scale_(is_bbl_vendor ? p(1) - 12.f : p(1) - lip)});
             }
 			else {
 				logo_polygon.contour.append({ scale_(p(0)), scale_(p(1)) });
