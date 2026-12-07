@@ -223,9 +223,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       var med = function (v) { v.sort(function (p, q) { return p - q; }); return v.length ? v[v.length >> 1] : 0; };
       var bg = [med(rs), med(gs), med(bs)];
       var dist = function (k) { return Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]); };
-      var TOL = 36, plain = 0;
+      // A dark background next to a dark part leaves little room: stay tight there.
+      var TOL = bg[0] + bg[1] + bg[2] < 150 && clear < n / 2 ? 10 : 36, plain = 0;
       each(function (a, b) { k = (b * w + a) * 4; if (d[k + 3] < 128 || dist(k) < TOL) plain++; });
-      if (plain < n * 0.9) { img.classList.add("full"); return; } // a photo to the edges
+      if (plain < n * 0.85) { img.classList.add("full"); return; } // a photo to the edges
       // Clear the background from the edges inwards (only what touches the edge, so a black part on
       // a black background keeps its own dark areas inside its outline).
       var bgm = new Uint8Array(w * h), st = [];
