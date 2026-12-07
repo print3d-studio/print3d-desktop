@@ -21,6 +21,11 @@
 #include <memory>
 #include <utility>
 
+#ifdef __APPLE__
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
+
 namespace Slic3r {
 namespace GUI {
 
@@ -84,7 +89,7 @@ void PrintedAccount::start()
     m_notify.restore(json::parse(m_notify_kept, nullptr, false));
     m_notify_timer = std::make_shared<wxTimer>();
     m_notify_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) { tell_phones(); });
-    m_notify_timer->Start(5000);
+    m_notify_timer->Start(2000);
 }
 
 bool PrintedAccount::pro() const
@@ -217,6 +222,29 @@ void PrintedAccount::line_said(PrintedRelay::State state, const std::string& key
         changed("line");
 }
 
+// macOS slows an app down while its windows are covered (App Nap), and the phone's card would fall behind. Not while a
+// print is followed. The Mac may still go to sleep by itself.
+static void stay_quick(bool on)
+{
+#ifdef __APPLE__
+    static id token = nullptr;
+    if (on == (token != nullptr))
+        return;
+    const id info = reinterpret_cast<id (*)(Class, SEL)>(objc_msgSend)(objc_getClass("NSProcessInfo"), sel_registerName("processInfo"));
+    if (on) {
+        const id why = reinterpret_cast<id (*)(Class, SEL, const char*)>(objc_msgSend)(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "Following a print");
+        token = reinterpret_cast<id (*)(id, SEL, unsigned long long, id)>(objc_msgSend)(info, sel_registerName("beginActivityWithOptions:reason:"), 0x00EFFFFFULL, why);
+        reinterpret_cast<id (*)(id, SEL)>(objc_msgSend)(token, sel_registerName("retain"));
+    } else {
+        reinterpret_cast<void (*)(id, SEL, id)>(objc_msgSend)(info, sel_registerName("endActivity:"), token);
+        reinterpret_cast<void (*)(id, SEL)>(objc_msgSend)(token, sel_registerName("release"));
+        token = nullptr;
+    }
+#else
+    (void) on;
+#endif
+}
+
 void PrintedAccount::tell_phones()
 {
     if (m_line != PrintedRelay::State::Up || !pro() || !PrintedHub::get().has_printer())
@@ -226,7 +254,10 @@ void PrintedAccount::tell_phones()
     PrintedHub::get().ask_page("GET", "/api/card", "", [this, printer](int status, const std::string& body) {
         if (status != 200 || m_line != PrintedRelay::State::Up)
             return;
-        const json message = m_notify.step(json::parse(body, nullptr, false), printer, static_cast<long long>(std::time(nullptr)));
+        const json        card = json::parse(body, nullptr, false);
+        const std::string mode = card.is_object() ? text(card, "mode") : std::string();
+        stay_quick(mode == "ready" || mode == "printing" || mode == "paused" || mode == "needs");
+        const json message = m_notify.step(card, printer, static_cast<long long>(std::time(nullptr)));
         if (message.is_null())
             return;
         m_relay.send(message.dump(-1, ' ', false, json::error_handler_t::replace));

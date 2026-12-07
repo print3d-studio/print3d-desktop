@@ -31,8 +31,7 @@ std::string length(long long seconds)
     return std::to_string(m / 60) + "h" + (m % 60 ? " " + std::to_string(m % 60) + "m" : "");
 }
 
-constexpr long long PROGRESS_EVERY = 60;       // plain progress, when the percentage has moved
-constexpr long long PROGRESS_SHORT = 30;       // the same in the last half hour: a small print moves a tenth in a minute
+constexpr long long PROGRESS_EVERY = 10;       // every time the percentage moves (a hundred times a print at most), but not more often than this
 constexpr long long ANYWAY_EVERY   = 5 * 60;   // and this often even when it has not
 constexpr long long SAME_PROBLEM   = 60 * 60;  // a problem that comes and goes is told once an hour
 constexpr long long BED_WATCH      = 2 * 3600; // a closed printer cools slowly
@@ -116,7 +115,7 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
         }
         const bool changed = m_last.is_null() || m_last["mode"] != card["mode"] || m_last["label"] != card["label"] || m_last["job"] != card["job"] || m_last["msg"] != card["msg"];
         const bool moved   = !m_last.is_null() && m_last["pct"] != card["pct"];
-        if (m_sent == 0 || changed || (moved && now - m_sent >= (left > 0 && left <= 1800 ? PROGRESS_SHORT : PROGRESS_EVERY)) || now - m_sent >= ANYWAY_EVERY) {
+        if (m_sent == 0 || changed || (moved && now - m_sent >= PROGRESS_EVERY) || now - m_sent >= ANYWAY_EVERY) {
             out["card"] = card;
             m_sent      = now;
             m_last      = card;
