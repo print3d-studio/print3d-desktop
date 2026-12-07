@@ -59,7 +59,7 @@
     return it ? Math.round(typeof it.grams === "number" ? it.grams : (it.full || 1000)) : null;
   }
   // The name on the card: what the printer says is connected, or just "Filament".
-  var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" };
+  var BOXES = { 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT", 5: "CFS" };
   // Load and Unload: the slot picked on the card, and what was last asked of the printer.
   var boxPick = "", boxNote = "", boxNoteUntil = 0, boxWant = "", boxSent = 0, boxHot = false, boxFrom = "", boxSaid = false, boxReply = null, boxAsk = null, boxState = null, boxWired = false;
   // A question the printer is asking mid-load (its print_error), and the one just answered.
@@ -299,16 +299,18 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0;
+  var rtc = null, rtcAt = 0, rtcStage = "";
   function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
   function rtcStart() {
     rtcStop();
     var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
     if (!window.RTCPeerConnection || !v) { showCam("This window can't play the K2's camera."); return; }
-    rtcAt = Date.now();
-    var pc = rtc = new RTCPeerConnection({ iceServers: [] });
+    rtcAt = Date.now(); rtcStage = "starting";
+    var pc;
+    try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
     pc.addTransceiver("video", { direction: "recvonly" });
     pc.ontrack = function (e) { if (pc !== rtc) return; v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+    pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
     pc.onconnectionstatechange = function () {
       if (pc !== rtc) return;
       if (pc.connectionState === "failed" || pc.connectionState === "closed") showCam("The camera dropped. Trying again");
@@ -322,13 +324,15 @@
       });
     }).then(function () {
       var d = pc.localDescription;
+      rtcStage = "asking the printer";
       return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: d.sdp })) });
     }).then(function (r) { return r.text(); }).then(function (t) {
       if (pc !== rtc) return;
       var a = JSON.parse(atob(t.trim()));
       if (!a || a.type !== "answer") throw new Error("no answer");
-      return pc.setRemoteDescription(a);
-    }).catch(function () { if (pc === rtc) showCam("Can't reach the K2's camera. Trying again"); });
+      rtcStage = "answered";
+      return pc.setRemoteDescription(a).then(function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; });
+    }).catch(function (e) { if (pc === rtc) rtcStage = "failed: " + (e && e.message || e); });
   }
   // Called every 1.5 s while Live View is open: shows the video once it plays, starts again when stuck.
   function rtcCheck() {
@@ -338,7 +342,11 @@
       showCam("");
       var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
-    } else if (Date.now() - rtcAt > 8000) rtcStart();
+    } else {
+      // Until the video plays, say how far it got (the K2 camera is new: this shows what to fix).
+      showCam("Connecting to the camera (" + rtcStage + (v && rtc && rtc.connectionState === "connected" ? ", no picture yet" : "") + ")");
+      if (Date.now() - rtcAt > 10000) rtcStart();
+    }
   }
   function camStart() {
     var vid = document.getElementById("p3-cam-vid"), pic = document.getElementById("p3-cam-img");

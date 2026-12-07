@@ -595,10 +595,10 @@
       var u = toInt(unit.id === undefined ? 0 : unit.id, 0);
       (unit.tray || []).forEach(function (tray) {
         var t = toInt(tray.id === undefined ? 0 : tray.id, 0);
-        if (!tray.tray_type) return;
+        if (!tray.tray_type && !unit.k2) return;
         var r = num(tray.remain);
         out.ams.push({
-          slot: String.fromCharCode(65 + u) + (t + 1), type: tray.tray_type,
+          slot: String.fromCharCode(65 + u) + (t + 1), type: tray.tray_type || "",
           color: hexcolor(tray.tray_color),
           remain: (r !== null && r >= 0) ? Math.trunc(r) : null,
           active: trayNow === String(u * 4 + t),
@@ -607,7 +607,7 @@
         });
       });
       // kind: which filament unit it is, as the printer says (1 AMS, 2 AMS Lite, 3 AMS 2 Pro, 4 AMS HT)
-      if (u === 0 && typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) boxName = ({ 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT" })[parseInt(unit.info.slice(-1), 16) & 0xF] || "AMS";
+      if (u === 0 && typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) boxName = ({ 1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT", 5: "CFS" })[parseInt(unit.info.slice(-1), 16) & 0xF] || "AMS";
       if (u === 0) out.ams_env = { humidity: num(unit.humidity_raw), temp: num(unit.temp), kind: (typeof unit.info === "string" && /^[0-9a-f]+$/i.test(unit.info)) ? (parseInt(unit.info.slice(-1), 16) & 0xF) : null };
     });
     // every external spool position the printer has: one, or one per nozzle (254 left, 255 right)
@@ -929,10 +929,11 @@
     boxes.forEach(function (b) {
       if (b.id === 0) {                  // the external spool holder
         var e = (b.materials || [])[0];
-        if (e && e.type) p.vt_tray = { id: "254", tray_type: e.type, tray_color: k2Color(e.color), nozzle_temp_min: e.minTemp, nozzle_temp_max: e.maxTemp };
+        if (e) p.vt_tray = { id: "254", tray_type: e.type || "", tray_color: k2Color(e.color), nozzle_temp_min: e.minTemp, nozzle_temp_max: e.maxTemp };
         return;
       }
-      var unit = { id: String(b.id - 1), temp: String(b.temp != null ? b.temp : ""), humidity_raw: String(b.humidity != null ? b.humidity : ""), tray: [] };
+      // info "5": a CFS (the last digit says which kind of box; 1 to 4 are Bambu's). k2: its empty slots are shown too.
+      var unit = { id: String(b.id - 1), temp: String(b.temp != null ? b.temp : ""), humidity_raw: String(b.humidity != null ? b.humidity : ""), info: "5", k2: true, tray: [] };
       (b.materials || []).forEach(function (m) {
         if (!m.state || !m.type) { unit.tray.push({ id: String(m.id) }); return; }   // empty or not set up
         unit.tray.push({ id: String(m.id), tray_type: m.type, tray_color: k2Color(m.color), tray_sub_brands: m.name,
