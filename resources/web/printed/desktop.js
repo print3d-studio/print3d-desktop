@@ -354,6 +354,8 @@
       // Until the video plays, one plain line (rtcStage keeps how far it got, for debugging).
       // The detail shows only when it is slow, to say where it stuck.
       showCam("Connecting to camera");
+      // Not shown: how far it got, for whoever is fixing it (hover, or the accessibility tree).
+      var nt = document.getElementById("p3-cam-note"); if (nt) nt.setAttribute("aria-description", rtcStage + " | " + (rtc ? rtc.connectionState : "-") + " | tracks " + rtcTracks + " | " + (v ? (v.paused ? "paused" : "playing") + " " + v.readyState + " " + v.videoWidth : "") + " | me " + (window.P3DHub && P3DHub.k2Local ? P3DHub.k2Local() : "?"));
       if (Date.now() - rtcAt > 10000) rtcStart();
     }
   }
