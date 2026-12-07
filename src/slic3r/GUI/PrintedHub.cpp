@@ -525,7 +525,7 @@ void PrintedHub::send_recent()
     json list = json::array();
     for (const auto& kv : data) {
         json one = json::object();
-        for (const wchar_t* key : {L"project_name", L"path", L"time", L"image"}) {
+        for (const wchar_t* key : {L"project_name", L"path", L"time", L"image", L"plates"}) {
             const std::wstring value = kv.second.get<std::wstring>(key, L"");
             if (!value.empty())
                 one[into_u8(wxString(key))] = into_u8(wxString(value));
