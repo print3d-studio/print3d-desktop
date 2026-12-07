@@ -1767,6 +1767,24 @@ void MainFrame::init_tabpanel() {
 void MainFrame::show_device(bool should_use_native) {
     auto idx = -1;
 
+    // printed: changing between a Bambu and another maker's printer takes pages out of the book and puts
+    // others in, which moves the selection along to a page that is not showing (a blank window when the
+    // change was made from Settings). Whatever happens below, end on the page the user was on.
+    struct KeepPage
+    {
+        Notebook* book;
+        wxString  was;
+        ~KeepPage()
+        {
+            if (was.empty() || book->FindPageByName(was) == wxNOT_FOUND)
+                return;
+            if (book->GetSelectedPageName() != was)
+                book->SelectPageByName(was);
+            if (wxWindow* page = book->GetPageByName(was); page != nullptr && !page->IsShown())
+                page->Show();
+        }
+    } keep_page{m_tabpanel, m_tabpanel->GetSelectedPageName()};
+
     const bool use_printer_agents = wxGetApp().app_config->get_bool("use_printer_agents");
 
     // The web Device page is the extra tab printer-agents mode shows alongside the native one.

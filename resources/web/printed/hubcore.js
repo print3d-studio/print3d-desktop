@@ -994,6 +994,8 @@
       p.gcode_state = "RUNNING";
       if (!p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
     }
+    // Resume was pressed and the nozzle is heating up again (about a minute): Klipper still says "paused".
+    if (Number(ws.state) === 8 && (p.gcode_state === "PAUSE" || p.gcode_state === "RUNNING")) { p.gcode_state = "RUNNING"; p.stg_cur = 7; }
     // What it is doing before the first layer: the K2 says no step, so it is read from the heaters
     // and the CFS (Bambu's step numbers, so the same names show). From layer 1 on, just printing.
     if (p.gcode_state === "RUNNING" && !(p.layer_num >= 1)) {
