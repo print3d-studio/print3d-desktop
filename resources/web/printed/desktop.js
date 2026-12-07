@@ -312,6 +312,8 @@
     var want = words || (unstable ? "Connection unstable" : "Live");
     if (t.lastChild && t.lastChild.nodeValue === want) return;
     t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
+    var h = document.getElementById("p3-cam-hint");
+    if (h) h.style.display = want === "Connection unstable" && t.style.display !== "none" ? "block" : "none";
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
   function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
@@ -416,6 +418,7 @@
     document.getElementById("p3-cam-note").style.display = note ? "flex" : "none";
     document.getElementById("p3-cam-note").textContent = note || "";
     document.getElementById("p3-cam-tag").style.display = note ? "none" : "inline-flex";
+    if (note) { var hn = document.getElementById("p3-cam-hint"); if (hn) hn.style.display = "none"; }
     document.getElementById("p3-cam-img").style.visibility = note ? "hidden" : "visible";
     var v = document.getElementById("p3-cam-vid"); if (v) v.style.visibility = note ? "hidden" : "visible";
   }
@@ -453,6 +456,7 @@
     state.parentNode.insertBefore(b, state.nextSibling);
     state.parentNode.style.alignItems = "center";
     var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><video id="p3-cam-vid" autoplay muted playsinline aria-label="Live view of the printer"></video><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
+      '<div id="p3-cam-hint">For a steadier picture, connect this printer by Ethernet or move it closer to your router.</div>' +
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });

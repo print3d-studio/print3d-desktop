@@ -38,6 +38,7 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 #p3-cam video{display:none;background:#000}
 #p3-cam-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 28px;font-size:13.5px;line-height:1.45;color:#A3A9AD;text-wrap:balance}
 #p3-cam-tag{position:absolute;left:12px;top:12px;height:24px;padding:0 10px;border-radius:999px;background:rgba(0,0,0,0.5);display:none;align-items:center;gap:6px;font-size:12px}
+#p3-cam-hint{position:absolute;left:12px;right:12px;bottom:12px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,0.55);display:none;font-size:12px;line-height:1.35}
 #p3-cam-tag i{width:7px;height:7px;border-radius:50%;background:#5BE38A;box-shadow:0 0 8px #5BE38A}
 #p3-cam-full{position:absolute;right:12px;bottom:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.5);color:#F4F5F5;display:grid;place-items:center;cursor:pointer;padding:0}
 #p3-cam.full{position:fixed;inset:12px;width:auto;margin:0;z-index:150;aspect-ratio:auto;background:#050607}
