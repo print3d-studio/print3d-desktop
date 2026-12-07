@@ -205,15 +205,21 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   function fit(img) {
     if (img.getAttribute("data-fit")) return;
     try {
-      var n = 48, c = document.createElement("canvas"); c.width = c.height = n;
+      var n = 64, c = document.createElement("canvas"); c.width = c.height = n;
       var x = c.getContext("2d"); x.drawImage(img, 0, 0, n, n);
-      var d = x.getImageData(0, 0, n, n).data, x0 = n, y0 = n, x1 = -1, y1 = -1, solid = 0;
-      for (var y = 0; y < n; y++) for (var i = 0; i < n; i++) if (d[(y * n + i) * 4 + 3] > 200) { x0 = Math.min(x0, i); y0 = Math.min(y0, y); x1 = Math.max(x1, i); y1 = Math.max(y1, y); }
-      if (x1 < 0) return;
-      for (y = y0; y <= y1; y++) for (i = x0; i <= x1; i++) if (d[(y * n + i) * 4 + 3] > 200) solid++;
-      var box = (x1 - x0 + 1) * (y1 - y0 + 1);
-      if (solid / box < 0.97 || box < n * n * 0.25) return;   // a part on a clear background
-      var W = img.naturalWidth, H = img.naturalHeight, sx = x0 / n * W, sy = y0 / n * H, sw = (x1 - x0 + 1) / n * W, sh = (y1 - y0 + 1) / n * H;
+      var d = x.getImageData(0, 0, n, n).data, bg = [d[0], d[1], d[2], d[3]];
+      // "Background" is clear, or the corner's own colour (a white or grey margin round a photo).
+      var isBg = function (i, y) { var k = (y * n + i) * 4; if (d[k + 3] < 200) return true; return bg[3] > 200 && Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]) < 24; };
+      var x0 = n, y0 = n, x1 = -1, y1 = -1, i, y;
+      for (y = 0; y < n; y++) for (i = 0; i < n; i++) if (!isBg(i, y)) { x0 = Math.min(x0, i); y0 = Math.min(y0, y); x1 = Math.max(x1, i); y1 = Math.max(y1, y); }
+      if (x1 < 0 || (x1 - x0 + 1) * (y1 - y0 + 1) < n * n * 0.25) return;
+      // A photo is a solid rectangle: nearly every point along the edge of what is not background is
+      // picture. A part's outline only touches its box here and there.
+      var edge = 0, hit = 0;
+      for (i = x0; i <= x1; i++) { edge += 2; hit += (isBg(i, y0) ? 0 : 1) + (isBg(i, y1) ? 0 : 1); }
+      for (y = y0; y <= y1; y++) { edge += 2; hit += (isBg(x0, y) ? 0 : 1) + (isBg(x1, y) ? 0 : 1); }
+      if (hit / edge < 0.85) return;
+      var W = img.naturalWidth, H = img.naturalHeight, sx = (x0 + 1) / n * W, sy = (y0 + 1) / n * H, sw = (x1 - x0 - 1) / n * W, sh = (y1 - y0 - 1) / n * H;
       var o = document.createElement("canvas"); o.width = Math.round(sw); o.height = Math.round(sh);
       o.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, o.width, o.height);
       img.setAttribute("data-fit", "1"); img.classList.add("full"); img.src = o.toDataURL("image/jpeg", 0.9);
