@@ -14,6 +14,7 @@
 #include "Widgets/WebView.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedKeychain.hpp"
+#include "slic3r/Utils/PrintedK2Link.hpp"
 #include "slic3r/Utils/PrintedLink.hpp"
 #include "slic3r/Utils/PrintedUpload.hpp"
 
@@ -107,38 +108,50 @@ PrintedHub& PrintedHub::get()
 PrintedHub::PrintedHub()
 {
     load();
-    PrintedLink::Callbacks cb;
-    cb.on_state = [this](PrintedLink::State s, const std::string& error) {
-        on_gui([this, name = std::string(state_name(s)), error] {
-            m_state = name;
-            m_error = error;
-            broadcast({{"type", "link"}, {"link", link_json()}});
-        });
-    };
-    cb.on_report = [this](const std::string& text) {
-        on_gui([this, text] {
-            broadcast({{"type", "report"}, {"text", text}});
-            sport_when_printing(text);
-        });
-    };
-    cb.on_serial = [this](const std::string& serial) {
-        on_gui([this, serial] {
-            if (text_of(m_data, "serial") != serial) {
-                m_data["serial"] = serial;
+    // Two links, one for Bambu printers and one for a K2; only the one the live printer uses is
+    // heard, so a link being stopped can never mark the other one's connection as down.
+    auto callbacks = [this](bool k2) {
+        PrintedLink::Callbacks cb;
+        cb.on_state = [this, k2](PrintedLink::State s, const std::string& error) {
+            on_gui([this, k2, name = std::string(state_name(s)), error] {
+                if (k2 != is_k2())
+                    return;
+                m_state = name;
+                m_error = error;
+                broadcast({{"type", "link"}, {"link", link_json()}});
+            });
+        };
+        cb.on_report = [this, k2](const std::string& text) {
+            on_gui([this, k2, text] {
+                if (k2 != is_k2())
+                    return;
+                broadcast({{"type", "report"}, {"text", text}});
+                sport_when_printing(text);
+            });
+        };
+        cb.on_serial = [this, k2](const std::string& serial) {
+            on_gui([this, k2, serial] {
+                if (k2 != is_k2())
+                    return;
+                if (text_of(m_data, "serial") != serial) {
+                    m_data["serial"] = serial;
+                    save();
+                    // A printer printed has known before: its hours, prints and name come back.
+                    if (recall())
+                        restart_pages();
+                }
+            });
+        };
+        cb.on_pin = [this](const std::string& pin) {
+            on_gui([this, pin] {
+                m_data["pin"] = pin;
                 save();
-                // A printer printed has known before: its hours, prints and name come back.
-                if (recall())
-                    restart_pages();
-            }
-        });
+            });
+        };
+        return cb;
     };
-    cb.on_pin = [this](const std::string& pin) {
-        on_gui([this, pin] {
-            m_data["pin"] = pin;
-            save();
-        });
-    };
-    m_link = std::make_unique<PrintedLink>(std::move(cb));
+    m_link = std::make_unique<PrintedLink>(callbacks(false));
+    m_k2   = std::make_unique<PrintedK2Link>(callbacks(true));
 }
 
 void PrintedHub::load()
@@ -247,13 +260,20 @@ void PrintedHub::save() const
     }
 }
 
-bool PrintedHub::configured() const { return !text_of(m_data, "host").empty() && !text_of(m_data, "code").empty(); }
+// A K2 has no access code: its address is enough.
+bool PrintedHub::configured() const { return !text_of(m_data, "host").empty() && (!text_of(m_data, "code").empty() || is_k2()); }
 
 void PrintedHub::connect()
 {
     m_started = true;
     // The camera is the same printer on another port; it remembers its own certificate.
     watch_camera();
+    if (is_k2()) {
+        m_link->stop();
+        m_k2->start(text_of(m_data, "host"));
+        return;
+    }
+    m_k2->stop();
     m_link->start(text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "serial"), text_of(m_data, "pin"));
 }
 
@@ -262,6 +282,11 @@ void PrintedHub::connect()
 void PrintedHub::watch_camera()
 {
     const std::string host = text_of(m_data, "host");
+    // The K2's camera speaks WebRTC, not the Bambu camera's protocol: not shown yet.
+    if (is_k2()) {
+        PrintedCamera::get().configure("", "", "", nullptr);
+        return;
+    }
     PrintedCamera::get().configure(host, text_of(m_data, "code"), text_of(m_data, "cam_pin"), [this, host](const std::string& pin) {
         on_gui([this, host, pin] {
             if (text_of(m_data, "host") != host)
@@ -286,6 +311,7 @@ std::string PrintedHub::printer_name() const
 void PrintedHub::park_live()
 {
     m_link->stop();
+    m_k2->stop();
     m_started = false;
     PrintedCamera::get().configure("", "", "", nullptr);
     if (configured()) {
@@ -558,7 +584,8 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_connect") {
         const std::string host = trimmed(text_of(data, "host"));
         const std::string code = trimmed(text_of(data, "code"));
-        if (host.empty() || code.empty())
+        const bool        k2   = text_of(data, "model") == "k2";
+        if (host.empty() || (code.empty() && !k2))
             return;
         if (text_of(m_data, "host") != host) {
             m_data.erase("serial");
@@ -567,6 +594,10 @@ void PrintedHub::on_message(const std::string& text)
         }
         m_data["host"] = host;
         m_data["code"] = code;
+        if (k2)
+            m_data["model"] = "k2";
+        else if (text_of(m_data, "model") == "k2")
+            m_data.erase("model");
         save();
         m_state = "connecting";
         m_error.clear();
@@ -602,6 +633,7 @@ void PrintedHub::on_message(const std::string& text)
             return;
         }
         m_link->stop();
+        m_k2->stop();
         m_started = false;
         PrintedCamera::get().configure("", "", "", nullptr);
         remember(m_data, m_data["store"]);
@@ -908,6 +940,10 @@ void PrintedHub::start_upload()
     const std::string remote = text_of(m_job, "remote");
     if (!configured() || remote.empty()) {
         broadcast({{"type", "send"}, {"state", "failed"}, {"error", "No printer is set up."}});
+        return;
+    }
+    if (is_k2()) {
+        broadcast({{"type", "send"}, {"state", "failed"}, {"error", "Sending prints to a K2 is not ready yet."}});
         return;
     }
     const int run = ++m_upload_run;

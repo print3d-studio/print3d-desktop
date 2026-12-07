@@ -410,7 +410,7 @@
     '#p3-connect .look{font-size:13px;color:#A3A9AD;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,0.28);text-wrap:balance}' +
     '#p3-connect .alt{font-size:13px;color:#5BE38A;cursor:pointer;margin-top:-4px}' +
     '#p3-connect .alt:empty{display:none}';
-  var MODELS = [["x2d", "Bambu Lab X2D"], ["a1mini", "Bambu Lab A1 mini"]];
+  var MODELS = [["x2d", "Bambu Lab X2D"], ["a1mini", "Bambu Lab A1 mini"], ["k2", "Creality K2"]];
   // The maker's model codes, as a printer gives them when it announces itself on the network.
   // [printed's model or "" when this version does not work with it yet, name to show].
   var CODES = { "N6": ["x2d", "X2D"], "N1": ["a1mini", "A1 mini"], "N2S": ["", "A1"], "C11": ["", "P1P"], "C12": ["", "P1S"], "C13": ["", "X1E"],
@@ -422,7 +422,7 @@
   // Tell the app which printer it is, then load the page again so it draws that printer. The
   // pause lets the message reach the app before the page goes away.
   function finish() {
-    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" }) })
+    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: model === "x2d" || model === "k2" }) })
       .then(function () { setTimeout(function () { location.reload(); }, 500); });
   }
   function chosen() { for (var i = 0; i < found.length; i++) if (found[i].serial === picked) return found[i]; return null; }
@@ -433,16 +433,16 @@
     var tiles = MODELS.map(function (m) { return '<div role="button" class="tile" data-model="' + m[0] + '">' + ((window.P3D_PRINTERS || {})[m[0]] || "") + '<span>' + m[1] + '</span></div>'; }).join("");
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
-      '<div class="hs"><b>1</b>Go to Settings, then Network, then toggle on LAN Only Mode</div>' +
-      '<div class="hs"><b>2</b>Toggle on Developer Mode</div>' +
+      '<div class="hs"><b>1</b><span id="p3-s1"></span></div>' +
+      '<div class="hs"><b>2</b><span id="p3-s2"></span></div>' +
       '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +
       '<div class="found" id="p3-found"></div>' +
       '<div class="pick" id="p3-tl">Which printer is it?</div><div class="tiles" id="p3-tiles">' + tiles + '</div>' +
       '<div class="hs" id="p3-s4"><b>4</b>Enter your access code</div>' +
       '<div class="row" id="p3-row"><label id="p3-hl">Printer address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
-      '<label>Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
+      '<label id="p3-cl">Access code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
-      '<div class="warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
+      '<div class="warn" id="p3-warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
@@ -479,7 +479,10 @@
     // Nothing heard after a while: offer the address field without being asked.
     if (!found.length && waited && !manualByUser) manual = true;
   }
+  // A Creality K2 needs no access code and does not announce itself: its address is typed.
+  function isK2() { return model === "k2"; }
   function refresh() {
+    if (isK2() && !pickOnly) manual = true;
     if (!pickOnly) drawFound();
     var c = chosen(), k = c ? known(c) : null;
     var needModel = pickOnly || manual || (c && !k);
@@ -488,16 +491,21 @@
     g("p3-tiles").style.display = needModel ? "" : "none";
     g("p3-found").style.display = pickOnly ? "none" : "";
     g("p3-hl").style.display = manual ? "" : "none";
-    g("p3-row").classList.toggle("one", !manual);
+    g("p3-row").classList.toggle("one", !manual || isK2());
     g("p3-alt").style.display = pickOnly ? "none" : "";
     g("p3-alt").textContent = manual ? (found.length ? "Pick it from the list instead" : "") : "Type the address instead";
-    g("p3-s3").textContent = manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
+    g("p3-s1").textContent = isK2() ? "Turn the printer on and join it to your Wi-Fi" : "Go to Settings, then Network, then toggle on LAN Only Mode";
+    g("p3-s2").textContent = isK2() ? "On the printer's screen, open Settings, then Network, to see its address" : "Toggle on Developer Mode";
+    g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
     g("p3-s4").style.display = manual ? "none" : "";
+    g("p3-cl").style.display = isK2() ? "none" : "";
+    g("p3-warn").style.display = isK2() ? "none" : "";
+    if (isK2()) g("p3-alt").textContent = "";
     // Adding another printer: a way back to the one already set up.
     var back = ((window.P3DBridge.info() || {}).others || [])[0];
     g("p3-back").textContent = back && !busy ? "Cancel and go back to " + (back.name || "My printer") : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
-    var ok = pickOnly ? !!model : (model && host && code.length >= 6 && !busy);
+    var ok = pickOnly ? !!model : (model && host && (isK2() || code.length >= 6) && !busy);
     g("p3-go").classList.toggle("off", !ok);
     if (pickOnly) { g("p3-msg").textContent = ""; return; }
     // Say what is still missing, so a greyed-out button is never a puzzle.
@@ -509,7 +517,7 @@
     if (busy || !model) return;
     error("");
     var c = chosen(), host = manual ? g("p3-host").value : (c ? c.host : "");
-    fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: host, code: g("p3-code").value }) })
+    fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: host, code: isK2() ? "" : g("p3-code").value, model: model }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); g("p3-msg").textContent = "Connecting to the printer"; }); });
   }
   // The app's answer to "printed_find": every printer heard so far.

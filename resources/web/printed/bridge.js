@@ -205,9 +205,10 @@
     if (method === "POST" && path === "/api/setup/connect") {
       var host = String(d.host || "").trim(), code = String(d.code || "").trim();
       if (!host || host.length > 64 || !/^[A-Za-z0-9.\-:]+$/.test(host)) return [400, { error: "Enter the printer's address, for example 10.0.0.25." }];
-      if (code.length < 6 || code.length > 16) return [400, { error: "Enter the 8-character access code from the printer's screen." }];
+      var k2 = d.model === "k2";
+      if (!k2 && (code.length < 6 || code.length > 16)) return [400, { error: "Enter the 8-character access code from the printer's screen." }];
       link = { state: "connecting", error: "", configured: true };
-      post("printed_connect", { host: host, code: code });
+      post("printed_connect", k2 ? { host: host, model: "k2" } : { host: host, code: code });
       return [200, { ok: true }];
     }
     if (method === "GET" && path === "/api/setup/status") return [200, { state: link.state, error: link.state === "failed" ? link.error : "" }];

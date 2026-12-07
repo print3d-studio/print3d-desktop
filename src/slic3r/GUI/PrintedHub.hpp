@@ -19,6 +19,7 @@ namespace Slic3r {
 
 class PrintedFinder;
 class PrintedLink;
+class PrintedK2Link;
 class PrintedUpload;
 
 namespace GUI {
@@ -142,6 +143,8 @@ private:
     nlohmann::json m_update;
 
     std::unique_ptr<PrintedLink> m_link;
+    std::unique_ptr<PrintedK2Link> m_k2;   // a Creality K2: read-only, no access code
+    bool is_k2() const { return printer_model() == "k2"; }
     std::shared_ptr<PrintedUpload> m_upload;
     int                          m_upload_run{0};   // which upload the callbacks belong to
     nlohmann::json               m_job;             // null when no file is waiting

@@ -807,6 +807,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedCamera.hpp
     Utils/PrintedFinder.cpp
     Utils/PrintedFinder.hpp
+    Utils/PrintedK2Link.cpp
+    Utils/PrintedK2Link.hpp
     Utils/PrintedLink.cpp
     Utils/PrintedLink.hpp
     Utils/PrintedRelay.cpp

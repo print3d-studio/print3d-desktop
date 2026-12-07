@@ -844,10 +844,59 @@
 
   // ---- host entry points --------------------------------------------------
   var filReply = null, filReplyAt = 0;   // the printer's last answer to ams_change_filament
+  // ---- Creality K2: the app sends {k2: {moon, ws, boxs}} and it is read as a Bambu report ----
+  // moon: Moonraker's printer objects (status, temperatures); ws: what Creality's own socket on
+  // port 9999 pushes (used where Moonraker had nothing); boxs: its boxsInfo (the CFS spools).
+  var K2_STATE = { standby: "IDLE", printing: "RUNNING", paused: "PAUSE", complete: "FINISH", error: "FAILED", cancelled: "STOPPED" };
+  function k2Color(c) {               // "#0ffffff" -> "FFFFFFFF" (RRGGBBAA)
+    var h = String(c || "").replace("#", ""); if (h.length === 7) h = h.slice(1);
+    return /^[0-9a-f]{6}$/i.test(h) ? (h + "FF").toUpperCase() : "";
+  }
+  function k2Num(v) { var n = parseFloat(v); return isFinite(n) ? n : undefined; }
+  function k2Report(k) {
+    var mr = isDict(k.moon) ? k.moon : {}, ws = isDict(k.ws) ? k.ws : {};
+    var ps = mr.print_stats || {}, info = ps.info || {}, ex = mr.extruder || {}, bed = mr.heater_bed || {};
+    var ch = mr["temperature_sensor chamber_temp"] || {}, led = mr["output_pin LED"];
+    var pick = function (a, b) { return a !== undefined && a !== null ? a : b; };
+    var p = {
+      command: "push_status",
+      gcode_state: K2_STATE[ps.state] || "UNKNOWN",
+      subtask_name: String(ps.filename || ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, ""),
+      mc_percent: Math.round(pick(isDict(mr.display_status) ? mr.display_status.progress * 100 : undefined, k2Num(ws.printProgress)) || 0),
+      mc_remaining_time: ws.printLeftTime > 0 ? Math.round(ws.printLeftTime / 60) : 0,
+      layer_num: pick(info.current_layer, k2Num(ws.layer)) || 0, total_layer_num: pick(info.total_layer, k2Num(ws.TotalLayer)) || 0,
+      nozzle_temper: pick(ex.temperature, k2Num(ws.nozzleTemp)), nozzle_target_temper: pick(ex.target, k2Num(ws.targetNozzleTemp)),
+      bed_temper: pick(bed.temperature, k2Num(ws.bedTemp0)), bed_target_temper: pick(bed.target, k2Num(ws.targetBedTemp0)),
+      chamber_temper: pick(ch.temperature, k2Num(ws.boxTemp)),
+      lights_report: [{ node: "chamber_light", mode: (led ? led.value : ws.lightSw) ? "on" : "off" }],
+      ams: { ams: [], tray_now: "" }
+    };
+    if (!ps.state && ws.state !== undefined) p.gcode_state = ws.state === 0 ? "IDLE" : "UNKNOWN";
+    var boxes = (isDict(k.boxs) && Array.isArray(k.boxs.materialBoxs)) ? k.boxs.materialBoxs : [];
+    boxes.forEach(function (b) {
+      if (b.id === 0) {                  // the external spool holder
+        var e = (b.materials || [])[0];
+        if (e && e.type) p.vt_tray = { id: "254", tray_type: e.type, tray_color: k2Color(e.color), nozzle_temp_min: e.minTemp, nozzle_temp_max: e.maxTemp };
+        return;
+      }
+      var unit = { id: String(b.id - 1), temp: String(b.temp != null ? b.temp : ""), humidity_raw: String(b.humidity != null ? b.humidity : ""), tray: [] };
+      (b.materials || []).forEach(function (m) {
+        if (!m.state || !m.type) { unit.tray.push({ id: String(m.id) }); return; }   // empty or not set up
+        unit.tray.push({ id: String(m.id), tray_type: m.type, tray_color: k2Color(m.color), tray_sub_brands: m.name,
+          nozzle_temp_min: m.minTemp, nozzle_temp_max: m.maxTemp, remain: -1 });   // the K2 only guesses how much is left
+        if (m.selected) p.ams.tray_now = String((b.id - 1) * 4 + m.id);
+      });
+      p.ams.ams.push(unit);
+    });
+    return { print: p };
+  }
+
   function onMessage(text) {
     var data;
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
+    // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
+    if (isDict(data.k2)) { data = k2Report(data.k2); raw = {}; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();
@@ -863,5 +912,5 @@
   function hello() { return JSON.stringify({ pushing: { sequence_id: "0", command: "pushall" } }); }
 
   loadAll();
-  root.P3DHub = { onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
+  root.P3DHub = { k2Report: k2Report, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
 })(typeof globalThis !== "undefined" ? globalThis : this);
