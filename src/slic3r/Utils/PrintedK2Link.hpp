@@ -7,14 +7,15 @@
 
 namespace Slic3r {
 
-// printed's read-only connection to a Creality K2 on the local network. The K2 needs no
+// printed's connection to a Creality K2 on the local network. The K2 needs no
 // access code: it answers on two plain ports.
 //   9999  Creality's own websocket. It pushes the printer's state as it changes, and answers
 //         {"method":"get","params":{"boxsInfo":1}} with the CFS spools.
 //   7125  Moonraker (Klipper). Polled for print state and temperatures.
 // Everything heard is kept and passed on whole, as {"k2": {"moon", "ws", "boxs"}}, about once
-// a second; the pages turn it into a printer report (hubcore.js, k2Report). Nothing is ever
-// sent that changes the printer.
+// a second; the pages turn it into a printer report (hubcore.js, k2Report).
+// Commands come from the pages as {"k2": {"gcode": "..."}} (hubcore.js, k2Command decides which)
+// and run through Moonraker; nothing else is ever sent.
 //
 // Same callbacks as PrintedLink, called on the link's own thread. on_serial carries the
 // printer's serial number when the websocket gives one.
@@ -32,6 +33,8 @@ public:
     // Opens the connection and keeps it open, reconnecting when it drops.
     void start(const std::string& host);
     void stop();
+    // Runs one page command ({"k2": {"gcode": "..."}}). Ignored unless connected.
+    void send(const std::string& json);
 
 private:
     class Impl;

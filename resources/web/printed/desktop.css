@@ -32,7 +32,8 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 #p3-live{margin-left:12px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#F4F5F5;display:inline-flex;align-items:center;gap:7px;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none}
 #p3-live.on{border-color:rgba(91,227,138,0.7);background:rgba(91,227,138,0.10);color:#6EF09A}
 #p3-cam{display:none;position:relative;width:100%;margin:auto 0;border-radius:20px;overflow:hidden;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.10);aspect-ratio:16/9;flex:none}
-#p3-cam img{display:block;width:100%;height:100%;object-fit:contain}
+#p3-cam img,#p3-cam video{display:block;width:100%;height:100%;object-fit:contain}
+#p3-cam video{display:none;background:#000}
 #p3-cam-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 28px;font-size:13.5px;line-height:1.45;color:#A3A9AD;text-wrap:balance}
 #p3-cam-tag{position:absolute;left:12px;top:12px;height:24px;padding:0 10px;border-radius:999px;background:rgba(0,0,0,0.5);display:none;align-items:center;gap:6px;font-size:12px}
 #p3-cam-tag i{width:7px;height:7px;border-radius:50%;background:#5BE38A;box-shadow:0 0 8px #5BE38A}
@@ -46,8 +47,8 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 #pstate{display:none!important}
 #pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #p3-switch{white-space:nowrap;flex:none}
-#p3-cam img{object-fit:cover}
-#p3-cam.full img{object-fit:contain}
+#p3-cam img,#p3-cam video{object-fit:cover}
+#p3-cam.full img,#p3-cam.full video{object-fit:contain}
 /* A window dragged very small: the cards stack (phone layout) and the page scrolls, rather than squeezing them on top of each other. */
 @media (max-width:879px),(max-height:520px){
 html,body{height:auto;overflow:auto}

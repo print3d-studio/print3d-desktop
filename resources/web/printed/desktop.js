@@ -296,7 +296,55 @@
   // serves on this computer (info.camera); the app says how the camera is doing when asked.
   var live = false, camSrcAt = 0, camLive = false;
   function drawing() { return document.querySelector('section[aria-label="Printer view"]>div[style*="position: relative"]'); }
+  // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
+  // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
+  function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
+  var rtc = null, rtcAt = 0;
+  function rtcStop() { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v) v.srcObject = null; }
+  function rtcStart() {
+    rtcStop();
+    var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
+    if (!window.RTCPeerConnection || !v) { showCam("This window can't play the K2's camera."); return; }
+    rtcAt = Date.now();
+    var pc = rtc = new RTCPeerConnection({ iceServers: [] });
+    pc.addTransceiver("video", { direction: "recvonly" });
+    pc.ontrack = function (e) { if (pc !== rtc) return; v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+    pc.onconnectionstatechange = function () {
+      if (pc !== rtc) return;
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") showCam("The camera dropped. Trying again");
+    };
+    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
+      // The printer takes no candidates later: wait (briefly) until this side has found its own.
+      return new Promise(function (done) {
+        if (pc.iceGatheringState === "complete") return done();
+        var t = setTimeout(done, 1500);
+        pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
+      });
+    }).then(function () {
+      var d = pc.localDescription;
+      return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: d.sdp })) });
+    }).then(function (r) { return r.text(); }).then(function (t) {
+      if (pc !== rtc) return;
+      var a = JSON.parse(atob(t.trim()));
+      if (!a || a.type !== "answer") throw new Error("no answer");
+      return pc.setRemoteDescription(a);
+    }).catch(function () { if (pc === rtc) showCam("Can't reach the K2's camera. Trying again"); });
+  }
+  // Called every 1.5 s while Live View is open: shows the video once it plays, starts again when stuck.
+  function rtcCheck() {
+    var v = document.getElementById("p3-cam-vid");
+    var playing = v && v.readyState >= 2 && v.videoWidth > 0 && rtc && rtc.connectionState !== "failed";
+    if (playing) {
+      showCam("");
+      var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
+      if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
+    } else if (Date.now() - rtcAt > 8000) rtcStart();
+  }
   function camStart() {
+    var vid = document.getElementById("p3-cam-vid"), pic = document.getElementById("p3-cam-img");
+    if (vid) vid.style.display = isK2Cam() ? "block" : "none";
+    if (pic) pic.style.display = isK2Cam() ? "none" : "block";
+    if (isK2Cam()) { rtcStart(); return; }
     var info = window.P3DBridge ? window.P3DBridge.info() : null, img = document.getElementById("p3-cam-img");
     if (!info || !info.camera || !img) return;
     camSrcAt = Date.now();
@@ -309,17 +357,18 @@
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     box.style.display = on ? "block" : "none";
     if (d) d.style.display = on ? "none" : "";
-    if (on) { camLive = false; showCam("Connecting to the camera"); camStart(); window.P3DBridge.post("printed_camera"); }
-    else { box.classList.remove("full"); img.removeAttribute("src"); }
+    if (on) { camLive = false; showCam("Connecting to the camera"); camStart(); if (!isK2Cam()) window.P3DBridge.post("printed_camera"); }
+    else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
   }
   function showCam(note) {
     document.getElementById("p3-cam-note").style.display = note ? "flex" : "none";
     document.getElementById("p3-cam-note").textContent = note || "";
     document.getElementById("p3-cam-tag").style.display = note ? "none" : "inline-flex";
     document.getElementById("p3-cam-img").style.visibility = note ? "hidden" : "visible";
+    var v = document.getElementById("p3-cam-vid"); if (v) v.style.visibility = note ? "hidden" : "visible";
   }
   window.P3DCamera = function (m) {
-    if (!live) return;
+    if (!live || isK2Cam()) return;
     var img = document.getElementById("p3-cam-img");
     camLive = !!m.live;
     if (camLive && img.naturalWidth > 0) {
@@ -351,7 +400,7 @@
     var b = el('<button type="button" id="p3-live" aria-pressed="false" aria-label="Live View"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5l5-2.5v8l-5-2.5"/></svg>Live View</button>');
     state.parentNode.insertBefore(b, state.nextSibling);
     state.parentNode.style.alignItems = "center";
-    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
+    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><video id="p3-cam-vid" autoplay muted playsinline aria-label="Live view of the printer"></video><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });
@@ -364,7 +413,7 @@
     }
     document.getElementById("p3-cam-full").addEventListener("click", function () { camFull(!box.classList.contains("full")); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") camFull(false); });
-    setInterval(function () { if (live && window.P3DBridge) window.P3DBridge.post("printed_camera"); }, 1500);
+    setInterval(function () { if (!live || !window.P3DBridge) return; if (isK2Cam()) rtcCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
     // The app asks for Live View when the user chose to watch a print it has just started.
     window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   }

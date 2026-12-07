@@ -743,8 +743,12 @@ void PrintedHub::on_message(const std::string& text)
         }
     } else if (command == "printed_publish") {
         const std::string payload = text_of(data, "json");
-        if (!payload.empty())
-            m_link->send(payload);
+        if (!payload.empty()) {
+            if (is_k2())
+                m_k2->send(payload);
+            else
+                m_link->send(payload);
+        }
     } else if (command == "printed_sport") {
         // The printer goes back to its standard speed for every new print, and takes a speed only
         // once it is printing: wait for the first layer (an hour covers heating and levelling).

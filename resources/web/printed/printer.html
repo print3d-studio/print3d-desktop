@@ -812,7 +812,7 @@ var statSig='',thSig='';
 var pstate='';
 function ctl(act,btn){btn.dataset.wait='1';post('/api/control',{action:act}).then(function(r){return r.json();}).then(function(d){if(d.error)$('lock').textContent=d.error;}).catch(function(){}).then(function(){setTimeout(function(){delete btn.dataset.wait;},4000);});}
 var BUILD=null,curSpeed=null,pending=null,lightOn=null,live=false,fanSig='';
-function paintSpeed(){var bs=$('speed-seg').querySelectorAll('button');for(var i=0;i<bs.length;i++){var on=(i+1)===(pending||curSpeed);
+function paintSpeed(){var bs=$('speed-seg').querySelectorAll('button');if(window.P3DBridge&&(P3DBridge.info()||{}).model==='k2'){var KN=['Silent','Stable 50%','Standard 100%','Ultrafast 125%'];SPEEDS={1:KN[0],2:KN[1],3:KN[2],4:KN[3]};for(var k=0;k<bs.length&&k<4;k++)if(bs[k].textContent!==KN[k])bs[k].textContent=KN[k];}for(var i=0;i<bs.length;i++){var on=(i+1)===(pending||curSpeed);
   bs[i].style.background=on?'rgba(255,255,255,0.18)':'rgba(255,255,255,0.05)';bs[i].style.borderColor=on?'rgba(255,255,255,0.45)':'rgba(255,255,255,0.12)';bs[i].setAttribute('aria-pressed',on?'true':'false');bs[i].disabled=!live;bs[i].style.opacity=live?'1':'0.45';}}
 function render(s){
   if(BUILD&&s.build&&s.build!==BUILD){location.reload();return;}

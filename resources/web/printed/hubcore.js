@@ -36,6 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
+  var k2Mode = false;                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -738,6 +739,7 @@
 
     var state = (raw.print || {}).gcode_state || "";
     if (!meta.connected) return reply(503, { error: "printer not connected" });
+    if (k2Mode) return k2Command(path, d, state, reply);
     if (path === "/api/control") {
       var act = d.action;
       var busy = ["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(state) >= 0;
@@ -842,6 +844,41 @@
     return reply(404, { error: "not found" });
   }
 
+  // ---- Creality K2 commands ----
+  // The same requests as a Bambu printer's, sent as Klipper G-code ({k2: {gcode}}) that the app
+  // runs through Moonraker. Only these few: nothing here can start a print.
+  var K2_SPEED = { 1: "QMODE", 2: "QMODE_EXIT\nM220 S50", 3: "QMODE_EXIT\nM220 S100", 4: "QMODE_EXIT\nM220 S125" };
+  function k2Command(path, d, state, reply) {
+    var gcode = function (g) { return publish({ k2: { gcode: g } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" }); };
+    var busy = ["RUNNING", "PAUSE", "PREPARE"].indexOf(state) >= 0;
+    if (path === "/api/control") {
+      var act = d.action;
+      var ok = (act === "pause" && state === "RUNNING") || (act === "resume" && state === "PAUSE") || (act === "stop" && busy);
+      if (!ok) return reply(409, { error: "the printer is " + (state.toLowerCase() || "not ready") + ", so it can't " + act });
+      if (act === "stop" && stats.cur) stats.cur.stopped = true;
+      return gcode({ pause: "PAUSE", resume: "RESUME", stop: "CANCEL_PRINT" }[act]);
+    }
+    if (path === "/api/light") return gcode("SET_PIN PIN=LED VALUE=" + (d.on ? 1 : 0));
+    if (path === "/api/speed") {
+      var level = parseInt(d.level, 10);
+      if (!K2_SPEED[level]) return reply(400, { error: "speed must be 1 to 4" });
+      if (level === 4 && settings.hide_ludicrous) return reply(400, { error: "Ultrafast is switched off in Settings" });
+      if (state !== "RUNNING" && state !== "PAUSE") return reply(409, { error: "The K2 takes a speed only while it prints." });
+      return gcode(K2_SPEED[level]);
+    }
+    if (path === "/api/move") {
+      if (busy) return reply(409, { error: "The printer is busy, so it can't be moved by hand right now" });
+      if (d.home === true) return gcode("G28");
+      var axis = String(d.axis || "").toUpperCase(), dist = Number(d.dist);
+      if (["X", "Y", "Z"].indexOf(axis) < 0 || !isFinite(dist) || dist === 0 || Math.abs(dist) > 50) return reply(400, { error: "bad move" });
+      // Klipper keeps the moves inside the printer's own limits, and refuses them before homing.
+      return gcode("G91\nG1 " + axis + dist.toFixed(1) + " F" + (axis === "Z" ? 900 : 3000) + "\nG90");
+    }
+    if (path === "/api/filament") return reply(409, { error: "Load and Unload on the K2 are coming. Use the printer's screen for now." });
+    if (path === "/api/print") return reply(409, { error: "Printing to a K2 from PRINT3D is not ready yet." });
+    return reply(404, { error: "not found" });
+  }
+
   // ---- host entry points --------------------------------------------------
   var filReply = null, filReplyAt = 0;   // the printer's last answer to ams_change_filament
   // ---- Creality K2: the app sends {k2: {moon, ws, boxs}} and it is read as a Bambu report ----
@@ -871,6 +908,13 @@
       lights_report: [{ node: "chamber_light", mode: (led ? led.value : ws.lightSw) ? "on" : "off" }],
       ams: { ams: [], tray_now: "" }
     };
+    // Speed: Silent is the K2's quiet mode (the Qmode macro); otherwise it goes by the speed factor.
+    var qm = mr["gcode_macro Qmode"], gm = mr.gcode_move;
+    if (qm && Number(qm.flag) === 1) p.spd_lvl = 1;
+    else if (gm && isFinite(gm.speed_factor)) p.spd_lvl = gm.speed_factor <= 0.75 ? 2 : gm.speed_factor <= 1.1 ? 3 : 4;
+    // Fans, as percentages (hubcore takes anything over 15 as a percentage already; 1 to 15 would be read as Bambu's steps).
+    var fpc = function (v) { v = k2Num(v); return v === undefined ? undefined : v > 0 && v <= 15 ? 16 : v; };
+    p.cooling_fan_speed = fpc(ws.modelFanPct); p.big_fan1_speed = fpc(ws.auxiliaryFanPct); p.big_fan2_speed = fpc(ws.caseFanPct);
     if (!ps.state && ws.state !== undefined) p.gcode_state = ws.state === 0 ? "IDLE" : "UNKNOWN";
     var boxes = (isDict(k.boxs) && Array.isArray(k.boxs.materialBoxs)) ? k.boxs.materialBoxs : [];
     boxes.forEach(function (b) {
@@ -896,7 +940,7 @@
     try { data = JSON.parse(text); } catch (e) { return; }
     if (!isDict(data)) return;
     // A K2 sends its whole state every time: it replaces the last one, so a spool taken out is gone.
-    if (isDict(data.k2)) { data = k2Report(data.k2); raw = {}; }
+    if (isDict(data.k2)) { data = k2Report(data.k2); raw = {}; k2Mode = true; }
     merge(raw, data);
     if (isDict(data.print) && data.print.command === "ams_change_filament" && data.print.result !== undefined) { filReply = data.print; filReplyAt = now(); }
     meta.last_msg = now();
@@ -906,7 +950,7 @@
     if (!m) return;
     ["connected", "configured"].forEach(function (k) { if (typeof m[k] === "boolean") meta[k] = m[k]; });
     if (typeof m.error === "string") meta.error = m.error;
-    if (m.reset) { raw = {}; meta.last_msg = 0; }
+    if (m.reset) { raw = {}; meta.last_msg = 0; k2Mode = false; }
   }
   // Sent once when the connection opens: ask the printer for its full status.
   function hello() { return JSON.stringify({ pushing: { sequence_id: "0", command: "pushall" } }); }

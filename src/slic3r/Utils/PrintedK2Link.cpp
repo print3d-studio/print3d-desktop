@@ -24,6 +24,7 @@
 #include <chrono>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -41,7 +42,7 @@ namespace {
 const char* const ASK_BOXES = "{\"method\":\"get\",\"params\":{\"boxsInfo\":1}}";
 // Moonraker's objects that hubcore.js reads (k2Report).
 const char* const MOON_QUERY = "/printer/objects/query?print_stats&display_status&extruder&heater_bed"
-                               "&temperature_sensor%20chamber_temp&output_pin%20LED";
+                               "&temperature_sensor%20chamber_temp&output_pin%20LED&gcode_move&gcode_macro%20Qmode";
 // What the websocket sends that is about the network or the owner, never passed on.
 bool private_key(const std::string& k)
 {
@@ -76,6 +77,26 @@ public:
             self->m_attempt = 0;
             self->m_ws_seen = self->m_moon = self->m_boxes = json::object();
             self->open();
+        });
+    }
+
+    // One command from the pages, already checked there (hubcore.js, k2Command): Klipper G-code,
+    // run through Moonraker. Anything else is dropped.
+    void send(std::string text)
+    {
+        asio::post(m_io, [self = shared_from_this(), text = std::move(text)] {
+            if (self->m_state != State::Connected)
+                return;
+            const json j = json::parse(text, nullptr, false);
+            if (!j.is_object() || !j.contains("k2") || !j["k2"].is_object() || !j["k2"].contains("gcode") || !j["k2"]["gcode"].is_string())
+                return;
+            const std::string gcode = j["k2"]["gcode"].get<std::string>();
+            if (gcode.empty() || gcode.size() > 400)
+                return;
+            self->request(http::verb::post, "/printer/gcode/script", json{{"script", gcode}}.dump(), [gcode](bool ok, const std::string&) {
+                if (!ok)
+                    BOOST_LOG_TRIVIAL(warning) << "printed K2: the printer did not take " << gcode;
+            });
         });
     }
 
@@ -309,48 +330,61 @@ private:
     {
         m_polling     = true;
         const int gen = m_generation;
-        struct Call
-        {
-            beast::tcp_stream                    stream;
-            tcp::resolver                        resolver;
-            http::request<http::empty_body>      req;
-            http::response<http::string_body>    res;
-            beast::flat_buffer                   buf;
-            explicit Call(asio::io_context& io) : stream(io), resolver(io) {}
-        };
-        auto call = std::make_shared<Call>(m_io);
-        call->req = {http::verb::get, MOON_QUERY, 11};
-        call->req.set(http::field::host, m_host + ":7125");
-        call->req.set(http::field::connection, "close");
-        call->stream.expires_after(std::chrono::seconds(4));
-        auto done = [self = shared_from_this(), gen, call](bool ok) {
-            boost::system::error_code ignored;
-            call->stream.socket().close(ignored);
+        request(http::verb::get, MOON_QUERY, "", [self = shared_from_this(), gen](bool ok, const std::string& body) {
             if (gen != self->m_generation)
                 return;
             self->m_polling = false;
             if (!ok)
                 return; // Moonraker is optional: the websocket alone still gives temperatures
-            json j = json::parse(call->res.body(), nullptr, false);
+            json j = json::parse(body, nullptr, false);
             if (j.is_object() && j.contains("result") && j["result"].is_object() && j["result"].contains("status") && j["result"]["status"].is_object()) {
                 if (j["result"]["status"] != self->m_moon) {
                     self->m_moon  = j["result"]["status"];
                     self->m_dirty = true;
                 }
             }
+        });
+    }
+
+    // One HTTP request to Moonraker (port 7125) on its own connection. done(ok, body) runs on the link's thread.
+    void request(http::verb verb, const std::string& target, const std::string& body, std::function<void(bool, const std::string&)> done)
+    {
+        struct Call
+        {
+            beast::tcp_stream                  stream;
+            tcp::resolver                      resolver;
+            http::request<http::string_body>   req;
+            http::response<http::string_body>  res;
+            beast::flat_buffer                 buf;
+            explicit Call(asio::io_context& io) : stream(io), resolver(io) {}
         };
-        call->resolver.async_resolve(m_host, "7125", [call, done](const boost::system::error_code& ec, tcp::resolver::results_type results) {
+        auto call = std::make_shared<Call>(m_io);
+        call->req.method(verb);
+        call->req.target(target);
+        call->req.version(11);
+        call->req.set(http::field::host, m_host + ":7125");
+        call->req.set(http::field::connection, "close");
+        if (!body.empty()) {
+            call->req.set(http::field::content_type, "application/json");
+            call->req.body() = body;
+        }
+        call->req.prepare_payload();
+        call->stream.expires_after(std::chrono::seconds(verb == http::verb::get ? 4 : 20));
+        auto finish = [call, done = std::move(done)](bool ok) {
+            boost::system::error_code ignored;
+            call->stream.socket().close(ignored);
+            done(ok && call->res.result() == http::status::ok, call->res.body());
+        };
+        call->resolver.async_resolve(m_host, "7125", [call, finish](const boost::system::error_code& ec, tcp::resolver::results_type results) {
             if (ec)
-                return done(false);
-            call->stream.async_connect(results, [call, done](const boost::system::error_code& ec, const tcp::endpoint&) {
+                return finish(false);
+            call->stream.async_connect(results, [call, finish](const boost::system::error_code& ec, const tcp::endpoint&) {
                 if (ec)
-                    return done(false);
-                http::async_write(call->stream, call->req, [call, done](const boost::system::error_code& ec, size_t) {
+                    return finish(false);
+                http::async_write(call->stream, call->req, [call, finish](const boost::system::error_code& ec, size_t) {
                     if (ec)
-                        return done(false);
-                    http::async_read(call->stream, call->buf, call->res, [call, done](const boost::system::error_code& ec, size_t) {
-                        done(!ec && call->res.result() == http::status::ok);
-                    });
+                        return finish(false);
+                    http::async_read(call->stream, call->buf, call->res, [finish](const boost::system::error_code& ec, size_t) { finish(!ec); });
                 });
             });
         });
@@ -389,5 +423,7 @@ PrintedK2Link::~PrintedK2Link() { m_impl->quit(); }
 void PrintedK2Link::start(const std::string& host) { m_impl->start(host); }
 
 void PrintedK2Link::stop() { m_impl->stop(); }
+
+void PrintedK2Link::send(const std::string& json) { m_impl->send(json); }
 
 } // namespace Slic3r
