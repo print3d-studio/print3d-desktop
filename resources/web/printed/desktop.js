@@ -334,8 +334,18 @@
     if (h) h.style.display = unstable && !words && t.style.display !== "none" ? "block" : "none";
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
-  function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
-  var rtcWay = "";
+  function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; if (rtcWay === "TCP" && !keep) window.P3DBridge.post("printed_cam_bridge", { id: 0, port: 0 }); } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
+  var rtcWay = "", camAsk = 0, camWait = null;
+  var NO_CANDIDATES = /a=(candidate:|end-of-candidates)[^\r\n]*\r?\n/gi;
+  // The app connects to the printer's TCP port and answers with a UDP port on this computer for the page to use (0: it could not).
+  function camBridge(port) {
+    return new Promise(function (done) {
+      var id = ++camAsk, t = setTimeout(function () { if (camWait && camWait.id === id) { camWait = null; done(0); } }, 3000);
+      camWait = { id: id, done: function (p) { clearTimeout(t); camWait = null; done(p); } };
+      window.P3DBridge.post("printed_cam_bridge", { id: id, port: port });
+    });
+  }
+  window.P3DCamBridge = function (m) { if (camWait && m.id === camWait.id) camWait.done(Number(m.port) || 0); };
   var rtcUdp = false;      // the K2's video over UDP: only when TCP did not connect
   function rtcStart(keep) {
     rtcStop(keep);
@@ -369,20 +379,25 @@
       // The page names itself by a private alias (x.local) that the K2 cannot look up, and then the
       // video never starts: give it this computer's real address instead (the app knows it).
       var sdp = me ? d.sdp.replace(/[0-9a-f-]{36}\.local/gi, me) : d.sdp;
-      // This side's UDP address is left out as well: knowing it, the K2 calls back over UDP by itself.
-      if (!rtcUdp && /a=candidate:\S+ \d+ tcp /i.test(sdp)) sdp = sdp.replace(/a=candidate:\S+ \d+ udp [^\r\n]*\r?\n/gi, "");
+      // The K2 offers its video over UDP and over TCP. Over UDP 6 to 8% of it never arrives on a Mac and the picture breaks
+      // up; over TCP none is missing (measured 2026-12-07 during a print). A page cannot use TCP, so the app stands between
+      // (PrintedCamBridge): the printer is told of no UDP address, or it would call back on it.
+      if (!rtcUdp && me) sdp = sdp.replace(NO_CANDIDATES, "").replace(/(a=mid:[^\r\n]*\r?\n)/, "$1a=candidate:1 1 tcp 1518280447 " + me + " 9 typ host tcptype active\r\n");
       rtcStage = "asking the printer";
       return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: sdp })) });
     }).then(function (r) { return r.text(); }).then(function (t) {
       if (pc !== rtc) return;
       var a = JSON.parse(atob(t.trim()));
       if (!a || a.type !== "answer") throw new Error("no answer");
-      // The K2 offers its video two ways. Over UDP about 7% of it never arrives on a Mac and the picture breaks up; over TCP
-      // the lost pieces are sent again and none are missing (measured 2026-12-07 during a print: 6 to 8% against 0.0%).
-      // So only its TCP address is kept. If that does not connect, rtcCheck starts again with both.
-      if (!rtcUdp && /tcptype passive/i.test(a.sdp)) a.sdp = a.sdp.replace(/a=candidate:\S+ \d+ udp [^\r\n]*\r?\n/gi, "");
-      rtcStage = "answered";
-      return pc.setRemoteDescription(a).then(function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; });
+      var me = window.P3DHub && window.P3DHub.k2Local ? window.P3DHub.k2Local() : "", at = /a=candidate:\S+ \d+ tcp \d+ \S+ (\d+) typ host tcptype passive/i.exec(a.sdp);
+      return (!rtcUdp && me && at ? camBridge(Number(at[1])) : Promise.resolve(0)).then(function (port) {
+        if (pc !== rtc) return;
+        if (!rtcUdp && !port) { rtcUdp = true; rtcStart(keep); return; }       // no way over TCP: as before
+        if (port) a.sdp = a.sdp.replace(NO_CANDIDATES, "").replace(/(a=mid:[^\r\n]*\r?\n)/, "$1a=candidate:1 1 udp 2130706431 " + me + " " + port + " typ host\r\n");
+        rtcWay = port ? "TCP" : "UDP";
+        rtcStage = "answered";
+        return pc.setRemoteDescription(a).then(function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; });
+      });
     }).catch(function (e) { if (pc === rtc) rtcStage = "failed: " + (e && e.message || e); });
   }
   // Called every 1.5 s while Live View is open: shows the video once it plays, starts again when stuck.
@@ -401,8 +416,6 @@
       return;
     }
     rtc.getStats().then(function (r) {
-      // Which way the video is coming, for the test builds: shown in the tag.
-      r.forEach(function (x) { if (x.type === "candidate-pair" && x.nominated && x.state === "succeeded") { var c = r.get(x.localCandidateId); if (c && c.protocol) rtcWay = String(c.protocol).toUpperCase(); } });
       r.forEach(function (x) {
         if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
         var dec = x.framesDecoded || 0;

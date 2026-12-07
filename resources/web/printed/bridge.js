@@ -194,6 +194,7 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
         if (ready && m.key && store[m.key] !== m.value && !isMine(m.key, m.value)) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
       }
       else if (m.type === "easy") { if (typeof window.P3DEasy === "function") window.P3DEasy(m); }
+      else if (m.type === "cam_bridge") { if (typeof window.P3DCamBridge === "function") window.P3DCamBridge(m); }
       else if (m.type === "camera") { if (typeof window.P3DCamera === "function") window.P3DCamera(m); }
       else if (m.type === "recent") { if (typeof window.P3DRecent === "function") window.P3DRecent(m.list); }
       else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }

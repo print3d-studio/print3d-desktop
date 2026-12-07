@@ -1075,7 +1075,8 @@
       command: "push_status",
       gcode_state: K2_STATE[ps.state] || "UNKNOWN",
       subtask_name: String(ps.filename || ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, ""),
-      mc_percent: Math.round(pick(isDict(mr.display_status) ? mr.display_status.progress * 100 : undefined, pick(k2Num(ws.printProgress), k2Num(ws.dProgress))) || 0),
+      // The printer's own count first: it is what its screen shows (the slicer's, in display_status, ran 7 to 11 points ahead).
+      mc_percent: Math.round(pick(k2Num(ws.printProgress), pick(isDict(mr.display_status) ? mr.display_status.progress * 100 : undefined, k2Num(ws.dProgress))) || 0),
       mc_remaining_time: ws.printLeftTime > 0 ? Math.round(ws.printLeftTime / 60) : 0,
       layer_num: pick(info.current_layer, k2Num(ws.layer)) || 0, total_layer_num: pick(info.total_layer, k2Num(ws.TotalLayer)) || 0,
       nozzle_temper: pick(ex.temperature, k2Num(ws.nozzleTemp)), nozzle_target_temper: pick(ex.target, k2Num(ws.targetNozzleTemp)),
@@ -1111,7 +1112,8 @@
       p.gcode_state = "RUNNING";
       // Its progress is still the last print's (100%): the new one has none yet.
       p.mc_percent = 0; p.layer_num = 0; p.mc_remaining_time = 0;
-      if (!p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
+      // And Klipper still names the last print.
+      if (ws.printFileName || !p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
     }
     // Resume was pressed and the nozzle is heating up again (about a minute): Klipper still says "paused".
     if (Number(ws.state) === 8 && (p.gcode_state === "PAUSE" || p.gcode_state === "RUNNING")) {
