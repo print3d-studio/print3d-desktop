@@ -806,7 +806,7 @@
       if (s.state === "PAUSE" && out.alert) { out.mode = "needs"; out.label = "Needs You"; out.job = out.alert.title; out.msg = out.alert.msg; }
       else if (s.state === "PAUSE") { out.mode = "paused"; out.label = "Paused"; }
       else if (s.phase === "printing") { out.mode = "printing"; out.label = s.step_name && s.step !== 0 ? s.step_name : "Printing Now"; }
-      else { out.mode = "ready"; out.label = s.step_name || "Getting Ready"; if (!out.left && !out.layers) out.msg = "It starts printing in a few minutes."; }
+      else { out.mode = "ready"; out.label = s.step_name || "Getting Ready"; out.msg = "Startup Sequence - Printing Will Begin Shortly"; }
       return out;
     }
     var ended = { FINISH: "done", STOPPED: "stopped", FAILED: "failed" }[s.state];
