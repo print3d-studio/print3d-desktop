@@ -803,8 +803,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/Http.cpp
     Utils/PrintedApiServer.cpp
     Utils/PrintedApiServer.hpp
-    Utils/PrintedCamBridge.cpp
-    Utils/PrintedCamBridge.hpp
+    Utils/PrintedK2Video.cpp
+    Utils/PrintedK2Video.hpp
     Utils/PrintedCamera.cpp
     Utils/PrintedKeychain.cpp
     Utils/PrintedKeychain.hpp

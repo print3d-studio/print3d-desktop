@@ -34,6 +34,8 @@ public:
     // instead of video on port 322.
     void configure(const std::string& host, const std::string& code, const std::string& pin, std::function<void(const std::string&)> on_pin,
                    bool pictures = false);
+    // A Creality whose camera speaks WebRTC (the K2 family, newer K1s): PrintedK2Video receives it. No code is needed.
+    void configure_k2(const std::string& host);
 
     // The newest picture. Asking keeps the camera running.
     Frame frame();

@@ -1,4 +1,5 @@
 #include "PrintedCamera.hpp"
+#include "PrintedK2Video.hpp"
 
 #include <boost/asio/connect.hpp>
 #include <boost/asio/executor_work_guard.hpp>
@@ -22,6 +23,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -45,7 +47,7 @@ using Clock    = std::chrono::steady_clock;
 
 namespace {
 
-const char* const CONNECTING = "Connecting to the camera";
+const char* const CONNECTING = "Connecting To Camera";
 const char* const LIVEVIEW   = " On the printer, check that LAN Mode Liveview is on.";
 
 std::string hex(const unsigned char* data, size_t len)
@@ -131,16 +133,17 @@ bool quoted(const std::string& text, const std::string& name, std::string& value
 class PrintedCamera::Impl : public std::enable_shared_from_this<PrintedCamera::Impl>
 {
 public:
-    Impl() : m_work(asio::make_work_guard(m_io)), m_watch(m_io), m_again(m_io) {}
+    Impl() : m_work(asio::make_work_guard(m_io)), m_watch(m_io), m_again(m_io), m_pace(m_io) {}
 
     void run() { m_io.run(); }
 
-    void configure(std::string host, std::string code, std::string pin, std::function<void(const std::string&)> on_pin, bool pictures)
+    void configure(std::string host, std::string code, std::string pin, std::function<void(const std::string&)> on_pin, bool pictures, bool k2 = false)
     {
         asio::post(m_io, [self = shared_from_this(), host = std::move(host), code = std::move(code), pin = std::move(pin),
-                          on_pin = std::move(on_pin), pictures]() mutable {
+                          on_pin = std::move(on_pin), pictures, k2]() mutable {
             self->stop(false);
             self->m_pictures = pictures;
+            self->m_k2       = k2;
             self->m_host   = std::move(host);
             self->m_code   = std::move(code);
             self->m_pin    = std::move(pin);
@@ -208,7 +211,7 @@ private:
     // ---- connection ----
     void start()
     {
-        if (m_host.empty() || m_code.empty()) {
+        if (m_host.empty() || (m_code.empty() && !m_k2)) {
             say("Connect a printer first");
             return;
         }
@@ -220,6 +223,11 @@ private:
         m_realm.clear(); m_nonce.clear(); m_session.clear(); m_track.clear();
         m_tried_auth = m_stranger = false;
         m_started_at = m_last_keep_alive = Clock::now();
+        if (m_k2) {
+            start_k2(gen);
+            watch(gen);
+            return;
+        }
 
         m_ssl    = std::make_unique<asio::ssl::context>(asio::ssl::context::tls_client);
         m_stream = std::make_shared<Stream>(m_io, *m_ssl);
@@ -287,6 +295,77 @@ private:
         watch(gen);
     }
 
+    // ---- a K2 ----
+    void start_k2(int gen)
+    {
+        PrintedK2Video::Hooks hooks;
+        hooks.packet = [self = shared_from_this(), gen](std::vector<unsigned char> p) {
+            asio::post(self->m_io, [self, gen, p = std::move(p)] {
+                if (gen != self->m_generation || p.size() < 12)
+                    return;
+                self->m_step = Step::Streaming;
+                // Nothing is lost on the way, but the printer leaves some out when the Wi-Fi stalls. The picture then waits
+                // for the next full one (they come once a second) instead of breaking up.
+                const int seq = (static_cast<int>(p[2]) << 8) | p[3];
+                if (self->m_seq >= 0 && seq != ((self->m_seq + 1) & 0xFFFF)) {
+                    self->m_fragment.clear();
+                    self->m_unit.clear();
+                    self->m_saw_keyframe = false;
+                }
+                self->m_seq = seq;
+                self->rtp(p.data(), p.size());
+            });
+        };
+        hooks.ended = [self = shared_from_this(), gen](const std::string& why) {
+            asio::post(self->m_io, [self, gen, why] {
+                if (gen != self->m_generation)
+                    return;
+                if (self->m_step == Step::Streaming) { // it restarts its camera when a print starts: connect again, the last picture stays up
+                    self->stop(false);
+                    self->m_step = Step::Idle;
+                } else
+                    self->fail(why);
+            });
+        };
+        m_seq      = -1;
+        m_k2_video = PrintedK2Video::start(m_host, std::move(hooks));
+    }
+
+    // The pieces arrive in clumps. Each picture is shown at its own time, a moment behind, so movement is even.
+    void pace(std::string jpeg)
+    {
+        const auto now = Clock::now();
+        const auto at  = [this](uint32_t stamp) {
+            return m_pace_from + std::chrono::milliseconds(static_cast<int32_t>(stamp - m_pace_stamp) / 90);
+        };
+        if (m_waiting.empty() && !m_paced) {
+            m_paced      = true;
+            m_pace_from  = now + std::chrono::milliseconds(200);
+            m_pace_stamp = m_stamp;
+        }
+        const auto due = at(m_stamp);
+        if (due < now || due > now + std::chrono::milliseconds(700)) { // the printer's clock and ours have parted: start counting again from here
+            m_pace_from  = now + std::chrono::milliseconds(200);
+            m_pace_stamp = m_stamp;
+            m_waiting.clear();
+        }
+        m_waiting.emplace_back(at(m_stamp), std::move(jpeg));
+        if (m_waiting.size() == 1)
+            show_next();
+    }
+    void show_next()
+    {
+        m_pace.expires_at(m_waiting.front().first);
+        m_pace.async_wait([self = shared_from_this(), gen = m_generation](const boost::system::error_code& ec) {
+            if (ec || gen != self->m_generation || self->m_waiting.empty())
+                return;
+            self->publish(std::move(self->m_waiting.front().second));
+            self->m_waiting.pop_front();
+            if (!self->m_waiting.empty())
+                self->show_next();
+        });
+    }
+
     void watch(int gen)
     {
         m_watch.expires_after(std::chrono::seconds(2));
@@ -299,11 +378,11 @@ private:
                 self->m_step = Step::Idle;
                 return;
             }
-            if (self->m_step != Step::Streaming && now - self->m_started_at > std::chrono::seconds(15)) {
-                self->fail(std::string("The camera did not answer.") + LIVEVIEW);
+            if (self->m_step != Step::Streaming && now - self->m_started_at > std::chrono::seconds(self->m_k2 ? 40 : 15)) { // a K2 can take 20 s to start
+                self->fail(std::string("The camera did not answer.") + (self->m_k2 ? "" : LIVEVIEW));
                 return;
             }
-            if (!self->m_pictures && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
+            if (!self->m_pictures && !self->m_k2 && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
                 self->m_last_keep_alive = now;
                 self->request("GET_PARAMETER", self->url(), "");
             }
@@ -313,7 +392,14 @@ private:
 
     void stop(bool keep_note)
     {
-        if (m_step == Step::Streaming && !m_pictures)
+        if (m_k2_video) {
+            m_k2_video->stop();
+            m_k2_video.reset();
+        }
+        m_pace.cancel();
+        m_waiting.clear();
+        m_paced = false;
+        if (m_step == Step::Streaming && !m_pictures && !m_k2)
             request("TEARDOWN", url(), "");
         ++m_generation;
         m_watch.cancel();
@@ -699,8 +785,13 @@ private:
             const void*       vals[]  = {quality};
             CFDictionaryRef   props   = CFDictionaryCreate(kCFAllocatorDefault, keys, vals, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
             CGImageDestinationAddImage(dest, cg, props);
-            if (CGImageDestinationFinalize(dest))
-                self->publish(std::string(reinterpret_cast<const char*>(CFDataGetBytePtr(data)), static_cast<size_t>(CFDataGetLength(data))));
+            if (CGImageDestinationFinalize(dest)) {
+                std::string jpeg(reinterpret_cast<const char*>(CFDataGetBytePtr(data)), static_cast<size_t>(CFDataGetLength(data)));
+                if (self->m_k2)
+                    self->pace(std::move(jpeg));
+                else
+                    self->publish(std::move(jpeg));
+            }
             CFRelease(props);
             CFRelease(quality);
             CFRelease(dest);
@@ -794,7 +885,7 @@ private:
         CMSampleBufferRef sample = nullptr;
         if (ok && CMSampleBufferCreateReady(kCFAllocatorDefault, block, m_format, 1, 0, nullptr, 1, &total, &sample) == noErr && sample != nullptr) {
             const auto now    = Clock::now();
-            const bool wanted = now - m_last_encode >= std::chrono::milliseconds(60);
+            const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(60); // a K2 sends about fifteen a second, in clumps
             if (wanted)
                 m_last_encode = now;
             // No asynchronous flag: the callback has run by the time this returns.
@@ -855,7 +946,7 @@ private:
 
     asio::io_context                                          m_io;
     asio::executor_work_guard<asio::io_context::executor_type> m_work;
-    asio::steady_timer                                        m_watch, m_again;
+    asio::steady_timer                                        m_watch, m_again, m_pace;
     std::unique_ptr<asio::ssl::context>                       m_ssl;
     std::shared_ptr<Stream>                                   m_stream;
     std::shared_ptr<tcp::resolver>                            m_resolver;
@@ -873,6 +964,12 @@ private:
     bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
     uint32_t          m_stamp{0}; // RTP time of the packet being read
+    bool              m_k2{false}, m_paced{false}; // a K2's camera (PrintedK2Video)
+    int               m_seq{-1};
+    std::shared_ptr<PrintedK2Video> m_k2_video;
+    std::deque<std::pair<Clock::time_point, std::string>> m_waiting; // pictures and when each is shown
+    Clock::time_point m_pace_from{};
+    uint32_t          m_pace_stamp{0};
     std::mutex        m_tap_mutex;
     std::function<void(std::string, bool)> m_tap;
     Bytes             m_sps, m_pps, m_fragment;
@@ -902,6 +999,8 @@ void PrintedCamera::configure(const std::string& host, const std::string& code, 
 {
     m_impl->configure(host, code, pin, std::move(on_pin), pictures);
 }
+
+void PrintedCamera::configure_k2(const std::string& host) { m_impl->configure(host, "", "", nullptr, false, true); }
 
 PrintedCamera::Frame PrintedCamera::frame() { return m_impl->frame(); }
 PrintedCamera::Frame PrintedCamera::wait_newer(std::uint64_t number, int ms) { return m_impl->wait_newer(number, ms); }

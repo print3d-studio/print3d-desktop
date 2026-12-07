@@ -301,9 +301,8 @@
   // serves on this computer (info.camera); the app says how the camera is doing when asked.
   var live = false, camSrcAt = 0, camLive = false;
   function drawing() { return document.querySelector('section[aria-label="Printer view"]>div[style*="position: relative"]'); }
-  // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
-  // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
-  // The K2 family does this, and newer K1 firmware says so (webrtcSupport).
+  // A K2 (and a K1 whose firmware says webrtcSupport) goes the same way: the app receives its video (PrintedK2Video). Played
+  // by this page it broke up on a Mac, because the pieces came over UDP and 6 to 8% went missing.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.host && window.P3D_CREALITY(i.model) && (window.P3D_MODELS[i.model].rtc || (window.P3DHub && window.P3DHub.k2Rtc()))); }
   // The other Crealitys send a run of pictures this page shows as it is (port 8080). On an Ender-3 V3
   // and a K1 SE the camera is an extra that may not be there.
@@ -315,131 +314,13 @@
       var cb = document.getElementById("p3-cam"), shape = img.naturalWidth + " / " + img.naturalHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     } else {
-      showCam(Date.now() - picSince > 12000 ? "No camera found on this printer" : "Connecting to the camera");
+      showCam(Date.now() - picSince > 12000 ? "No camera found on this printer" : "Connecting To Camera");
       if (Date.now() - camSrcAt > 8000) camStart();
     }
   }
   var picSince = 0;
-  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0, rtcStill = 0, rtcFrames = 0;
-  // The tag on the picture: "Live", or "Connection unstable" (amber) while the K2's video is losing
-  // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
-  function camTag(unstable, words) {
-    var t = document.getElementById("p3-cam-tag"); if (!t) return;
-    var want = (words || (unstable ? "Connection unstable" : "Live")) + (rtcWay && !words ? " (" + rtcWay + (camSaid ? ": " + camSaid : "") + ")" : "");
-    if (t.lastChild && t.lastChild.nodeValue === want) return;
-    t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
-    var h = document.getElementById("p3-cam-hint"), hi = window.P3DBridge ? window.P3DBridge.info() : null;
-    // Only a printer that has an Ethernet port is told to use it (the K2 does not).
-    if (h) h.textContent = "For a steadier picture, " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "connect this printer by Ethernet or " : "") + "move " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "it" : "this printer") + " closer to your router.";
-    if (h) h.style.display = unstable && !words && t.style.display !== "none" ? "block" : "none";
-  }
-  // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
-  function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; if (rtcWay === "TCP" && !keep) window.P3DBridge.post("printed_cam_bridge", { id: 0, port: 0 }); } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
-  var rtcWay = "", camAsk = 0, camWait = null, camSaid = "", camSaidAt = "";
-  var NO_CANDIDATES = /a=(candidate:|end-of-candidates)[^\r\n]*\r?\n/gi;
-  // The app connects to the printer's TCP port and answers with a UDP port on this computer for the page to use (0: it could not).
-  function camBridge(port) {
-    return new Promise(function (done) {
-      var id = ++camAsk, t = setTimeout(function () { if (camWait && camWait.id === id) { camWait = null; done(0); } }, 3000);
-      camWait = { id: id, done: function (p) { clearTimeout(t); camWait = null; done(p); } };
-      window.P3DBridge.post("printed_cam_bridge", { id: id, port: port });
-    });
-  }
-  window.P3DCamBridge = function (m) { if (m.id === -1) { camSaid = m.said + "; " + camSaidAt; return; } if (camWait && m.id === camWait.id) camWait.done(Number(m.port) || 0); };
-  var rtcUdp = false;      // the K2's video over UDP: only when TCP did not connect
-  function rtcStart(keep) {
-    rtcStop(keep);
-    var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
-    if (!window.RTCPeerConnection || !v) { showCam("Connecting to camera"); return; }
-    rtcAt = Date.now(); rtcStage = "starting"; rtcPrev = null; rtcBad = 0; rtcGood = 0; rtcStill = 0; rtcFrames = 0;
-    camTag(!!keep, keep ? "Reconnecting" : "");
-    var pc;
-    try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
-    pc.addTransceiver("video", { direction: "recvonly" });
-    pc.ontrack = function (e) {
-      if (pc !== rtc) return; rtcTracks++;
-      // The player keeps its own short buffer, as on the phone. Told to keep none, late pieces counted as lost and the
-      // picture broke up here while the phone, on the same stream at the same time, was smooth (Ian, 2026-12-07).
-      v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
-    rtcLag = 0; rtcLagHits = 0; rtcJb = null;
-    pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
-    pc.onconnectionstatechange = function () {
-      if (pc !== rtc) return;
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") showCam("Connecting to camera");
-    };
-    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
-      // The printer takes no candidates later: wait (briefly) until this side has found its own.
-      return new Promise(function (done) {
-        if (pc.iceGatheringState === "complete") return done();
-        var t = setTimeout(done, 1500);
-        pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
-      });
-    }).then(function () {
-      var d = pc.localDescription, me = window.P3DHub && window.P3DHub.k2Local ? window.P3DHub.k2Local() : "";
-      // The page names itself by a private alias (x.local) that the K2 cannot look up, and then the
-      // video never starts: give it this computer's real address instead (the app knows it).
-      var sdp = me ? d.sdp.replace(/[0-9a-f-]{36}\.local/gi, me) : d.sdp;
-      // The K2 offers its video over UDP and over TCP. Over UDP 6 to 8% of it never arrives on a Mac and the picture breaks
-      // up; over TCP none is missing (measured 2026-12-07 during a print). A page cannot use TCP, so the app stands between
-      // (PrintedCamBridge): the printer is told of no UDP address, or it would call back on it.
-      if (!rtcUdp && me) sdp = sdp.replace(NO_CANDIDATES, "").replace(/(a=mid:[^\r\n]*\r?\n)/, "$1a=candidate:1 1 tcp 1518280447 " + me + " 9 typ host tcptype active\r\n");
-      rtcStage = "asking the printer";
-      return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: sdp })) });
-    }).then(function (r) { return r.text(); }).then(function (t) {
-      if (pc !== rtc) return;
-      var a = JSON.parse(atob(t.trim()));
-      if (!a || a.type !== "answer") throw new Error("no answer");
-      var me = window.P3DHub && window.P3DHub.k2Local ? window.P3DHub.k2Local() : "", at = /a=candidate:\S+ \d+ tcp \d+ \S+ (\d+) typ host tcptype passive/i.exec(a.sdp);
-      return (!rtcUdp && me && at ? camBridge(Number(at[1])) : Promise.resolve(0)).then(function (port) {
-        if (pc !== rtc) return;
-        if (!rtcUdp && !port) { camSaid = "no bridge: " + (me ? "" : "no address ") + (at ? "port " + at[1] : "no port"); rtcUdp = true; rtcStart(keep); return; }       // no way over TCP: as before
-        if (port) a.sdp = a.sdp.replace(NO_CANDIDATES, "").replace(/(a=mid:[^\r\n]*\r?\n)/, "$1a=candidate:1 1 udp 2130706431 " + me + " " + port + " typ host\r\n");
-        rtcWay = port ? "TCP" : "UDP";
-        rtcStage = "answered";
-        return pc.setRemoteDescription(a).then(function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; });
-      });
-    }).catch(function (e) { if (pc === rtc) rtcStage = "failed: " + (e && e.message || e); });
-  }
-  // Called every 1.5 s while Live View is open: shows the video once it plays, starts again when stuck.
-  function rtcCheck() {
-    var v = document.getElementById("p3-cam-vid");
-    var live = rtc && rtc.connectionState === "connected";
-    if (v && v.videoWidth > 0) {
-      var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
-      if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
-    }
-    if (!live) {
-      // Not connected yet. The K2 can take 10 to 20 s to send its first picture: only after 30 s try again.
-      if (!(v && v.videoWidth > 0)) showCam("Connecting to camera");
-      if (!rtcUdp && Date.now() - rtcAt > 10000) { camSaidAt = rtcStage; window.P3DBridge.post("printed_cam_bridge", { id: -1, port: -1 }); rtcUdp = true; rtcStart(v && v.videoWidth > 0); return; }
-      if (Date.now() - rtcAt > 30000) rtcStart(v && v.videoWidth > 0);
-      return;
-    }
-    rtc.getStats().then(function (r) {
-      r.forEach(function (x) {
-        if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
-        var dec = x.framesDecoded || 0;
-        if (dec > 0 && v && v.videoWidth > 0) showCam("");
-        if (rtcPrev) {
-          // Since the last check (1.5 s): share of pieces lost, and pictures shown.
-          var got = (x.packetsReceived || 0) - rtcPrev.rcv, lost = (x.packetsLost || 0) - rtcPrev.lost, shown = dec - rtcPrev.dec;
-          var bad = (got + lost > 0 && lost / (got + lost) > 0.02) || shown < 2;
-          if (bad) { rtcBad++; rtcGood = 0; } else { rtcGood++; if (rtcGood >= 3) rtcBad = 0; }
-          if (dec > 0) camTag(rtcBad >= 2);
-          // Connected but no new picture for 20 s (the K2 restarts its camera when a print starts): connect again, keeping the last picture up.
-          rtcStill = shown > 0 ? 0 : rtcStill + 1;
-          if (rtcStill >= 13) { rtcStart(true); return; }
-        }
-        rtcPrev = { rcv: x.packetsReceived || 0, lost: x.packetsLost || 0, dec: dec };
-      });
-    }).catch(function () {});
-  }
-
   function camStart() {
-    var vid = document.getElementById("p3-cam-vid"), pic = document.getElementById("p3-cam-img");
-    if (vid) vid.style.display = isK2Cam() ? "block" : "none";
-    if (pic) pic.style.display = isK2Cam() ? "none" : "block";
-    if (isK2Cam()) { rtcStart(); return; }
+    var pic = document.getElementById("p3-cam-img");
     if (isPicCam()) { camSrcAt = Date.now(); pic.src = "http://" + window.P3DBridge.info().host + ":8080/?action=stream&t=" + camSrcAt; return; }
     var info = window.P3DBridge ? window.P3DBridge.info() : null, img = document.getElementById("p3-cam-img");
     if (!info || !info.camera || !img) return;
@@ -453,21 +334,17 @@
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     box.style.display = on ? "block" : "none";
     if (d) d.style.display = on ? "none" : "";
-    // Played once now, inside the click, so the page may play the K2's video when it arrives.
-    if (on) { var vv = document.getElementById("p3-cam-vid"); if (vv && isK2Cam()) { try { vv.play().catch(function () {}); } catch (e) {} } }
-    if (on) { rtcUdp = false; rtcWay = ""; camLive = false; picSince = Date.now(); showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam() && !isPicCam()) window.P3DBridge.post("printed_camera"); }
-    else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
+    if (on) { camLive = false; picSince = Date.now(); showCam("Connecting To Camera"); camStart(); if (!isPicCam()) window.P3DBridge.post("printed_camera"); }
+    else { box.classList.remove("full"); img.removeAttribute("src"); }
   }
   function showCam(note) {
     document.getElementById("p3-cam-note").style.display = note ? "flex" : "none";
     document.getElementById("p3-cam-note").textContent = note || "";
     document.getElementById("p3-cam-tag").style.display = note ? "none" : "inline-flex";
-    if (note) { var hn = document.getElementById("p3-cam-hint"); if (hn) hn.style.display = "none"; }
     document.getElementById("p3-cam-img").style.visibility = note ? "hidden" : "visible";
-    var v = document.getElementById("p3-cam-vid"); if (v) v.style.visibility = note ? "hidden" : "visible";
   }
   window.P3DCamera = function (m) {
-    if (!live || isK2Cam() || isPicCam()) return;
+    if (!live || isPicCam()) return;
     var img = document.getElementById("p3-cam-img");
     camLive = !!m.live;
     if (camLive && img.naturalWidth > 0) {
@@ -477,7 +354,7 @@
       var cb = document.getElementById("p3-cam"), shape = img.naturalWidth + " / " + img.naturalHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     }
-    else showCam(m.note || "Connecting to the camera");
+    else showCam(m.note || "Connecting To Camera");
     // No pictures arriving on this connection: open it again, but not more than every few seconds.
     if ((!camLive || !(img.naturalWidth > 0)) && Date.now() - camSrcAt > 6000) camStart();
   };
@@ -499,8 +376,7 @@
     var b = el('<button type="button" id="p3-live" aria-pressed="false" aria-label="Live View"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5l5-2.5v8l-5-2.5"/></svg>Live View</button>');
     state.parentNode.insertBefore(b, state.nextSibling);
     state.parentNode.style.alignItems = "center";
-    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><video id="p3-cam-vid" autoplay muted playsinline aria-label="Live view of the printer"></video><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
-      '<div id="p3-cam-hint"></div>' +
+    var box = el('<div id="p3-cam"><img id="p3-cam-img" alt="Live view of the printer"><div id="p3-cam-note"></div><span id="p3-cam-tag"><i></i>Live</span>' +
       '<button type="button" id="p3-cam-full" aria-label="Full screen"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>');
     d.parentNode.insertBefore(box, d);
     b.addEventListener("click", function () { setLive(!live); });
@@ -513,7 +389,7 @@
     }
     document.getElementById("p3-cam-full").addEventListener("click", function () { camFull(!box.classList.contains("full")); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") camFull(false); });
-    setInterval(function () { if (!live || !window.P3DBridge) return; if (isK2Cam()) rtcCheck(); else if (isPicCam()) picCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
+    setInterval(function () { if (!live || !window.P3DBridge) return; if (isPicCam()) picCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
     // The app asks for Live View when the user chose to watch a print it has just started.
     window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   }

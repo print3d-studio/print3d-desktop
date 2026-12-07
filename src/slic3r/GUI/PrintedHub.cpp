@@ -14,7 +14,6 @@
 #include "PrintedUpdate.hpp"
 #include "PrintedSend.hpp"
 #include "Widgets/WebView.hpp"
-#include "slic3r/Utils/PrintedCamBridge.hpp"
 #include "slic3r/Utils/PrintedCamera.hpp"
 #include "slic3r/Utils/PrintedKeychain.hpp"
 #include "slic3r/Utils/PrintedK2Link.hpp"
@@ -310,9 +309,8 @@ void PrintedHub::connect()
 void PrintedHub::watch_camera()
 {
     const std::string host = text_of(m_data, "host");
-    // The K2's camera speaks WebRTC, not the Bambu camera's protocol: not shown yet.
     if (is_k2()) {
-        PrintedCamera::get().configure("", "", "", nullptr);
+        PrintedCamera::get().configure_k2(host);
         return;
     }
     PrintedCamera::get().configure(host, text_of(m_data, "code"), text_of(m_data, "cam_pin"), [this, host](const std::string& pin) {
@@ -821,30 +819,6 @@ void PrintedHub::on_message(const std::string& text)
         // A page showing Live View asks how the camera is doing; asking keeps it running.
         const PrintedCamera::Frame f = PrintedCamera::get().frame();
         broadcast({{"type", "camera"}, {"live", f.jpeg != nullptr}, {"note", f.note}});
-    } else if (command == "printed_cam_bridge") {
-        // A K2's camera on the Printer page, over TCP (PrintedCamBridge.hpp). Only ever to the printer in use.
-        const int port = data.value("port", 0);
-        if (port < 0) {
-            broadcast({{"type", "cam_bridge"}, {"id", -1}, {"said", PrintedCamBridge::said()}});
-        } else if (port == 0) {
-            PrintedCamBridge::close();
-        } else {
-            unsigned short mine = 0;
-            if (port >= 1024 && port <= 65535 && printed_is_creality(text_of(m_data, "model"))) {
-                boost::system::error_code ec;
-                boost::asio::io_context   io;
-                boost::asio::ip::udp::socket probe(io); // which of this computer's addresses the printer is reached from; nothing is sent
-                const auto there = boost::asio::ip::make_address(text_of(m_data, "host"), ec);
-                if (!ec)
-                    probe.connect({there, 80}, ec);
-                if (!ec) {
-                    const auto here = probe.local_endpoint(ec);
-                    if (!ec)
-                        mine = PrintedCamBridge::open(text_of(m_data, "host"), static_cast<unsigned short>(port), here.address().to_string());
-                }
-            }
-            broadcast({{"type", "cam_bridge"}, {"id", data.value("id", 0)}, {"port", mine}});
-        }
     } else if (command == "printed_send_note") {
         m_last_send = {{"state", text_of(data, "state")}, {"text", text_of(data, "text")}};
     } else if (command == "printed_send_close") {
