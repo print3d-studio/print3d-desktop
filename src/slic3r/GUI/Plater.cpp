@@ -3894,8 +3894,8 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
                                  : MainFrame::PrintSelectType::eSendGcode;
         }
 
-        // printed: a K2 that is the live printer prints from here, like a Bambu printer.
-        if (PrintedHub::get().k2_live())
+        // printed: the button is Print, whoever made the printer; Export stays in the dropdown.
+        if (PrintedHub::get().has_printer() || cfg.opt_string("print_host").empty())
             print_btn_type = MainFrame::PrintSelectType::ePrintPlate;
         if (use_printer_agents)
             p_mainframe->load_printer_url();
@@ -9854,7 +9854,12 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
                         }
 
                         auto choise = wxGetApp().app_config->get("no_warn_when_modified_gcodes");
-                        if (!published_config.published && (choise.empty() || choise != "true")) {
+                        // printed: a file made for another printer is about to be prepared for the user's own
+                        // (printed_use_live_printer), which drops that printer's G-code: nothing to confirm.
+                        const auto* file_model   = config.option<ConfigOptionString>("printer_model");
+                        const bool  other_machine = q->is_loading_project() && PrintedHub::get().has_printer() &&
+                                                   (file_model == nullptr || printed_model_named(file_model->value) != printed_model(PrintedHub::get().printer_model()));
+                        if (!other_machine && !published_config.published && (choise.empty() || choise != "true")) {
                             // BBS: first validate the printer
                             // validate the system profiles
                             std::set<std::string> modified_gcodes;
@@ -13889,6 +13894,7 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
         this->preview->reload_print(false);
         q->mark_plate_toolbar_image_dirty();
         q->SetDropTarget(new PlaterDropTarget(*main_frame, *q));
+        main_frame->printed_slice_done(evt.success() && !has_error);
     }
     else
     {
@@ -14206,8 +14212,9 @@ void Plater::priv::on_action_print_plate(SimpleEvent&)
     PresetBundle& preset_bundle = *wxGetApp().preset_bundle;
     // printed: Bambu Lab printers are reached over printed's own connection, with printed's
     // own Send To Printer window, not through Bambu's network plugin.
-    // A Creality K2 that is printed's live printer goes the same way (printed reaches it itself).
-    if (preset_bundle.use_bbl_network() || PrintedHub::get().k2_live()) {
+    // A Creality goes the same way (printed reaches it itself). With no printer added yet this opens the Printer tab.
+    if (preset_bundle.use_bbl_network() || PrintedHub::get().has_printer() ||
+        preset_bundle.printers.get_edited_preset().config.opt_string("print_host").empty()) {
         printed_send_plate(q, partplate_list.get_curr_plate_index());
         return;
     }
@@ -16715,7 +16722,94 @@ void Plater::load_project(wxString const& filename2,
     auto       has_modify = is_flush_config_modified();
     sidebar().set_flushing_volume_warning(has_modify);
 
+    // printed: files from the internet carry the printer they were made for. The one to prepare for is the one the
+    // user has. After this function: the project counts as "loading" until it returns.
+    if (!res.empty() && PrintedHub::get().has_printer() && !PrintedHub::get().prepares_live())
+        CallAfter([this] { printed_use_live_printer(true); });
+
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << __LINE__ << " load project done";
+}
+
+bool Plater::printed_use_live_printer(bool just_opened)
+{
+    PrintedHub& hub = PrintedHub::get();
+    if (!hub.has_printer() || m_only_gcode || m_exported_file || m_loading_project || is_background_process_slicing())
+        return false;
+    if (hub.prepares_live())
+        return true;
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+
+    // Where everything is, counted from the middle of its plate: the new printer's plate may be another size.
+    struct Spot { ModelObject* object; ModelInstance* instance; int number; int plate; Vec3d from_middle; };
+    std::vector<Spot> spots;
+    PartPlateList&    plates = get_partplate_list();
+    for (int i = 0; i < plates.get_plate_count(); ++i) {
+        PartPlate*  plate  = plates.get_plate(i);
+        const Vec3d middle = plate->get_center_origin();
+        for (size_t o = 0; o < model().objects.size(); ++o)
+            for (size_t n = 0; n < model().objects[o]->instances.size(); ++n)
+                if (plate->contain_instance(static_cast<int>(o), static_cast<int>(n)))
+                    spots.push_back({model().objects[o], model().objects[o]->instances[n], static_cast<int>(n), i, model().objects[o]->instances[n]->get_offset() - middle});
+    }
+
+    // In Advanced the maker's choices about the part itself come along; speeds and temperatures are this printer's own.
+    DynamicPrintConfig keep;
+    if (!printed_easy_on())
+        keep.apply_only(bundle.prints.get_edited_preset().config,
+                        {"enable_support", "support_type", "support_on_build_plate_only", "support_threshold_angle", "wall_loops", "sparse_infill_density",
+                         "sparse_infill_pattern", "top_shell_layers", "bottom_shell_layers", "brim_type", "brim_width", "seam_position", "spiral_mode"},
+                        true);
+    // The other printer's settings have nothing to ask about.
+    bundle.printers.discard_current_changes();
+    bundle.prints.discard_current_changes();
+    bundle.filaments.discard_current_changes();
+    printed_easy_message({{"set", "printer_model"}, {"value", hub.printer_model()}});
+    if (!hub.prepares_live()) {
+        BOOST_LOG_TRIVIAL(warning) << "printed: Prepare could not be set to " << hub.printer_model();
+        return false;
+    }
+    printed_drop_file_filaments();
+    if (!keep.empty()) {
+        bundle.prints.get_edited_preset().config.apply(keep);
+        if (Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT); tab != nullptr) {
+            tab->update_dirty();
+            tab->reload_config();
+        }
+        on_config_change(bundle.full_config());
+    }
+
+    for (const Spot& spot : spots)
+        if (PartPlate* plate = plates.get_plate(spot.plate); plate != nullptr) {
+            spot.instance->set_offset(plate->get_center_origin() + spot.from_middle);
+            spot.object->invalidate_bounding_box();
+        }
+    for (int i = 0; i < plates.get_plate_count(); ++i)
+        plates.set_default_wipe_tower_pos_for_plate(i);
+    plates.reload_all_objects();
+    update();
+    p->select_view("topfront");
+    p->camera.requires_zoom_to_plate = REQUIRES_ZOOM_TO_ALL_PLATE;
+    sidebar().update_all_preset_comboboxes();
+    bundle.export_selections(*wxGetApp().app_config);
+    if (just_opened) {
+        // Opening a file is not a change to it.
+        reset_project_dirty_initial_presets();
+        update_project_dirty_from_presets();
+        up_to_date(true, false);
+        up_to_date(true, true);
+    }
+
+    // A smaller plate than the file was laid out for: set the parts out again.
+    const bool over = std::any_of(spots.begin(), spots.end(), [&plates](const Spot& spot) {
+        PartPlate* plate = plates.get_plate(spot.plate);
+        return plate == nullptr || !plate->contain_instance_totally(spot.object, spot.number);
+    });
+    if (over && spots.size() > 1) {
+        set_prepare_state(Job::PREPARE_STATE_DEFAULT);
+        arrange();
+        return false;
+    }
+    return !over;
 }
 
 // BBS: save logic

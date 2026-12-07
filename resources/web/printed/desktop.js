@@ -507,7 +507,8 @@
     '#p3-connect .tiles{display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}' +
     '#p3-connect[data-maker-on=bambu] .tiles[data-for=bambu],#p3-connect[data-maker-on=creality] .tiles[data-for=creality]{display:flex}' +
     '#p3-connect .tiles .tile{position:relative;width:142px;flex-direction:column;gap:4px;padding:14px 8px 9px;font-size:13px}' +
-    '#p3-connect .tiles[data-for=bambu]{gap:7px}#p3-connect .tiles[data-for=bambu] .tile{width:94px;padding:16px 4px 7px;gap:2px;font-size:12px}#p3-connect .tiles[data-for=bambu] .tile svg{width:42px;height:42px}#p3-connect .tiles[data-for=bambu] .tile em{top:5px;right:5px;font-size:5.5px;padding:1px 4px 1px 5px}' +
+    '#p3-connect .tiles[data-for=bambu]{gap:7px}#p3-connect .tiles[data-for=bambu] .tile{width:94px;padding:10px 4px 7px;gap:2px;font-size:12px}#p3-connect .tiles[data-for=bambu] .tile svg{width:42px;height:42px}#p3-connect .tiles[data-for=bambu] .tile em{top:5px;right:5px;font-size:5.5px;padding:1px 4px 1px 5px}' +
+    '#p3-connect .betapill{width:max-content;margin:0 auto 11px;font-family:Michroma,sans-serif;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#FF9A4D;border:1px solid rgba(255,154,77,.55);border-radius:999px;padding:4px 11px 4px 13px}' +
     '#p3-connect .tile em{position:absolute;top:7px;right:7px;font-style:normal;font-family:Michroma,sans-serif;font-size:6.5px;letter-spacing:.12em;text-transform:uppercase;color:#F5B759;border:1px solid rgba(245,183,89,.45);border-radius:999px;padding:2px 5px 2px 6px}' +
     '#p3-connect .mk{display:flex;gap:14px;justify-content:center;margin-top:8px}#p3-connect .mk .tile{width:222px;flex-direction:column;padding:20px 16px 18px;gap:12px;font-size:16px}#p3-connect .mk .tile svg{width:128px;height:128px}' +
     '#p3-connect .mk .tile:hover,#p3-connect .tiles .tile:hover{border-color:rgba(255,255,255,0.3)}' +
@@ -565,7 +566,7 @@
     var pics = window.P3D_PRINTERS || {};
     function list(mk) {
       return '<div class="tiles" data-for="' + mk + '">' + Object.keys(window.P3D_MODELS).filter(function (k) { return window.P3D_MODELS[k].maker === mk && !window.P3D_MODELS[k].soon; })
-        .map(function (k) { return '<div role="button" tabindex="0" class="tile" data-model="' + k + '"><em>Beta</em>' + (pics[k] || "") + '<span>' + window.P3D_MODELS[k].name + '</span></div>'; }).join("") + '</div>';
+        .map(function (k) { return '<div role="button" tabindex="0" class="tile" data-model="' + k + '">' + (pics[k] || "") + '<span>' + window.P3D_MODELS[k].name + '</span></div>'; }).join("") + '</div>';
     }
     ov = el('<div id="p3-connect"><div class="box">' +
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
@@ -573,7 +574,7 @@
       '<div role="button" tabindex="0" class="tile" data-maker="creality">' + (pics.k2 || "") + '<span>Creality</span></div></div>' +
       '<div class="more" id="p3-more">More brands coming soon.</div>' +
       '<div id="p3-rest">' +
-      '<div class="pick" id="p3-tl">Which printer is it?</div><div id="p3-tiles">' + list("bambu") + list("creality") + '</div>' +
+      '<div class="pick" id="p3-tl">Which printer is it?</div><div id="p3-tiles"><div class="betapill">Beta</div>' + list("bambu") + list("creality") + '</div>' +
       '<div class="hs"><b>1</b><span id="p3-s1"></span></div>' +
       '<div class="hs"><b>2</b><span id="p3-s2"></span></div>' +
       '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +

@@ -367,6 +367,9 @@ public:
     int  save_project_if_dirty(const wxString& reason);
     void reset_project_dirty_after_save();
     void reset_project_dirty_initial_presets();
+    // printed: sets Prepare to the model of the printer the user has, keeping what is on the plates where it was
+    // around each plate's middle. False when nothing can be sliced yet (it could not, or things are being arranged).
+    bool printed_use_live_printer(bool just_opened);
 #if ENABLE_PROJECT_DIRTY_STATE_DEBUG_WINDOW
     void render_project_state_debug_window() const;
 #endif // ENABLE_PROJECT_DIRTY_STATE_DEBUG_WINDOW

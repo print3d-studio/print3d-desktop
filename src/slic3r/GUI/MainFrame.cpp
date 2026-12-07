@@ -911,15 +911,7 @@ bool MainFrame::handle_global_shortcut(const KeyChord& chord)
         }
         break;
     case Shortcut::PrintPlate:
-        m_plater->apply_background_progress();
-        m_print_enable = get_enable_print_status();
-        m_print_btn->Enable(m_print_enable);
-        if (m_print_enable) {
-            if (wxGetApp().preset_bundle->use_bbl_network() || wxGetApp().app_config->get_bool("use_printer_agents") || PrintedHub::get().k2_live())
-                wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
-            else
-                wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SEND_GCODE));
-        }
+        printed_print_plate();
         return false;
     case Shortcut::ExportSlicedFile:
         if (can_export_gcode())
@@ -2345,12 +2337,14 @@ std::vector<MainFrame::PrintSelectType> MainFrame::available_print_actions() con
     const auto preset_bundle      = wxGetApp().preset_bundle;
     const bool use_printer_agents = wxGetApp().app_config->get_bool("use_printer_agents");
 
-    // printed: a K2 that is the live printer: Print, and Export G-code in the dropdown.
-    if (PrintedHub::get().k2_live())
-        return {ePrintPlate, eExportGcode};
     if (preset_bundle && !preset_bundle->is_bbl_vendor() && !use_printer_agents) {
         // ThirdParty actions
-        actions.push_back(eSendGcode);
+        // printed: Print always comes first, as on a Bambu printer. Export is for whoever goes looking for it.
+        actions.push_back(ePrintPlate);
+        if (PrintedHub::get().has_printer())
+            return {ePrintPlate, eExportGcode};
+        if (!preset_bundle->printers.get_edited_preset().config.opt_string("print_host").empty())
+            actions.push_back(eSendGcode);
         // Orca: when the printer accepts a .gcode.3mf (the "Support 3MF as gcode" option),
         // also offer exporting the sliced .gcode.3mf bundle
         const auto* use_3mf_opt = preset_bundle->printers.get_edited_preset().config.option<ConfigOptionBool>("use_3mf");
@@ -2408,6 +2402,9 @@ void MainFrame::remember_print_select(PrintSelectType select_type)
 
 bool MainFrame::get_remembered_print_select(PrintSelectType& out) const
 {
+    // printed: the button is always Print (Ian, 2026-12-07: people drag a file in and print it).
+    if (!printed_upstream_extras)
+        return false;
     if (!wxGetApp().app_config->get_bool("remember_print_action"))
         return false;
     const std::string saved = wxGetApp().app_config->get("last_print_action");
@@ -2548,6 +2545,7 @@ wxBoxSizer* MainFrame::create_side_tools()
         {
 
             //this->m_plater->select_view_3D("Preview");
+            m_print_after_slice = -1; // printed: Slice only slices
             m_plater->exit_gizmo();
             m_plater->update(true, true);
 
@@ -2574,7 +2572,9 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_print_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent& event)
         {
             //this->m_plater->select_view_3D("Preview");
-            if (m_print_select == ePrintAll || m_print_select == ePrintPlate || m_print_select == ePrintMultiMachine)
+            if (m_print_select == ePrintPlate)
+                printed_print_plate();
+            else if (m_print_select == ePrintAll || m_print_select == ePrintMultiMachine)
             {
                 m_plater->apply_background_progress();
                 // check valid of print
@@ -2583,8 +2583,6 @@ wxBoxSizer* MainFrame::create_side_tools()
                 if (m_print_enable) {
                     if (m_print_select == ePrintAll)
                         wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_ALL));
-                    if (m_print_select == ePrintPlate)
-                        wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
                     if(m_print_select == ePrintMultiMachine)
                          wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_MULTI_MACHINE));
                 }
@@ -2724,6 +2722,62 @@ bool MainFrame::get_enable_slice_status()
     return enable;
 }
 
+// printed: there is something on the plate, nothing is in the way of slicing it, and a printer to send it to.
+bool MainFrame::printed_can_slice_to_print()
+{
+    if (m_plater == nullptr || !PrintedHub::get().has_printer() || m_plater->is_background_process_slicing() || m_plater->only_gcode_mode() ||
+        m_plater->using_exported_file())
+        return false;
+    PartPlate* plate = m_plater->get_partplate_list().get_curr_plate();
+    // (A plate already sliced but not fit to print, e.g. a path over the edge, is for the user to look at.)
+    return plate != nullptr && !plate->is_slice_result_valid() && plate->has_printable_instances() && plate->can_slice();
+}
+
+void MainFrame::printed_print_plate()
+{
+    m_print_after_slice = -1;
+    m_plater->apply_background_progress();
+    const bool sliced_file = m_plater->only_gcode_mode() || m_plater->using_exported_file();
+    // Prepare is on another model than the printer the user has: move it there first (then it is sliced again).
+    if (PrintedHub::get().has_printer() && !sliced_file && !PrintedHub::get().prepares_live() && !m_plater->printed_use_live_printer(false))
+        return;
+    PartPlate* plate = m_plater->get_partplate_list().get_curr_plate();
+    m_print_enable   = get_enable_print_status();
+    m_print_btn->Enable(m_print_enable);
+    if (!m_print_enable || plate == nullptr)
+        return;
+    if (plate->is_slice_result_ready_for_print()) {
+        wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
+        return;
+    }
+    // The same as the Slice button, for this plate; printed_slice_done goes on from there.
+    m_plater->exit_gizmo();
+    m_plater->update(true, true);
+    if (!try_pop_up_before_slice(false, m_plater, plate, false))
+        return;
+    m_print_after_slice = m_plater->get_partplate_list().get_curr_plate_index();
+    wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
+    m_tabpanel->SelectPageByName(TAB_ID_PREVIEW);
+    // The slicer turned it down before starting (it says why itself): a later Slice must not open Send To Printer.
+    m_plater->CallAfter([this] {
+        if (!m_plater->is_background_process_slicing())
+            m_print_after_slice = -1;
+    });
+}
+
+void MainFrame::printed_slice_done(bool ok)
+{
+    const int plate     = m_print_after_slice;
+    m_print_after_slice = -1;
+    if (!ok || plate < 0)
+        return;
+    CallAfter([this, plate] {
+        PartPlateList& list = m_plater->get_partplate_list();
+        if (list.get_curr_plate_index() == plate && list.get_curr_plate()->is_slice_result_ready_for_print())
+            wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_PLATE));
+    });
+}
+
 bool MainFrame::get_enable_print_status()
 {
     bool enable = true;
@@ -2742,7 +2796,7 @@ bool MainFrame::get_enable_print_status()
     {
         if (!current_plate->is_slice_result_ready_for_print())
         {
-            enable = false;
+            enable = printed_can_slice_to_print();
         }
         enable = enable && !is_all_plates;
     }
@@ -2935,6 +2989,9 @@ void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_sl
     {
         enable_print = get_enable_print_status();
     }
+    // printed: not sliced yet, but Print can do that itself.
+    else if (can_slice && m_print_select == ePrintPlate)
+        enable_print = printed_can_slice_to_print() && !m_plater->get_preview_canvas3D()->is_all_plates_selected();
 
     //process slice logic
     if (enable_slice)
@@ -4671,9 +4728,8 @@ void MainFrame::set_print_button_to_default(PrintSelectType select_type)
 {
     // Orca: keep the user's remembered print/export action instead of resetting it to the computed
     // default. get_remembered_print_select() already rejects anything this printer does not offer.
-    // printed: on a live K2 the button is always Print (Export G-code stays in the dropdown).
     PrintSelectType remembered;
-    if (!PrintedHub::get().k2_live() && get_remembered_print_select(remembered))
+    if (get_remembered_print_select(remembered))
         select_type = remembered;
 
     if (select_type == eUploadGcode)
@@ -4682,7 +4738,7 @@ void MainFrame::set_print_button_to_default(PrintSelectType select_type)
     m_print_btn->SetLabel(print_select_type_label(select_type));
     m_print_select = select_type;
     // get_enable_print_status() already applies can_send_gcode() to the actions that need it
-    if (m_print_enable)
+    if (m_print_enable || select_type == ePrintPlate)
         m_print_enable = get_enable_print_status();
     m_print_btn->Enable(m_print_enable);
     this->Layout();

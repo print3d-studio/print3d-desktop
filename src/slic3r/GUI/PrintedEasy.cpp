@@ -269,6 +269,22 @@ void printed_easy_after_switch(bool keep_quality)
     tell_panel();
 }
 
+void printed_drop_file_filaments()
+{
+    PresetBundle& bundle = *wxGetApp().preset_bundle;
+    for (size_t i = 0; i < bundle.filament_presets.size(); ++i) {
+        const Preset* preset = bundle.filaments.find_preset(bundle.filament_presets[i], false);
+        if (preset != nullptr && !preset->is_project_embedded && !preset->is_external)
+            continue;
+        const auto*       type = preset != nullptr ? preset->config.option<ConfigOptionStrings>("filament_type") : nullptr;
+        std::string       pick = type != nullptr && !type->values.empty() ? filament_for(type->values[0]) : std::string();
+        if (pick.empty())
+            pick = filament_for("PLA");
+        if (!pick.empty())
+            printed_set_filament(static_cast<int>(i), pick);
+    }
+}
+
 bool printed_easy_sport() { return printed_easy_on() && answer_to("speed", "fast", "norush") == "fast"; }
 
 int printed_easy_spool()

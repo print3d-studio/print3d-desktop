@@ -28,6 +28,10 @@ void printed_easy_before_switch();
 // keep_quality: the quality was just chosen by name; only strength and supports are laid back.
 void printed_easy_after_switch(bool keep_quality = false);
 
+// After a file made for another printer was opened: filaments that came inside the file (with that
+// printer's own G-code) are swapped for this printer's plain one of the same material.
+void printed_drop_file_filaments();
+
 int printed_easy_spool();
 // The spool chosen on the Simple panel belongs to one printer's slots: forgotten when the live printer changes.
 void printed_easy_forget_spool();

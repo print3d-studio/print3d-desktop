@@ -88,6 +88,8 @@ public:
     // The live printer is a Creality K2 and Prepare is set up for it: printed sends to it itself,
     // so the slicer's own buttons treat it like a Bambu printer (Print, not Export G-code).
     bool k2_live() const;
+    // True when Prepare is set to the same model as the live printer (what is sliced can print on it).
+    bool prepares_live() const;
 
     // The sliced file waiting in the Send To Printer window: `job` is what the window shows
     // (name, plate, time, grams, filaments, "remote": the file's name on the printer) and

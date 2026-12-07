@@ -932,9 +932,11 @@ bool PrintedHub::pref(const std::string& key) const
 
 std::string PrintedHub::printer_model() const { return text_of(m_data, "model"); }
 
-bool PrintedHub::k2_live() const
+bool PrintedHub::k2_live() const { return is_k2() && prepares_live(); }
+
+bool PrintedHub::prepares_live() const
 {
-    if (!is_k2() || wxGetApp().preset_bundle == nullptr)
+    if (!configured() || wxGetApp().preset_bundle == nullptr)
         return false;
     const auto* pm = wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionString>("printer_model");
     return pm != nullptr && printed_model_named(pm->value) == printed_model(printer_model());

@@ -76,7 +76,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 .more{font-size:14px;color:#FF9A4D;margin:2px 0}.tiles.makers{grid-template-columns:1fr 1fr;width:460px;gap:14px}.tiles.makers .tile{padding:20px 16px 18px;gap:12px}.tiles.makers .tile img{width:128px;height:128px}.tiles.makers .tile b{font-size:16px}
 .tiles.three{grid-template-columns:repeat(3,1fr);width:540px}.tiles.three .tile{padding-top:34px}.tiles.three .tile img{width:104px;height:104px}
 .tile em{position:absolute;top:10px;right:10px;font-style:normal;font-family:Michroma;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:#F5B759;border:1px solid rgba(245,183,89,.45);border-radius:999px;padding:3px 7px 3px 8px}
-[data-for]{display:none!important}body.bambu .tiles[data-for=bambu]{display:flex!important;flex-wrap:wrap;justify-content:center}.tiles[data-for] .tile{width:152px;padding-top:22px}.tiles[data-for] .tile em{top:8px;right:8px;font-size:7px;padding:2px 6px}body.creality .tiles[data-for=creality]{display:flex!important;flex-wrap:wrap;justify-content:center}.fine.beta{margin-top:0}
+[data-for]{display:none!important}body.bambu .tiles[data-for=bambu]{display:flex!important;flex-wrap:wrap;justify-content:center}.tiles[data-for] .tile{width:152px;padding-top:22px}.tiles[data-for] .tile em{top:8px;right:8px;font-size:7px;padding:2px 6px}body.creality .tiles[data-for=creality]{display:flex!important;flex-wrap:wrap;justify-content:center}.fine.beta{margin-top:0}.betapill{font-family:Michroma;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#FF9A4D;border:1px solid rgba(255,154,77,.55);border-radius:999px;padding:5px 13px 5px 15px}.tiles[data-for] .tile{padding-top:16px}
 #scre .need{width:auto}#scre .need span{white-space:nowrap}#s3 .warn,#scre .warn{margin:8px 0 6px}#s3 .pair{margin-top:0}#s3 .warn p,#scre .warn p{text-wrap:balance}
 </style>
 </head>
@@ -124,27 +124,28 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     <div class="stag"></div>
     <div class="hero">YOUR PRINTER</div>
     <div class="ld">Which one do you have? Pick more than one if you own more.</div>
+    <div class="betapill">Beta</div>
     <div class="tiles" data-for="bambu">
-      <div class="tile" data-model="Bambu Lab A1 mini"><em>Beta</em><img src="a1mini.svg" alt=""><b>A1 mini</b></div>
-      <div class="tile" data-model="Bambu Lab A1"><em>Beta</em><img src="a1.svg" alt=""><b>A1</b></div>
-      <div class="tile" data-model="Bambu Lab P1P"><em>Beta</em><img src="p1p.svg" alt=""><b>P1P</b></div>
-      <div class="tile" data-model="Bambu Lab P1S"><em>Beta</em><img src="p1s.svg" alt=""><b>P1S</b></div>
-      <div class="tile" data-model="Bambu Lab P2S"><em>Beta</em><img src="p2s.svg" alt=""><b>P2S</b></div>
-      <div class="tile" data-model="Bambu Lab X1 Carbon"><em>Beta</em><img src="x1c.svg" alt=""><b>X1C</b></div>
-      <div class="tile" data-model="Bambu Lab X1E"><em>Beta</em><img src="x1e.svg" alt=""><b>X1E</b></div>
-      <div class="tile" data-model="Bambu Lab H2S"><em>Beta</em><img src="h2s.svg" alt=""><b>H2S</b></div>
-      <div class="tile" data-model="Bambu Lab H2D"><em>Beta</em><img src="h2d.svg" alt=""><b>H2D</b></div>
-      <div class="tile" data-model="Bambu Lab H2C"><em>Beta</em><img src="h2c.svg" alt=""><b>H2C</b></div>
-      <div class="tile" data-model="Bambu Lab X2D"><em>Beta</em><img src="x2d.svg" alt=""><b>X2D</b></div>
+      <div class="tile" data-model="Bambu Lab A1 mini"><img src="a1mini.svg" alt=""><b>A1 mini</b></div>
+      <div class="tile" data-model="Bambu Lab A1"><img src="a1.svg" alt=""><b>A1</b></div>
+      <div class="tile" data-model="Bambu Lab P1P"><img src="p1p.svg" alt=""><b>P1P</b></div>
+      <div class="tile" data-model="Bambu Lab P1S"><img src="p1s.svg" alt=""><b>P1S</b></div>
+      <div class="tile" data-model="Bambu Lab P2S"><img src="p2s.svg" alt=""><b>P2S</b></div>
+      <div class="tile" data-model="Bambu Lab X1 Carbon"><img src="x1c.svg" alt=""><b>X1C</b></div>
+      <div class="tile" data-model="Bambu Lab X1E"><img src="x1e.svg" alt=""><b>X1E</b></div>
+      <div class="tile" data-model="Bambu Lab H2S"><img src="h2s.svg" alt=""><b>H2S</b></div>
+      <div class="tile" data-model="Bambu Lab H2D"><img src="h2d.svg" alt=""><b>H2D</b></div>
+      <div class="tile" data-model="Bambu Lab H2C"><img src="h2c.svg" alt=""><b>H2C</b></div>
+      <div class="tile" data-model="Bambu Lab X2D"><img src="x2d.svg" alt=""><b>X2D</b></div>
     </div>
     <div class="tiles" data-for="creality">
-      <div class="tile" data-model="Creality K2"><em>Beta</em><img src="k2.svg" alt=""><b>K2</b></div>
-      <div class="tile" data-model="Creality K1C"><em>Beta</em><img src="k1c.svg" alt=""><b>K1C</b></div>
-      <div class="tile" data-model="Creality K1 Max"><em>Beta</em><img src="k1max.svg" alt=""><b>K1 Max</b></div>
-      <div class="tile" data-model="Creality K1 SE"><em>Beta</em><img src="k1se.svg" alt=""><b>K1 SE</b></div>
-      <div class="tile" data-model="Creality Ender-3 V3"><em>Beta</em><img src="ender-3v3.svg" alt=""><b>Ender-3 V3</b></div>
-      <div class="tile" data-model="Creality Ender-3 V3 KE"><em>Beta</em><img src="ender-3v3ke.svg" alt=""><b>Ender-3 V3 KE</b></div>
-      <div class="tile" data-model="Creality Ender-3 V3 Plus"><em>Beta</em><img src="ender-3v3plus.svg" alt=""><b>Ender-3 V3 Plus</b></div>
+      <div class="tile" data-model="Creality K2"><img src="k2.svg" alt=""><b>K2</b></div>
+      <div class="tile" data-model="Creality K1C"><img src="k1c.svg" alt=""><b>K1C</b></div>
+      <div class="tile" data-model="Creality K1 Max"><img src="k1max.svg" alt=""><b>K1 Max</b></div>
+      <div class="tile" data-model="Creality K1 SE"><img src="k1se.svg" alt=""><b>K1 SE</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3"><img src="ender-3v3.svg" alt=""><b>Ender-3 V3</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3 KE"><img src="ender-3v3ke.svg" alt=""><b>Ender-3 V3 KE</b></div>
+      <div class="tile" data-model="Creality Ender-3 V3 Plus"><img src="ender-3v3plus.svg" alt=""><b>Ender-3 V3 Plus</b></div>
     </div>
     <div class="fine beta">PRINT3D is in beta. Tell us how it works with your printer.</div>
     <div class="go" id="cont">Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
