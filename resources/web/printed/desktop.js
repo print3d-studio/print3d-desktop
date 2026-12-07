@@ -304,7 +304,7 @@
   // A Creality K2 sends real video (H.264 over WebRTC) straight to this page: the page offers,
   // the printer's port 8000 answers (both base64 JSON), and the browser plays it. No app in between.
   function isK2Cam() { var i = window.P3DBridge ? window.P3DBridge.info() : null; return !!(i && i.model === "k2" && i.host); }
-  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0;
+  var rtc = null, rtcAt = 0, rtcStage = "", rtcTracks = 0, rtcStats = "", rtcLag = 0, rtcLagHits = 0, rtcJb = null, rtcPrev = null, rtcBad = 0, rtcGood = 0, rtcStill = 0;
   // The tag on the picture: "Live", or "Connection unstable" (amber) while the K2's video is losing
   // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
   function camTag(unstable) {
@@ -369,6 +369,9 @@
             var got = (x.packetsReceived || 0) - rtcPrev.rcv, lost = (x.packetsLost || 0) - rtcPrev.lost, shown = (x.framesDecoded || 0) - rtcPrev.dec;
             var bad = (got + lost > 0 && lost / (got + lost) > 0.02) || shown < 2;
             if (bad) { rtcBad++; rtcGood = 0; } else { rtcGood++; if (rtcGood >= 3) rtcBad = 0; }
+            // No new picture for about 6 s (the K2 restarts its camera when a print starts): connect again.
+            rtcStill = shown > 0 ? 0 : rtcStill + 1;
+            if (rtcStill >= 4) { rtcStill = 0; rtcStart(); return; }
             camTag(rtcBad > 0);
           }
           rtcPrev = { rcv: x.packetsReceived || 0, lost: x.packetsLost || 0, dec: x.framesDecoded || 0 };
