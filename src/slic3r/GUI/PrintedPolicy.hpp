@@ -10,11 +10,12 @@ namespace GUI {
 inline constexpr bool printed_upstream_extras = false;
 
 // printed's own version (the engine underneath keeps upstream's numbering), and where the app
-// asks whether a newer one is out: a small JSON file on printed's site,
-//   {"version": "0.2.0", "url": "https://print3d.studio/...", "notes": "one line"}
-// Nothing about the user or the computer is sent with the request.
-inline constexpr const char* printed_version    = "0.1.0";
-inline constexpr const char* printed_update_url = "https://print3d.studio/desktop/latest.json";
+// asks whether a newer one is out: latest.json (PrintedUpdater.hpp), on printed's site or, if it is
+// not there, with the newest release on GitHub. Nothing about the user or the computer is sent.
+// EVERY release needs a higher number here: copies already out compare theirs with it.
+inline constexpr const char* printed_version      = "0.2.0";
+inline constexpr const char* printed_update_url   = "https://print3d.studio/desktop/latest.json";
+inline constexpr const char* printed_update_url_2 = "https://github.com/print3d-studio/print3d-desktop/releases/latest/download/latest.json";
 
 // printed Pro, the paid plan: connecting an AI (the Claude connection on this computer included) and, once
 // the relay exists, remote control and camera from the phone. With the gate on, Connect and the

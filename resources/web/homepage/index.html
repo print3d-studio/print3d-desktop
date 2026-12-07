@@ -125,7 +125,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   <div class="col">
     <div role="button" tabindex="0" class="glass pc hide" id="update" style="flex:none;cursor:pointer;border-color:rgba(91,227,138,0.45)"><div class="lab">Update</div>
       <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
-      <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#03140A;background:#5BE38A">Download</div></div></div>
+      <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#03140A;background:#5BE38A" id="upgo">Update</div></div></div>
     <div class="glass pc" id="printers"><div style="display:flex;align-items:center;margin-bottom:6px"><div class="lab">Printers</div><div role="button" tabindex="0" id="pswitch" aria-label="Change printer" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7;cursor:pointer">Change Printer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div><div id="plist"></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#D0D4D7;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
@@ -365,16 +365,18 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   }
   function ranCal(kind){ var runs = calRuns(); runs[kind] = Math.floor(Date.now() / 1000); if (window.__p3dEnv) __p3dEnv.save("calruns", JSON.stringify(runs)); showCal(); }
   // Your AI: which AI app is connected (Settings holds the rest).
-  // A newer printed is out: one card, opening the download page on printed's site.
+  // A newer printed is out: one card that stays until it is installed; it opens the update window.
   function showUpdate(u){
-    var c = document.getElementById("update");
-    c.classList.toggle("hide", !u || !u.version);
-    if (!u || !u.version) return;
-    document.getElementById("uptitle").textContent = "PRINT3D " + u.version + " is out";
-    document.getElementById("upnote").textContent = u.notes || "A newer version is ready to download.";
+    var c = document.getElementById("update"), on = !!(u && u.version), st = on ? u.state : "";
+    c.classList.toggle("hide", !on);
+    if (!on) return;
+    var pct = u.size ? Math.min(100, Math.floor(u.done / u.size * 100)) : 0, busy = st === "downloading" || st === "installing";
+    document.getElementById("uptitle").textContent = "PRINT3D " + u.version + (st === "ready" ? " is ready" : " is out");
+    document.getElementById("upnote").textContent = busy ? (st === "installing" ? "Checking the update" : "Downloading, " + pct + "%") : st === "ready" ? "Restart PRINT3D to finish." : "See what's new.";
+    document.getElementById("upgo").textContent = st === "ready" ? "Restart" : busy ? "Show" : "Update";
   }
   window.P3DUpdate = showUpdate;
-  document.getElementById("update").addEventListener("click", function(){ P3DBridge.post("printed_open_update"); });
+  document.getElementById("update").addEventListener("click", function(){ P3DBridge.post("printed_update", { "do": "show" }); });
   if (window.P3DBridge) P3DBridge.watch(function(){ showUpdate(P3DBridge.update()); });
   window.P3DAi = function(m){
     var ai = (m && m.ai) || {}, pl = ai.plan, ac = ai.account || {}, links = ac.links || [];

@@ -195,6 +195,7 @@
 #include "MainFrame.hpp"
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
+#include "PrintedUpdate.hpp"
 #include "Plater.hpp"
 #include "GLCanvas3D.hpp"
 #include "EncodedFilament.hpp"
@@ -2929,6 +2930,9 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    // printed: an update the user pressed Restart for takes the app's place now.
+    if (is_editor())
+        PrintedUpdate::get().finish();
     stop_http_server();
     stop_sync_user_preset();
     if (m_startup_cloud_plugin_fetch_thread.joinable())

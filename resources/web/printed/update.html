@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Update</title>
+<script src="bridge.js"></script><script src="hubcore.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format('woff2');font-weight:100 900;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--rd:#FF6B5E;--am:#F5B759;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{background-image:radial-gradient(520px 380px at 50% -8%,rgba(255,255,255,0.07),transparent 70%),radial-gradient(460px 360px at 50% 46%,rgba(91,227,138,0.08),transparent 70%),radial-gradient(420px 320px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 24px 50px rgba(0,0,0,0.5)}
+.lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.wrap{position:absolute;inset:0;padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.view{display:none;flex-direction:column;gap:12px;flex:1;min-height:0}.view.on{display:flex}
+.card{padding:16px 18px}
+/* the bottom */
+.msg{min-height:18px;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
+.msg.bad{color:#FFB4AC}.msg.warn{color:var(--am)}
+.acts{display:flex;gap:10px}
+.btn{height:48px;padding:0 20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14.5px;font-weight:500;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);color:var(--tx);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,0.3)}
+.btn.green{flex:1;background:linear-gradient(180deg,#74F2A2,#4FDB82);color:#03140A;font-weight:600;font-size:15.5px;border-color:rgba(91,227,138,.9);box-shadow:0 10px 30px rgba(91,227,138,0.22),inset 0 1px 0 rgba(255,255,255,0.5)}
+.btn.off{opacity:.4;pointer-events:none;box-shadow:none}
+/* sending and sent */
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:0 26px}
+.mid h1{font-family:Michroma,sans-serif;font-weight:400;font-size:19px;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
+.mid .note{max-width:380px}
+.big{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:rgba(91,227,138,0.12);border:1px solid rgba(91,227,138,0.6);color:var(--gr)}
+.big.bad{background:rgba(255,107,94,0.10);border-color:rgba(255,107,94,0.6);color:var(--rd)}
+.pct{font-family:Michroma,sans-serif;font-size:34px;line-height:1}
+.bar{width:100%;max-width:380px;height:6px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--gr);transition:width .2s}
+.hide{display:none!important}
+.mid{gap:12px;padding:0 20px}.mid h1{font-size:18px}
+.note{font-size:13.5px;color:var(--mu);line-height:1.5;text-wrap:balance}.mid{min-height:0}.new{min-height:0;overflow-y:auto}.new::-webkit-scrollbar{width:0}
+.ver{font-size:13.5px;color:var(--mu)}.ver b{color:var(--tx);font-weight:600}
+.new{width:100%;padding:15px 18px;text-align:left}.new ul{list-style:none;margin-top:9px;display:flex;flex-direction:column;gap:7px}
+.new li span{min-width:0;overflow-wrap:anywhere}.new li{display:flex;gap:10px;font-size:13.5px;line-height:1.45;color:#D0D4D7}.new li svg{flex:none;width:15px;height:15px;margin-top:2px;color:var(--gr)}
+.acts .btn{min-width:112px}.acts .btn.half{flex:1}.num{white-space:nowrap}
+.bar.wait i{width:35%;animation:go 1.3s ease-in-out infinite}@keyframes go{0%{margin-left:-35%}100%{margin-left:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="view" id="v-offer"><div class="mid">
+    <h1 id="o-t"></h1><div class="ver" id="o-v"></div>
+    <div class="glass new"><div class="lab">What's New</div><ul id="o-n"></ul></div>
+  </div><div class="msg" id="o-m"></div>
+  <div class="acts"><div role="button" tabindex="0" class="btn" id="o-no"></div><div role="button" tabindex="0" class="btn green" data-do="go">Update Now</div></div></div>
+
+  <div class="view" id="v-load"><div class="mid">
+    <div class="pct" id="l-p"></div><h1 id="l-t"></h1><div class="bar" id="l-b"><i></i></div><div class="note num" id="l-n"></div>
+  </div>
+  <div class="acts" id="l-a"><div role="button" tabindex="0" class="btn half" data-do="stop">Stop</div><div role="button" tabindex="0" class="btn half" data-do="later" id="l-k">Keep Working</div></div></div>
+
+  <div class="view" id="v-ready"><div class="mid">
+    <div class="big"><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></div>
+    <h1>Ready To Install</h1><div class="note" id="r-n"></div>
+  </div><div class="msg warn" id="r-m"></div>
+  <div class="acts"><div role="button" tabindex="0" class="btn" data-do="later" id="r-l">Later</div><div role="button" tabindex="0" class="btn green" data-do="restart">Restart Now</div></div></div>
+
+  <div class="view" id="v-bad"><div class="mid">
+    <div class="big bad"><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><path d="M12 7v6.5M12 17v.2"/></svg></div>
+    <h1>Not Updated</h1><div class="note" id="b-n"></div>
+  </div>
+  <div class="acts"><div role="button" tabindex="0" class="btn" data-do="later">Later</div><div role="button" tabindex="0" class="btn green" data-do="go">Try Again</div></div></div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var $ = function(i){ return document.getElementById(i); }, u = null, seen = "";
+  function printing(){ var s = window.P3DHub ? window.P3DHub.state() : null; return !!(s && s.connected && ["RUNNING","PAUSE","PREPARE"].indexOf(s.state) >= 0); }
+  function mb(n){ return Math.round(n / 1e6); }
+  function view(id){ ["v-offer","v-load","v-ready","v-bad"].forEach(function(v){ $(v).classList.toggle("on", v === id); }); }
+  function draw(){
+    if (!u || !u.version) return;
+    var st = u.state, busy = printing(), must = u.required && !busy;
+    if (st === "downloading" || st === "installing") {
+      view("v-load");
+      var p = u.size ? Math.min(100, Math.floor(u.done / u.size * 100)) : 0, inst = st === "installing";
+      $("l-p").innerHTML = inst ? "" : p + '<span style="font-size:20px">%</span>';
+      $("l-t").textContent = inst ? "Checking The Update" : "Downloading";
+      $("l-b").classList.toggle("wait", inst); $("l-b").firstChild.style.width = inst ? "" : p + "%";
+      $("l-n").textContent = inst ? "Almost there." : mb(u.done) + " of " + mb(u.size) + " MB";
+      $("l-k").classList.toggle("hide", must); $("l-a").style.visibility = inst && must ? "hidden" : "";
+    } else if (st === "ready") {
+      view("v-ready");
+      $("r-n").textContent = "PRINT3D closes and opens again as version " + u.version + "." + (busy ? " Your print keeps going." : "");
+      $("r-m").textContent = u.error || ""; $("r-l").classList.toggle("hide", must);
+    } else if (st === "failed") {
+      view("v-bad"); $("b-n").textContent = u.error || "Something went wrong. Try again.";
+    } else {
+      view("v-offer");
+      $("o-t").textContent = u.required ? "Update Needed" : "Update Available";
+      $("o-v").innerHTML = "<b></b> is out. You have <span></span>."; $("o-v").firstChild.textContent = "PRINT3D " + u.version; $("o-v").lastElementChild.textContent = u.current;
+      var key = JSON.stringify(u.notes);
+      if (key !== seen) { seen = key; $("o-n").innerHTML = ""; (u.notes && u.notes.length ? u.notes : ["Fixes and improvements."]).forEach(function(n){
+        var li = document.createElement("li"), t = document.createElement("span"); t.textContent = n;
+        li.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>'; li.appendChild(t); $("o-n").appendChild(li); }); }
+      $("o-m").textContent = u.required ? (busy ? "Needed once your print is done." : "Your version is too old to keep using safely.") : "";
+      $("o-no").textContent = must ? "Quit" : "Later"; $("o-no").setAttribute("data-do", must ? "quit" : "later");
+    }
+  }
+  window.P3DUpdate = function(x){ u = x; draw(); };
+  P3DBridge.watch(function(){ u = P3DBridge.update(); draw(); });
+  setInterval(draw, 2000);
+  function press(e){ var b = e.target.closest("[data-do]"); if (b) P3DBridge.post("printed_update", { "do": b.getAttribute("data-do") }); }
+  document.addEventListener("click", press);
+  document.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") press(e); });
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+})();
+</script>
+</body>
+</html>

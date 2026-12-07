@@ -219,7 +219,7 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
     job: function () { return job; },
     // Which AI apps are connected, once asked for with printed_ai_status.
     ai: function () { return ai; },
-    // A newer printed that is out ({version, url, notes}), or null.
+    // Updates, as PrintedUpdate::state says them; version is there only when a newer printed is out.
     update: function () { return update; },
     spools: { kind: kind, rgb: rgb, slots: boxSlots, best: bestSlot, reach: reach, empties: emptyExts },
     // fn(link, info) is called now (once ready) and every time the connection changes.
