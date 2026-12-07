@@ -270,10 +270,10 @@
     var free = !busy && !boxWant && !boxAsk && !question, pickExt = isExt(boxPick) ? extBy(s, boxPick) : null, pickSlot = slotBy(s, boxPick);
     var canLoad = free && !!boxPick && !inPrinter(s, boxPick) && (pickExt ? true : !!(pickSlot && pickSlot.type));
     var out = unloadTarget(s), canUnload = free && !!out;
-    var tag = function (slot) { var e = isExt(slot) ? extBy(s, slot) : null; return e ? e.label : slot; };
+    var tag = function (slot) { var e = isExt(slot) ? extBy(s, slot) : null, a = e ? null : slotBy(s, slot); return e ? e.label : (a && a.label) || slot; };
     var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
     var GO = BTN + "color:#03140A;background:#5BE38A;border-color:#5BE38A;font-weight:600;", OFF = "opacity:.4;cursor:default;";
-    var inNow = [loaded ? loaded + " · " + ((slotBy(s, loaded) || {}).type || "") : ""].concat(extsIn.map(function (e) { return e.label + (e.type ? " · " + e.type : ""); })).filter(Boolean);
+    var inNow = [loaded ? tag(loaded) + " · " + ((slotBy(s, loaded) || {}).type || "") : ""].concat(extsIn.map(function (e) { return e.label + (e.type ? " · " + e.type : ""); })).filter(Boolean);
     var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : inNow.length ? "In the printer now: " + inNow.join(" and ") : boxPick ? "" : "Pick a slot to load it.";
     var buttons = '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(tag(boxPick)) : "Load") + '</div>' +
       '<div role="button" tabindex="0" data-fil="unload" class="' + (canUnload ? "" : "off") + '" style="' + BTN + (canUnload ? "" : OFF) + '">' + (canUnload ? "Unload " + esc(tag(out)) : "Unload") + '</div>';
