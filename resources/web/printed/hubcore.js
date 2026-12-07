@@ -954,6 +954,12 @@
     var fpc = function (v) { v = k2Num(v); return v === undefined ? undefined : v > 0 && v <= 15 ? 16 : v; };
     p.cooling_fan_speed = fpc(ws.modelFanPct); p.big_fan1_speed = fpc(ws.auxiliaryFanPct); p.big_fan2_speed = fpc(ws.caseFanPct);
     if (!ps.state && ws.state !== undefined) p.gcode_state = ws.state === 0 ? "IDLE" : "UNKNOWN";
+    // Before the file itself starts (heating, levelling, the purge line) Klipper still says
+    // "standby" or "complete" from the last job; Creality's own state 1 says it is printing.
+    if (Number(ws.state) === 1 && (p.gcode_state === "IDLE" || p.gcode_state === "FINISH" || p.gcode_state === "UNKNOWN")) {
+      p.gcode_state = "RUNNING";
+      if (!p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
+    }
     // What it is doing before the first layer: the K2 says no step, so it is read from the heaters
     // and the CFS (Bambu's step numbers, so the same names show). From layer 1 on, just printing.
     if (p.gcode_state === "RUNNING" && !(p.layer_num >= 1)) {
