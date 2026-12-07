@@ -88,7 +88,16 @@ public:
             if (self->m_state != State::Connected)
                 return;
             const json j = json::parse(text, nullptr, false);
-            if (!j.is_object() || !j.contains("k2") || !j["k2"].is_object() || !j["k2"].contains("gcode") || !j["k2"]["gcode"].is_string())
+            if (!j.is_object() || !j.contains("k2") || !j["k2"].is_object())
+                return;
+            // A setting on Creality's own socket, the way its app sends it: only these few.
+            if (j["k2"].contains("set") && j["k2"]["set"].is_object() && j["k2"]["set"].size() == 1) {
+                const std::string key = j["k2"]["set"].begin().key();
+                if (key == "pause" || key == "stop" || key == "feedInOrOut" || key == "lightSw")
+                    self->write(json{{"method", "set"}, {"params", j["k2"]["set"]}}.dump());
+                return;
+            }
+            if (!j["k2"].contains("gcode") || !j["k2"]["gcode"].is_string())
                 return;
             const std::string gcode = j["k2"]["gcode"].get<std::string>();
             if (gcode.empty() || gcode.size() > 400)
@@ -270,6 +279,11 @@ private:
     // One websocket message: the CFS spools, or some of the printer's state.
     void take(const std::string& text)
     {
+        // The printer checks the connection now and then and closes it unless it hears "ok" back.
+        if (text.find("heart_beat") != std::string::npos) {
+            write("ok");
+            return;
+        }
         json j = json::parse(text, nullptr, false);
         if (!j.is_object())
             return; // the printer also sends plain "ok" and the like

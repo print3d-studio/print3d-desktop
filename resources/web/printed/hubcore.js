@@ -850,13 +850,15 @@
   var K2_SPEED = { 1: "QMODE", 2: "QMODE_EXIT\nM220 S50", 3: "QMODE_EXIT\nM220 S100", 4: "QMODE_EXIT\nM220 S125" };
   function k2Command(path, d, state, reply) {
     var gcode = function (g) { return publish({ k2: { gcode: g } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" }); };
+    var set = function (o) { return publish({ k2: { set: o } }) ? reply(200, { ok: true }) : reply(503, { error: "printer not connected" }); };
     var busy = ["RUNNING", "PAUSE", "PREPARE"].indexOf(state) >= 0;
     if (path === "/api/control") {
       var act = d.action;
       var ok = (act === "pause" && state === "RUNNING") || (act === "resume" && state === "PAUSE") || (act === "stop" && busy);
       if (!ok) return reply(409, { error: "the printer is " + (state.toLowerCase() || "not ready") + ", so it can't " + act });
       if (act === "stop" && stats.cur) stats.cur.stopped = true;
-      return gcode({ pause: "PAUSE", resume: "RESUME", stop: "CANCEL_PRINT" }[act]);
+      // Through Creality's own socket, as its app does, so the printer's screen agrees.
+      return set(act === "pause" ? { pause: 1 } : act === "resume" ? { pause: 0 } : { stop: 1 });
     }
     if (path === "/api/light") return gcode("SET_PIN PIN=LED VALUE=" + (d.on ? 1 : 0));
     if (path === "/api/speed") {
@@ -874,7 +876,14 @@
       // Klipper keeps the moves inside the printer's own limits, and refuses them before homing.
       return gcode("G91\nG1 " + axis + dist.toFixed(1) + " F" + (axis === "Z" ? 900 : 3000) + "\nG90");
     }
-    if (path === "/api/filament") return reply(409, { error: "Load and Unload on the K2 are coming. Use the printer's screen for now." });
+    if (path === "/api/filament") {
+      if (busy) return reply(409, { error: "Load and Unload are locked while it prints." });
+      var fd = String(d["do"] || ""), fm = /^A([1-4])$/.exec(String(d.slot || ""));
+      if (fd !== "load" && fd !== "unload") return reply(409, { error: "The K2 handles that on its own screen." });
+      if (!fm) return reply(400, { error: "Which slot?" });
+      // boxId 1 is the CFS; materialId its slot, 0 to 3. The printer heats, cuts and purges by itself.
+      return set({ feedInOrOut: { boxId: 1, materialId: parseInt(fm[1], 10) - 1, isFeed: fd === "load" ? 1 : 0 } });
+    }
     if (path === "/api/print") return reply(409, { error: "Printing to a K2 from PRINT3D is not ready yet." });
     return reply(404, { error: "not found" });
   }
