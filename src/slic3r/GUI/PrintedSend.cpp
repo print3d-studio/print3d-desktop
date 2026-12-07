@@ -100,16 +100,16 @@ std::string history_picture(const fs::path& png)
     wxImage image;
     if (!image.LoadFile(from_path(png), wxBITMAP_TYPE_PNG) || !image.IsOk() || image.GetWidth() <= 0)
         return {};
-    const int w = 240, h = std::max(1, image.GetHeight() * w / image.GetWidth());
+    const int w = 360, h = std::max(1, image.GetHeight() * w / image.GetWidth());
     image.Rescale(w, h, wxIMAGE_QUALITY_HIGH);
-    // Flattened onto the card's own dark colour and kept as a JPEG: a few KB each, so the 40 kept
-    // in the history stay light.
+    // Flattened onto the light grey of Home's picture tiles and kept as a JPEG: a few KB each, so
+    // the 40 kept in the history stay light.
     if (image.HasAlpha()) {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const int a = image.GetAlpha(x, y);
                 auto mix = [a](int c, int bg) { return static_cast<unsigned char>((c * a + bg * (255 - a)) / 255); };
-                image.SetRGB(x, y, mix(image.GetRed(x, y), 20), mix(image.GetGreen(x, y), 22), mix(image.GetBlue(x, y), 24));
+                image.SetRGB(x, y, mix(image.GetRed(x, y), 0xE6), mix(image.GetGreen(x, y), 0xE8), mix(image.GetBlue(x, y), 0xE9));
             }
         image.ClearAlpha();
     }

@@ -49,6 +49,10 @@
 #include <wx/base64.h>
 #include <ctime>
 #include <boost/filesystem/operations.hpp>
+#include "libslic3r/miniz_extension.hpp"
+#include <ctime>
+#include <map>
+#include <regex>
 #include "slic3r/GUI/calib_dlg.hpp"
 #include "slic3r/GUI/ParamsPanel.hpp"
 #include "slic3r/GUI/UnsavedChangesDialog.hpp"
@@ -4744,6 +4748,30 @@ inline void MainFrame::FileHistory::SetMaxFiles(int max)
         RemoveFileFromHistory(--numFiles);
 }
 
+// printed: how many plates a project has, for Home's project tiles: one picture per plate is kept
+// in the 3MF (Metadata/plate_N.png). Read once per file and kept until the file changes.
+static int printed_plate_count(const std::wstring& path, std::time_t changed)
+{
+    static std::map<std::wstring, std::pair<std::time_t, int>> known;
+    const auto hit = known.find(path);
+    if (hit != known.end() && hit->second.first == changed)
+        return hit->second.second;
+    int count = 0;
+    mz_zip_archive archive;
+    mz_zip_zero_struct(&archive);
+    if (Slic3r::open_zip_reader(&archive, into_u8(wxString(path)))) {
+        const std::regex plate_png("^Metadata/plate_[0-9]+\\.png$");
+        for (mz_uint i = 0, n = mz_zip_reader_get_num_files(&archive); i < n; ++i) {
+            mz_zip_archive_file_stat stat;
+            if (mz_zip_reader_file_stat(&archive, i, &stat) && std::regex_match(stat.m_filename, plate_png))
+                ++count;
+        }
+        Slic3r::close_zip_reader(&archive);
+    }
+    known[path] = {changed, count};
+    return count;
+}
+
 void MainFrame::get_recent_projects(boost::property_tree::wptree &tree, int images)
 {
     for (size_t i = 0; i < m_recent_projects.GetCount(); ++i) {
@@ -4757,6 +4785,8 @@ void MainFrame::get_recent_projects(boost::property_tree::wptree &tree, int imag
         if (!ec) {
             std::wstring time = wxDateTime(t).FormatISOCombined(' ').ToStdWstring();
             item.put(L"time", time);
+            if (const int plates = printed_plate_count(proj, t); plates > 0)
+                item.put(L"plates", std::to_wstring(plates));
             if (i <= images) {
                 auto thumbnail = m_recent_projects.GetThumbnailUrl(i);
                 if (!thumbnail.empty()) item.put(L"image", thumbnail);

@@ -27,11 +27,16 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .builds{padding:16px 18px;flex:1;min-height:0;display:flex;flex-direction:column}
 .bg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px;overflow-y:auto;min-height:0;padding-right:2px}
 .bg::-webkit-scrollbar{width:0}
-.bd{border-radius:16px;background:var(--sunk);border:1px solid var(--hl);overflow:hidden;cursor:pointer}
+.bd{border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);overflow:hidden;cursor:pointer}
 .bd:hover{border-color:rgba(255,255,255,0.22)}
-.bd .th{height:96px;display:grid;place-items:center;background:radial-gradient(160px 90px at 50% 60%,rgba(91,227,138,0.10),transparent 70%)}
-.bd .th img{max-width:100%;max-height:92px;object-fit:contain}
-.bd .meta{padding:10px 12px}.bd .meta b{font-size:13.5px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd .meta span{font-size:11.5px;color:var(--mu)}
+/* The picture sits on a light tile, like a photo on paper: dark parts stand out and the picture fills it. */
+.bd .th{position:relative;height:150px;margin:6px 6px 0;border-radius:12px;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#F1F2F3 0%,#DCDFE1 100%);color:#8A9095}
+.bd .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px 16px;mix-blend-mode:multiply}
+.bd .meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px}.bd .meta b{font-size:14px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd .meta .r{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--mu);white-space:nowrap;min-width:0}
+.bd .meta .r i{display:inline-flex;align-items:center;gap:5px;font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bd .meta .r .end{margin-left:auto;flex:none}
+.bd .meta .r .done{font-weight:600;color:#5BE38A}.bd .meta .r .failed{font-weight:600;color:#FF6B5E}.bd .meta .r .stopped{font-weight:600;color:#F5B759}
 .bd.gone{opacity:.45;cursor:default}
 /* Projects and Print History: one row each that scrolls sideways, arrows and View All in the header. */
 .shelf{padding:14px 18px 16px;flex:1;min-height:0;display:flex;flex-direction:column}
@@ -41,14 +46,17 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .arw.off{opacity:.3;pointer-events:none}
 .vall{height:28px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;background:rgba(255,255,255,0.06);border:1px solid var(--hl);font-size:12px;color:#D0D4D7;cursor:pointer;margin-left:4px}
 .arw:hover,.vall:hover{border-color:rgba(255,255,255,0.22);color:#F4F5F5}
-.strip{flex:1;min-height:0;margin-top:12px;display:grid;grid-auto-flow:column;grid-auto-columns:184px;gap:12px;overflow-x:auto;scroll-behavior:smooth;scroll-snap-type:x mandatory}
+.strip{flex:1;min-height:0;margin-top:12px;display:grid;grid-auto-flow:column;grid-auto-columns:228px;gap:12px;overflow-x:auto;scroll-behavior:smooth;scroll-snap-type:x mandatory}
 .strip::-webkit-scrollbar{height:0}
 .strip .bd{scroll-snap-align:start;display:flex;flex-direction:column}
 .strip .bd .th{flex:1;height:auto;min-height:80px}
+.strip .bd .meta{flex:none}
 .shelf .none{flex:1;display:grid;place-items:center;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
 .bd.h{cursor:default}
 .bd.h .th{position:relative}
 .bd.h .acts{display:flex;gap:6px;padding:0 10px 10px}
+.strip .bd.h .acts{display:none}.strip .bd.h:hover .acts{display:flex;position:absolute;left:6px;right:6px;bottom:6px;padding:0 8px 8px}
+.strip .bd.h{position:relative}
 .ha{flex:1;height:28px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,0.06);border:1px solid var(--hl);color:#D0D4D7;cursor:pointer}
 .ha:hover{border-color:rgba(255,255,255,0.22);color:#F4F5F5}
 .res{position:absolute;top:9px;right:9px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
@@ -58,7 +66,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 #all .top{display:flex;align-items:center;gap:12px}
 #all h1{font-family:Michroma,sans-serif;font-weight:400;font-size:20px;letter-spacing:.06em;margin:0}
 #all .bg{flex:1;margin-top:0;align-content:start}
-#all .bg .bd .th{height:120px}
+#all .bg .bd .th{height:150px}
 .emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:340px;text-wrap:balance;line-height:1.5}
 .pc{padding:16px 18px}
@@ -172,7 +180,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       else th.innerHTML = CUBE;
       var meta = document.createElement("div"); meta.className = "meta";
       var b = document.createElement("b"); b.textContent = (f.project_name || "").replace(/\.3mf$/i, "");
-      var s = document.createElement("span"); s.textContent = date || f.time || "";
+      var s = document.createElement("div"); s.className = "r";
+      var dt = document.createElement("i"); dt.textContent = date || f.time || ""; s.appendChild(dt);
+      var pl = parseInt(f.plates, 10);
+      if (pl > 0) { var pe = document.createElement("i"); pe.className = "end"; pe.textContent = pl + (pl === 1 ? " plate" : " plates"); s.appendChild(pe); }
       meta.appendChild(b); meta.appendChild(s); card.appendChild(th); card.appendChild(meta);
       if (date) card.addEventListener("click", function(){ send("homepage_open_recentfile", {path: path}); });
       grid.appendChild(card);
@@ -186,13 +197,19 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // Print history: what PRINT3D watched finish on this printer (hubcore's stats), newest first.
   var lastHist = "", allShown = "";
   var RES = {done: "Done", stopped: "Stopped", failed: "Failed"};
+  var CLOCK = '<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>';
+  var PRN = '<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 15h8M9 11h6"/></svg>';
   function histCard(h){
     var d = h.end ? new Date(h.end * 1000) : null, two = function(n){ return (n < 10 ? "0" : "") + n; };
     var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
-    var len = h.seconds > 0 && !h.partial ? " \u00b7 " + mins(h.seconds / 60) : "";
+    var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
+    var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
-    return '<div class="bd h"><div class="th">' + pic + '<span class="res ' + esc(h.result) + '">' + esc(RES[h.result] || h.result) + '</span></div>' +
-      '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b><span>' + esc(day + len) + '</span></div>' +
+    var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My printer";
+    return '<div class="bd h"><div class="th">' + pic + '</div>' +
+      '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +
+      '<div class="r">' + (len ? '<i>' + CLOCK + esc(len) + '</i>' : '') + '<i>' + PRN + esc(who) + '</i></div>' +
+      '<div class="r"><i>' + esc((h.plate ? "Plate " + h.plate + " \u00b7 " : "") + (day === "Today" && at ? at : day)) + '</i><span class="end ' + esc(h.result) + '">' + esc(RES[h.result] || h.result) + '</span></div></div>' +
       // Prints sent from this computer keep their sliced file: open the project, or send it again.
       (h.file ? '<div class="acts"><div role="button" tabindex="0" class="ha" data-open="' + esc(h.project || h.file) + '">Open</div>' +
         '<div role="button" tabindex="0" class="ha" data-again="' + esc(h.file) + '">Print Again</div></div>' : '') + '</div>';

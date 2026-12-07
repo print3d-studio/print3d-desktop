@@ -435,7 +435,7 @@
       } else if (name && !cur.name) cur.name = name;
     } else if (cur && (st === "FINISH" || st === "FAILED" || st === "IDLE")) {
       var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
-      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "" });
+      stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "", plate: (cur.sent && cur.sent.plate) || 0 });
       stats.history = stats.history.slice(-40);
       stats.prints += 1;
       if (result !== "done") stats.failed += 1;
@@ -734,9 +734,10 @@
       var th = String(d.thumb || ""), fi = String(d.file || ""), pj = String(d.project || "");
       if ((th && !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(th)) || th.length > 80000) return reply(400, { error: "bad picture" });
       if ((fi && !/\.gcode\.3mf$/i.test(fi)) || fi.length > 1024 || (pj && !/\.3mf$/i.test(pj)) || pj.length > 1024) return reply(400, { error: "bad file" });
-      var sent = { thumb: th, file: fi, project: pj };
+      var pn = parseInt(d.plate, 10); pn = pn > 0 && pn < 1000 ? pn : 0;
+      var sent = { thumb: th, file: fi, project: pj, plate: pn };
       if (stats.cur && !stats.cur.sent && now() - stats.cur.start < 900) { stats.cur.sent = sent; stats.cur.thumb = th; }
-      else stats.next_thumb = { thumb: th, file: fi, project: pj, t: now() };
+      else stats.next_thumb = { thumb: th, file: fi, project: pj, plate: pn, t: now() };
       saveJSON("stats", stats);
       return reply(200, { ok: true });
     }
