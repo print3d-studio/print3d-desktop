@@ -92,7 +92,7 @@
     return (s.nozzles || []).some(function (n) { return n.feed && n.feed.name === "Ext" && (n.feed.unit || 255) === unit && n.has_filament !== false; });
   }
   function inPrinter(s, slot) { return isExt(slot) ? extIn(s, unitOf(slot)) : (!!slot && loadedSlot(s) === slot); }
-  function sayName(s, slot) { var e = isExt(slot) ? extBy(s, slot) : null; return e ? e.name : slot; }
+  function sayName(s, slot) { var e = isExt(slot) ? extBy(s, slot) : null, a = e ? null : slotBy(s, slot); return e ? e.name : (a && a.label) || slot; }
   function midTemp(a) { return a && typeof a.tmin === "number" && typeof a.tmax === "number" && a.tmax > 0 ? Math.round((a.tmin + a.tmax) / 2) : -1; }
   function slotBy(s, name) { return (s.ams || []).filter(function (a) { return a.slot === name; })[0] || null; }
   function publish(obj) { if (window.__p3dEnv) window.__p3dEnv.publish(JSON.stringify(obj)); }
@@ -100,7 +100,12 @@
   function changeFilament(load, slot) {
     var s = boxState; if (!s || !s.connected || isBusy(s) || boxWant || !window.__p3dEnv) return;
     var msg = { print: { command: "ams_change_filament", sequence_id: "0" } };
-    if (isExt(slot)) {
+    var k2 = (window.P3DBridge.info() || {}).model === "k2";
+    if (k2) {
+      // A K2 takes it on Creality's own socket: box 1 is the CFS, materialId its slot 0 to 3. The printer heats, cuts and purges by itself.
+      if (isExt(slot) || !/^A[1-4]$/.test(slot)) return;
+      msg = { k2: { set: { feedInOrOut: { boxId: 1, materialId: parseInt(slot.slice(1), 10) - 1, isFeed: load ? 1 : 0 } } } };
+    } else if (isExt(slot)) {
       // An external spool: its position's own number, slot 0 to load at the middle of its
       // temperature range, target and slot 255 at 210 degrees to unload.
       var unit = unitOf(slot), mid = midTemp(extBy(s, slot));
@@ -117,7 +122,7 @@
     }
     publish(msg);
     var what = sayName(s, slot);
-    boxNote = load ? (isExt(slot) ? "Loading " + what + ". Push the filament in at the printer until it grips." : "Loading " + slot + ". This takes about two minutes.") : "Unloading " + what + ".";
+    boxNote = load ? (isExt(slot) ? "Loading " + what + ". Push the filament in at the printer until it grips." : "Loading " + what + ". This takes about two minutes.") : "Unloading " + what + ".";
     boxReply = null; boxSent = Date.now(); boxNoteUntil = boxSent + 300000; boxWant = load ? slot : "none"; boxFrom = load ? "" : slot; boxHot = false;
     lastBox = ""; showBox(s);
   }
@@ -304,7 +309,7 @@
   function rtcStart() {
     rtcStop();
     var host = window.P3DBridge.info().host, v = document.getElementById("p3-cam-vid");
-    if (!window.RTCPeerConnection || !v) { showCam("This window can't play the K2's camera."); return; }
+    if (!window.RTCPeerConnection || !v) { showCam("Connecting to camera"); return; }
     rtcAt = Date.now(); rtcStage = "starting";
     var pc;
     try { pc = rtc = new RTCPeerConnection({ iceServers: [] }); } catch (e) { rtcStage = "no WebRTC: " + e.message; return; }
@@ -313,7 +318,7 @@
     pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
     pc.onconnectionstatechange = function () {
       if (pc !== rtc) return;
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") showCam("The camera dropped. Trying again");
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") showCam("Connecting to camera");
     };
     pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
       // The printer takes no candidates later: wait (briefly) until this side has found its own.
@@ -346,10 +351,9 @@
       var cb = document.getElementById("p3-cam"), shape = v.videoWidth + " / " + v.videoHeight;
       if (cb && cb.style.aspectRatio !== shape) cb.style.aspectRatio = shape;
     } else {
-      // Until the video plays, say how far it got (the K2 camera is new: this shows what to fix).
-      if (rtc && rtc.getStats) rtc.getStats().then(function (r) { r.forEach(function (x) { if (x.type === "inbound-rtp" && (x.kind === "video" || x.mediaType === "video")) rtcStats = "bytes " + (x.bytesReceived || 0) + ", frames " + (x.framesDecoded || 0) + (x.decoderImplementation ? ", " + x.decoderImplementation : ""); }); }).catch(function () {});
+      // Until the video plays, one plain line (rtcStage keeps how far it got, for debugging).
       // The detail shows only when it is slow, to say where it stuck.
-      if (Date.now() - rtcAt < 6000) showCam("Connecting to the camera"); else showCam("Connecting to the camera (" + rtcStage + ", " + (rtc ? rtc.connectionState : "-") + ", tracks " + rtcTracks + ", " + (v ? (v.paused ? "paused" : "playing") + " " + v.readyState + " " + v.videoWidth : "") + (rtcStats ? ", " + rtcStats : "") + ")");
+      showCam("Connecting to camera");
       if (Date.now() - rtcAt > 10000) rtcStart();
     }
   }
@@ -372,7 +376,7 @@
     if (d) d.style.display = on ? "none" : "";
     // Played once now, inside the click, so the page may play the K2's video when it arrives.
     if (on) { var vv = document.getElementById("p3-cam-vid"); if (vv && isK2Cam()) { try { vv.play().catch(function () {}); } catch (e) {} } }
-    if (on) { camLive = false; showCam("Connecting to the camera"); camStart(); if (!isK2Cam()) window.P3DBridge.post("printed_camera"); }
+    if (on) { camLive = false; showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam()) window.P3DBridge.post("printed_camera"); }
     else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
   }
   function showCam(note) {
