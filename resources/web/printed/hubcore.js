@@ -36,7 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
-  var k2Mode = false, k2Me = "";                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
+  var k2Mode = false, k2Me = "", k2ErrText = "";                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -145,6 +145,10 @@
     var where = mod === "07" ? (slot ? "Slot " + box + slot : boxName + " " + box) : (slot ? "Slot " + slot : "The " + boxName);
     // FE and FF are the external spool positions, not slots of a filament unit.
     if (mod === "07" && (unit === 0xFE || unit === 0xFF)) where = "The " + (twoNozzles ? (unit === 0xFE ? "left " : "right ") : "") + "external spool";
+    if (mod === "C2") {
+      var n = parseInt(w[2] + w[3], 16);
+      return { title: "The K2 reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
+    }
     if (w.length === 2) {
       if (code === "0300-400C") return { title: "Print was stopped", detail: "The last print was cancelled.", clears: "Clears when the next print starts.", level: "info" };
       return { title: "Print stopped with an error", detail: "The printer could not finish the print.", clears: "Check the printer screen to clear it.", level: "serious" };
@@ -919,6 +923,11 @@
       lights_report: [{ node: "chamber_light", mode: (led ? led.value : ws.lightSw) ? "on" : "off" }],
       ams: { ams: [], tray_now: "" }
     };
+    // Errors: the K2 reports one at a time ({errcode, key, value}). Passed on as an alert in a block
+    // of its own ("C2"), with its own words when it gives any.
+    var er = isDict(ws.err) ? ws.err : {}, ec = toInt(er.errcode, 0);
+    p.hms = ec ? [{ attr: 0xC2000000, code: ec }] : [];
+    k2ErrText = ec && er.value ? String(er.value).slice(0, 160) : "";
     // Speed: Silent is the K2's quiet mode (the Qmode macro); otherwise it goes by the speed factor.
     var qm = mr["gcode_macro Qmode"], gm = mr.gcode_move;
     if (qm && Number(qm.flag) === 1) p.spd_lvl = 1;
