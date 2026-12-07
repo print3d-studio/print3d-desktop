@@ -36,7 +36,7 @@
   }
 
   var raw = {};                                   // merged printer report
-  var k2Mode = false, k2Me = "", k2ErrText = "", k2Tool = {}, k2Moon = false, k2Rtc = false;                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
+  var k2Mode = false, k2Me = "", k2ErrText = "", k2ErrKey = 0, k2ErrSlot = "", k2Back = 0, k2Tool = {}, k2Moon = false, k2Rtc = false;                 // k2Me: this computer's address on the K2's network                             // the printer is a Creality K2 (its reports say so)
   var meta = { connected: false, configured: false, last_msg: 0, error: "" };
   var settings = { price_per_kg: 18.0, farmloop: false, name: "My printer", hide_ludicrous: false };
   var library = null;
@@ -196,6 +196,8 @@
     if (mod === "07" && (unit === 0xFE || unit === 0xFF)) where = "The " + (twoNozzles ? (unit === 0xFE ? "left " : "right ") : "") + "external spool";
     if (mod === "C2") {
       var n = parseInt(w[2] + w[3], 16);
+      // Known by the K2's own key (its console says what each means); the slot comes with it.
+      if (k2ErrKey === 849) return { title: "Filament did not unload", detail: "The filament" + (k2ErrSlot ? " in " + k2ErrSlot : "") + " did not pull back into the CFS. Find where it is caught, pull it out by hand, then follow the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
       return { title: "The printer reported a problem", detail: (k2ErrText ? k2ErrText + " " : "") + "Error " + n + ". Check the printer's screen.", clears: "Clears when the printer clears it.", level: "serious" };
     }
     if (w.length === 2) return describeStop(code);
@@ -742,6 +744,7 @@
     "Spool is tangled or stuck": "Free the spool, then resume.", "Filament is not coming out": "Check the spool and the nozzle, then resume.",
     "Filament is not feeding": "Check the spool and the nozzle.", "Filament is slipping": "Check that the spool turns freely.",
     "Filament may have snapped": "Pull it out and load it again.", "Filament change problem": "The printer could not change filament.",
+    "Filament did not unload": "Free it at the CFS, then see the printer.",
     "Slot is empty": "Load a spool to carry on.", "Front door is open": "Close it, then resume the print.", "Top cover is open": "Put it back, then resume the print.",
     "Side window is open": "Close it, then resume the print.", "Print head cover came off": "Put it back on, then resume the print.",
     "The print may have failed": "Look at the camera, then resume or stop it.", "The print may have moved": "Look at the camera, then resume or stop it.",
@@ -772,6 +775,7 @@
     var s = normalize();
     if (!s.connected || s.age === null || s.age > 120) return { on: false };
     var name = String(s.job || "").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "").trim() || "Your print";
+    if (k2Mode) name = name.replace(/_+/g, " ").trim() || "Your print";      // sent to a Creality, a name loses its spaces
     var out = { on: true, key: s.task_id + "|" + name, mode: "idle", label: "", job: name, pct: Math.round(s.percent || 0), left: Math.round((s.remaining_min || 0) * 60),
       layer: s.layer || 0, layers: s.total_layers || 0, msg: "", took: 0, grams: 0, bed: s.bed && isFinite(s.bed.temp) ? s.bed.temp : 0, alert: null };
     var last = stats.history[stats.history.length - 1] || {};
@@ -780,7 +784,7 @@
       if (s.state === "PAUSE" && out.alert) { out.mode = "needs"; out.label = "Needs you"; out.job = out.alert.title; out.msg = out.alert.msg; }
       else if (s.state === "PAUSE") { out.mode = "paused"; out.label = "Paused"; }
       else if (s.phase === "printing") { out.mode = "printing"; out.label = s.step_name && s.step !== 0 ? s.step_name : "Printing now"; }
-      else { out.mode = "ready"; out.label = s.step_name || "Getting ready"; }
+      else { out.mode = "ready"; out.label = s.step_name || "Getting ready"; if (!out.left && !out.layers) out.msg = "It starts printing in a few minutes."; }
       return out;
     }
     var ended = { FINISH: "done", STOPPED: "stopped", FAILED: "failed" }[s.state];
@@ -1085,6 +1089,10 @@
     var er = isDict(ws.err) ? ws.err : {}, ec = toInt(er.errcode, 0);
     p.hms = ec ? [{ attr: 0xC2000000, code: ec }] : [];
     k2ErrText = ec && er.value ? String(er.value).slice(0, 160) : "";
+    k2ErrKey = ec ? toInt(String(er.key === undefined ? "" : er.key).replace(/^key/, ""), 0) : 0;
+    var sl = /(\d)\W+([A-D])\b/.exec(k2ErrText);          // [ 1, "C" ]: box 1, slot C
+    k2ErrSlot = sl ? sl[1] + sl[2] : "";
+    if (sl && k2ErrText.length < 16) k2ErrText = "Slot " + k2ErrSlot + ".";
     // Speed: Silent is the K2's quiet mode (the Qmode macro); otherwise it goes by the speed factor.
     var qm = mr["gcode_macro Qmode"], gm = mr.gcode_move;
     if (qm && Number(qm.flag) === 1) p.spd_lvl = 1;
@@ -1104,7 +1112,11 @@
       if (!p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
     }
     // Resume was pressed and the nozzle is heating up again (about a minute): Klipper still says "paused".
-    if (Number(ws.state) === 8 && (p.gcode_state === "PAUSE" || p.gcode_state === "RUNNING")) { p.gcode_state = "RUNNING"; p.stg_cur = 7; }
+    if (Number(ws.state) === 8 && (p.gcode_state === "PAUSE" || p.gcode_state === "RUNNING")) {
+      // Not for ever: after two minutes it is not heating up, it is stuck and waiting for somebody.
+      if (!k2Back) k2Back = now();
+      if (p.gcode_state === "RUNNING" || now() - k2Back < 120) { p.gcode_state = "RUNNING"; p.stg_cur = 7; }
+    } else k2Back = 0;
     // What it is doing before the first layer: the K2 says no step, so it is read from the heaters
     // and the CFS (Bambu's step numbers, so the same names show). From layer 1 on, just printing.
     if (p.gcode_state === "RUNNING" && !(p.layer_num >= 1)) {

@@ -346,8 +346,9 @@
     pc.addTransceiver("video", { direction: "recvonly" });
     pc.ontrack = function (e) {
       if (pc !== rtc) return; rtcTracks++;
-      // Show each frame as soon as it arrives: no waiting to smooth the stream out (that is where the lag comes from).
-      try { if (e.receiver) { if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; } } catch (x) {} v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
+      // The player keeps its own short buffer, as on the phone. Told to keep none, late pieces counted as lost and the
+      // picture broke up here while the phone, on the same stream at the same time, was smooth (Ian, 2026-12-07).
+      v.srcObject = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]); v.play().catch(function () {}); };
     rtcLag = 0; rtcLagHits = 0; rtcJb = null;
     pc.oniceconnectionstatechange = function () { if (pc === rtc) rtcStage = "link " + pc.iceConnectionState; };
     pc.onconnectionstatechange = function () {
