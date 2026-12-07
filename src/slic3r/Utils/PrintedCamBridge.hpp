@@ -18,6 +18,8 @@ public:
     // hangs up or the page has been silent for half a minute.
     static unsigned short open(const std::string& host, unsigned short port, const std::string& me);
     static void           close();
+    // How the last one went, for finding out why there is no picture: connected or not, and how many messages each way.
+    static std::string    said();
 };
 
 } // namespace Slic3r

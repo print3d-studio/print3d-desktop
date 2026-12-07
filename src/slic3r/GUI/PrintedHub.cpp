@@ -824,7 +824,9 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_cam_bridge") {
         // A K2's camera on the Printer page, over TCP (PrintedCamBridge.hpp). Only ever to the printer in use.
         const int port = data.value("port", 0);
-        if (port <= 0) {
+        if (port < 0) {
+            broadcast({{"type", "cam_bridge"}, {"id", -1}, {"said", PrintedCamBridge::said()}});
+        } else if (port == 0) {
             PrintedCamBridge::close();
         } else {
             unsigned short mine = 0;

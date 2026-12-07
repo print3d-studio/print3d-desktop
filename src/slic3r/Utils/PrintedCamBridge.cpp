@@ -1,6 +1,7 @@
 #include "PrintedCamBridge.hpp"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <mutex>
@@ -17,6 +18,8 @@ using tcp      = asio::ip::tcp;
 using error    = boost::system::error_code;
 
 namespace {
+
+std::atomic<int> g_up{0}, g_page{0}, g_other{0}, g_printer{0}, g_lost{0}; // the last bridge's count
 
 constexpr int    CONNECT_SECONDS = 4;
 constexpr int    QUIET_SECONDS   = 30;
@@ -50,11 +53,14 @@ public:
         m_timer.expires_after(std::chrono::seconds(CONNECT_SECONDS));
         m_timer.async_wait([self](error e) { if (!e && !self->m_up) self->stop(); });
         m_tcp.async_connect({there, port}, [self](error e) {
-            if (e)
+            if (e) {
+                g_up = -1;
                 return self->stop();
+            }
             error x;
             self->m_tcp.set_option(tcp::no_delay(true), x);
             self->m_up = true;
+            g_up       = 1;
             self->watch();
             self->from_printer();
             self->to_printer();
@@ -115,6 +121,7 @@ private:
             // Only this computer; anything else on the network is ignored. (An error here belongs to one message, not to the socket.)
             if (!e && n > 0 && self->m_from.address() == self->m_me) {
                 self->m_page  = self->m_from;
+                ++g_page;
                 self->m_heard = std::chrono::steady_clock::now();
                 if (self->m_wait.size() < MOST_WAITING) {
                     std::vector<unsigned char> m(n + 2);
@@ -126,6 +133,8 @@ private:
                 } else
                     return self->stop();
             }
+            else if (!e)
+                ++g_other;
             if (e == asio::error::operation_aborted || e == asio::error::bad_descriptor)
                 return;
             self->from_page();
@@ -162,6 +171,7 @@ private:
                 if (self->m_page.port() != 0) {
                     error ignored;
                     self->m_udp.send_to(asio::buffer(self->m_out.data(), got), self->m_page, 0, ignored);
+                    ++(ignored ? g_lost : g_printer);
                 }
                 self->from_printer();
             });
@@ -189,6 +199,7 @@ std::shared_ptr<Bridge> g_now;
 unsigned short PrintedCamBridge::open(const std::string& host, unsigned short port, const std::string& me)
 {
     close();
+    g_up = g_page = g_other = g_printer = g_lost = 0;
     auto                 next = std::make_shared<Bridge>();
     const unsigned short mine = next->open(host, port, me);
     if (mine != 0) {
@@ -196,6 +207,12 @@ unsigned short PrintedCamBridge::open(const std::string& host, unsigned short po
         g_now = next;
     }
     return mine;
+}
+
+std::string PrintedCamBridge::said()
+{
+    return std::string(g_up > 0 ? "up" : g_up < 0 ? "refused" : "not up") + ", page " + std::to_string(g_page) + ", other " + std::to_string(g_other) + ", printer " +
+           std::to_string(g_printer) + ", lost " + std::to_string(g_lost);
 }
 
 void PrintedCamBridge::close()

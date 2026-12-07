@@ -325,7 +325,7 @@
   // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
   function camTag(unstable, words) {
     var t = document.getElementById("p3-cam-tag"); if (!t) return;
-    var want = (words || (unstable ? "Connection unstable" : "Live")) + (rtcWay && !words ? " (" + rtcWay + ")" : "");
+    var want = (words || (unstable ? "Connection unstable" : "Live")) + (rtcWay && !words ? " (" + rtcWay + (camSaid ? ": " + camSaid : "") + ")" : "");
     if (t.lastChild && t.lastChild.nodeValue === want) return;
     t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
     var h = document.getElementById("p3-cam-hint"), hi = window.P3DBridge ? window.P3DBridge.info() : null;
@@ -335,7 +335,7 @@
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
   function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; if (rtcWay === "TCP" && !keep) window.P3DBridge.post("printed_cam_bridge", { id: 0, port: 0 }); } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
-  var rtcWay = "", camAsk = 0, camWait = null;
+  var rtcWay = "", camAsk = 0, camWait = null, camSaid = "", camSaidAt = "";
   var NO_CANDIDATES = /a=(candidate:|end-of-candidates)[^\r\n]*\r?\n/gi;
   // The app connects to the printer's TCP port and answers with a UDP port on this computer for the page to use (0: it could not).
   function camBridge(port) {
@@ -345,7 +345,7 @@
       window.P3DBridge.post("printed_cam_bridge", { id: id, port: port });
     });
   }
-  window.P3DCamBridge = function (m) { if (camWait && m.id === camWait.id) camWait.done(Number(m.port) || 0); };
+  window.P3DCamBridge = function (m) { if (m.id === -1) { camSaid = m.said + "; " + camSaidAt; return; } if (camWait && m.id === camWait.id) camWait.done(Number(m.port) || 0); };
   var rtcUdp = false;      // the K2's video over UDP: only when TCP did not connect
   function rtcStart(keep) {
     rtcStop(keep);
@@ -392,7 +392,7 @@
       var me = window.P3DHub && window.P3DHub.k2Local ? window.P3DHub.k2Local() : "", at = /a=candidate:\S+ \d+ tcp \d+ \S+ (\d+) typ host tcptype passive/i.exec(a.sdp);
       return (!rtcUdp && me && at ? camBridge(Number(at[1])) : Promise.resolve(0)).then(function (port) {
         if (pc !== rtc) return;
-        if (!rtcUdp && !port) { rtcUdp = true; rtcStart(keep); return; }       // no way over TCP: as before
+        if (!rtcUdp && !port) { camSaid = "no bridge: " + (me ? "" : "no address ") + (at ? "port " + at[1] : "no port"); rtcUdp = true; rtcStart(keep); return; }       // no way over TCP: as before
         if (port) a.sdp = a.sdp.replace(NO_CANDIDATES, "").replace(/(a=mid:[^\r\n]*\r?\n)/, "$1a=candidate:1 1 udp 2130706431 " + me + " " + port + " typ host\r\n");
         rtcWay = port ? "TCP" : "UDP";
         rtcStage = "answered";
@@ -411,7 +411,7 @@
     if (!live) {
       // Not connected yet. The K2 can take 10 to 20 s to send its first picture: only after 30 s try again.
       if (!(v && v.videoWidth > 0)) showCam("Connecting to camera");
-      if (!rtcUdp && Date.now() - rtcAt > 10000) { rtcUdp = true; rtcStart(v && v.videoWidth > 0); return; }
+      if (!rtcUdp && Date.now() - rtcAt > 10000) { camSaidAt = rtcStage; window.P3DBridge.post("printed_cam_bridge", { id: -1, port: -1 }); rtcUdp = true; rtcStart(v && v.videoWidth > 0); return; }
       if (Date.now() - rtcAt > 30000) rtcStart(v && v.videoWidth > 0);
       return;
     }
