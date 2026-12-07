@@ -1109,6 +1109,8 @@
     // "standby" or "complete" from the last job; Creality's own state 1 says it is printing.
     if (Number(ws.state) === 1 && (p.gcode_state === "IDLE" || p.gcode_state === "FINISH" || p.gcode_state === "UNKNOWN")) {
       p.gcode_state = "RUNNING";
+      // Its progress is still the last print's (100%): the new one has none yet.
+      p.mc_percent = 0; p.layer_num = 0; p.mc_remaining_time = 0;
       if (!p.subtask_name) p.subtask_name = String(ws.printFileName || "").replace(/^.*\//, "").replace(/\.gcode$/i, "");
     }
     // Resume was pressed and the nozzle is heating up again (about a minute): Klipper still says "paused".

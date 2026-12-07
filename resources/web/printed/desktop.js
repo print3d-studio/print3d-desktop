@@ -325,16 +325,17 @@
   // pieces on the Wi-Fi or hardly moving. It changes back after a few good checks, not at the first one.
   function camTag(unstable, words) {
     var t = document.getElementById("p3-cam-tag"); if (!t) return;
-    var want = words || (unstable ? "Connection unstable" : "Live");
+    var want = (words || (unstable ? "Connection unstable" : "Live")) + (rtcWay && !words ? " (" + rtcWay + ")" : "");
     if (t.lastChild && t.lastChild.nodeValue === want) return;
     t.innerHTML = '<i style="' + (unstable ? "background:#F5B759;box-shadow:0 0 8px #F5B759" : "") + '"></i>' + want;
     var h = document.getElementById("p3-cam-hint"), hi = window.P3DBridge ? window.P3DBridge.info() : null;
     // Only a printer that has an Ethernet port is told to use it (the K2 does not).
     if (h) h.textContent = "For a steadier picture, " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "connect this printer by Ethernet or " : "") + "move " + (hi && (window.P3D_MODELS[hi.model] || {}).lan ? "it" : "this printer") + " closer to your router.";
-    if (h) h.style.display = want === "Connection unstable" && t.style.display !== "none" ? "block" : "none";
+    if (h) h.style.display = unstable && !words && t.style.display !== "none" ? "block" : "none";
   }
   // keep: connecting again while a picture is up; the last picture stays on screen, tagged, until the new video plays.
   function rtcStop(keep) { if (rtc) { try { rtc.close(); } catch (e) {} rtc = null; } var v = document.getElementById("p3-cam-vid"); if (v && !keep) v.srcObject = null; }
+  var rtcWay = "";
   var rtcUdp = false;      // the K2's video over UDP: only when TCP did not connect
   function rtcStart(keep) {
     rtcStop(keep);
@@ -368,6 +369,8 @@
       // The page names itself by a private alias (x.local) that the K2 cannot look up, and then the
       // video never starts: give it this computer's real address instead (the app knows it).
       var sdp = me ? d.sdp.replace(/[0-9a-f-]{36}\.local/gi, me) : d.sdp;
+      // This side's UDP address is left out as well: knowing it, the K2 calls back over UDP by itself.
+      if (!rtcUdp && /a=candidate:\S+ \d+ tcp /i.test(sdp)) sdp = sdp.replace(/a=candidate:\S+ \d+ udp [^\r\n]*\r?\n/gi, "");
       rtcStage = "asking the printer";
       return fetch("http://" + host + ":8000/call/webrtc_local", { method: "POST", headers: { "Content-Type": "text/plain" }, body: btoa(JSON.stringify({ type: d.type, sdp: sdp })) });
     }).then(function (r) { return r.text(); }).then(function (t) {
@@ -398,6 +401,8 @@
       return;
     }
     rtc.getStats().then(function (r) {
+      // Which way the video is coming, for the test builds: shown in the tag.
+      r.forEach(function (x) { if (x.type === "candidate-pair" && x.nominated && x.state === "succeeded") { var c = r.get(x.localCandidateId); if (c && c.protocol) rtcWay = String(c.protocol).toUpperCase(); } });
       r.forEach(function (x) {
         if (x.type !== "inbound-rtp" || (x.kind || x.mediaType) !== "video") return;
         var dec = x.framesDecoded || 0;
@@ -437,7 +442,7 @@
     if (d) d.style.display = on ? "none" : "";
     // Played once now, inside the click, so the page may play the K2's video when it arrives.
     if (on) { var vv = document.getElementById("p3-cam-vid"); if (vv && isK2Cam()) { try { vv.play().catch(function () {}); } catch (e) {} } }
-    if (on) { camLive = false; picSince = Date.now(); showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam() && !isPicCam()) window.P3DBridge.post("printed_camera"); }
+    if (on) { rtcUdp = false; rtcWay = ""; camLive = false; picSince = Date.now(); showCam(isK2Cam() ? "Connecting to camera" : "Connecting to the camera"); camStart(); if (!isK2Cam() && !isPicCam()) window.P3DBridge.post("printed_camera"); }
     else { box.classList.remove("full"); img.removeAttribute("src"); rtcStop(); }
   }
   function showCam(note) {
