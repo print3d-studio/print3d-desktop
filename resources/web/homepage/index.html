@@ -199,14 +199,24 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // Print history: what PRINT3D watched finish on this printer (hubcore's stats), newest first.
   var lastHist = "", allShown = "";
   var RES = {done: "Done", stopped: "Stopped", failed: "Failed"};
-  // A picture whose corners are not see-through has a background of its own: it fills the tile.
-  // A render on a clear background stays whole in the middle, on the tile's own grey.
+  // A project picture that is a photo (a solid rectangle, maybe with clear padding round it, like a
+  // MakerWorld cover) is cropped to the photo and fills the tile. A render of the part on a clear
+  // background stays whole in the middle, on the tile's grey. History pictures are already made on that grey.
   function fit(img) {
+    if (img.getAttribute("data-fit")) return;
     try {
-      var c = document.createElement("canvas"), w = c.width = 24, h = c.height = 24, x = c.getContext("2d");
-      x.drawImage(img, 0, 0, w, h);
-      var px = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(function (q) { return x.getImageData(q[0], q[1], 1, 1).data[3]; });
-      img.classList.toggle("full", px.every(function (a) { return a > 200; }));
+      var n = 48, c = document.createElement("canvas"); c.width = c.height = n;
+      var x = c.getContext("2d"); x.drawImage(img, 0, 0, n, n);
+      var d = x.getImageData(0, 0, n, n).data, x0 = n, y0 = n, x1 = -1, y1 = -1, solid = 0;
+      for (var y = 0; y < n; y++) for (var i = 0; i < n; i++) if (d[(y * n + i) * 4 + 3] > 200) { x0 = Math.min(x0, i); y0 = Math.min(y0, y); x1 = Math.max(x1, i); y1 = Math.max(y1, y); }
+      if (x1 < 0) return;
+      for (y = y0; y <= y1; y++) for (i = x0; i <= x1; i++) if (d[(y * n + i) * 4 + 3] > 200) solid++;
+      var box = (x1 - x0 + 1) * (y1 - y0 + 1);
+      if (solid / box < 0.97 || box < n * n * 0.25) return;   // a part on a clear background
+      var W = img.naturalWidth, H = img.naturalHeight, sx = x0 / n * W, sy = y0 / n * H, sw = (x1 - x0 + 1) / n * W, sh = (y1 - y0 + 1) / n * H;
+      var o = document.createElement("canvas"); o.width = Math.round(sw); o.height = Math.round(sh);
+      o.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, o.width, o.height);
+      img.setAttribute("data-fit", "1"); img.classList.add("full"); img.src = o.toDataURL("image/jpeg", 0.9);
     } catch (e) {}
   }
   window.P3DFit = fit;
@@ -217,7 +227,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var day = d ? when(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())) || "" : "";
     var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
     var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" onload="P3DFit(this)" src="' + esc(h.thumb) + '">' : CUBE;
+    var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" src="' + esc(h.thumb) + '">' : CUBE;
     var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My printer";
     return '<div class="bd h"><div class="th">' + pic + '</div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +
