@@ -186,6 +186,43 @@ void prune_history(const fs::path& dir)
     }
 }
 
+// The printer the plate's G-code says it was sliced for, or empty when it does not say. The slicers write it with their other
+// settings, near the start (Bambu) or the end (the others) of the file. Asked often, so the last answer is kept.
+std::string gcode_printer(const std::string& path)
+{
+    static std::string    last_path, last_answer;
+    static std::time_t    last_time = 0;
+    static std::uintmax_t last_size = 0;
+    boost::system::error_code ec;
+    const std::uintmax_t size = path.empty() ? 0 : fs::file_size(fs::path(path), ec);
+    if (path.empty() || ec || size == 0)
+        return {};
+    const std::time_t time = fs::last_write_time(fs::path(path), ec);
+    if (path == last_path && time == last_time && size == last_size)
+        return last_answer;
+    last_path = path;
+    last_time = time;
+    last_size = size;
+    last_answer.clear();
+    boost::nowide::ifstream in(path, std::ios::binary);
+    const std::uintmax_t    part = 512 * 1024;
+    for (const std::uintmax_t from : {std::uintmax_t(0), size > part ? size - part : std::uintmax_t(0)}) {
+        std::string text(static_cast<size_t>(std::min(part, size - from)), '\0');
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(from));
+        in.read(&text[0], static_cast<std::streamsize>(text.size()));
+        text.resize(static_cast<size_t>(std::max<std::streamsize>(0, in.gcount())));
+        const std::string key = "\n; printer_model = ";
+        const size_t      at  = text.find(key);
+        if (at != std::string::npos) {
+            const size_t start = at + key.size();
+            last_answer = text.substr(start, text.find_first_of("\r\n", start) - start);
+            break;
+        }
+    }
+    return last_answer;
+}
+
 // The window that shows what will be printed, until it is sent or closed.
 void open_send_window(const json& job, const fs::path& file)
 {
@@ -207,6 +244,14 @@ void open_send_window(const json& job, const fs::path& file)
 
 } // namespace
 
+bool printed_wrong_printer(Plater* plater)
+{
+    if (plater == nullptr || !(plater->only_gcode_mode() || plater->using_exported_file()) || !PrintedHub::get().has_printer())
+        return false;
+    const json job = printed_plate_json(plater);
+    return job.value("sliced", false) && job.value("model", std::string()) != PrintedHub::get().printer_model();
+}
+
 json printed_plate_json(Plater* plater)
 {
     json job = json::object();
@@ -218,7 +263,16 @@ json printed_plate_json(Plater* plater)
     const DynamicPrintConfig cfg    = bundle.full_config();
     const std::string        name   = into_u8(plater->get_project_name());
     const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");
-    const std::string        printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
+    std::string              printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
+    // An already sliced file was made for the printer it names, not for the one Prepare happens to be on.
+    if ((plater->only_gcode_mode() || plater->using_exported_file()) && plate != nullptr && plate->is_slice_result_valid()) {
+        std::string path = plater->only_gcode_mode() ? into_u8(plater->get_last_loaded_gcode()) : std::string();
+        if (path.empty() && plate->get_slice_result() != nullptr)
+            path = plate->get_slice_result()->filename;
+        const std::string made_for = gcode_printer(path.empty() ? plate->get_tmp_gcode_path() : path);
+        if (!made_for.empty())
+            printer_model = made_for;
+    }
 
     job["name"]          = name.empty() ? std::string("Untitled") : name;
     job["objects"]       = static_cast<int>(plater->model().objects.size());

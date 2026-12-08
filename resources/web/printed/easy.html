@@ -220,6 +220,15 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     if (Date.now() - libAt > 4000) { libAt = Date.now(); fetch("/api/library").then(function(r){ return r.json(); }).then(function(d){ libCache = d; }).catch(function(){}); }
     var st = P3DHub.state(), rows = [];
     function row(ok, text){ rows.push('<div class="ck2' + (ok ? "" : " warn") + '">' + (ok ? OKI : WAI) + '<span>' + esc(text) + '</span></div>'); }
+    var head = document.querySelector("#done .ok");
+    head.style.color = m.wrong_printer ? "#F5B759" : ""; head.firstChild.style.background = m.wrong_printer ? "#F5B759" : "";
+    if (m.wrong_printer) {
+      // A file that came already sliced, for another model. Print stays off.
+      var mine = P3DBridge.info().model;
+      row(false, "This file was sliced for the " + shortPrinter(m.made_for || "another printer").replace(/^Creality /, "") + ". Your printer is the " + ((window.P3D_MODELS[mine] || {}).name || MODEL[mine] || "other one") + ". Open the model itself and slice it.");
+      $("checks").innerHTML = rows.join(""); head.lastChild.textContent = "Made For Another Printer";
+      return;
+    }
     row(true, "Fits On The Plate");
     var busy = st.state === "RUNNING" || st.state === "PAUSE" || st.state === "PREPARE";
     if (!st.connected) row(false, "Your Printer Is Offline");

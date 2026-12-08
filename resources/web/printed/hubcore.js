@@ -126,7 +126,15 @@
   // Clear hides an alert until the printer stops reporting it (if it comes back, it shows again).
   // Ignore hides that alert for good, until it is taken off the ignored list. Nothing here is sent to the printer.
   var alertStore = { ignored: {}, cleared: {}, seen: {} };
+  // Stop was pressed and the printer went on all the same. A K2 caught in its own loading or unloading routine does this: its
+  // log of 2026-12-07 shows no stop arriving until it was switched off. Said on every printer, instead of nothing happening.
+  var NO_STOP = "FFFF-0001";
   function alertCodes(p) {
+    var codes = printerCodes(p), busy = ["RUNNING", "PAUSE", "PREPARE"].indexOf(p.gcode_state) >= 0;
+    if (alertStore.stop && !busy && p.gcode_state) { alertStore.stop = 0; saveJSON("alerts", alertStore); }
+    return alertStore.stop && now() - alertStore.stop > 30 ? [NO_STOP].concat(codes) : codes;
+  }
+  function printerCodes(p) {
     var list = (p.hms || []).filter(isDict).map(function (h) {
       var a = toInt(h.attr === undefined ? 0 : h.attr, 0), c = toInt(h.code === undefined ? 0 : h.code, 0);
       return hex4(Math.floor(a / 65536)) + "-" + hex4(a) + "-" + hex4(Math.floor(c / 65536)) + "-" + hex4(c);
@@ -186,6 +194,7 @@
   }
   // Plain words for a code. Exact wording only where the code's meaning is known; otherwise the part of the printer it came from.
   function describeAlert(code) {
+    if (code === NO_STOP) return { title: "The Printer Did Not Stop", detail: "You pressed Stop, but the printer is still going. It may be caught loading or unloading filament. Stop it on the printer's own screen. If that does nothing either, switch it off and on.", clears: "Clears when the printer stops.", level: "serious" };
     var w = code.split("-"), mod = w[0].slice(0, 2), unit = parseInt(w[0].slice(2), 16) || 0;
     var sev = w.length === 4 ? parseInt(w[2], 16) : 2;          // Bambu: 1 fatal, 2 pauses the print until cleared, 3 info
     var level = sev <= 2 ? "serious" : sev === 3 ? "warning" : "info";
@@ -763,6 +772,7 @@
   // ---- what the phone's lock screen is told -------------------------------
   // One short line for a problem: what to do, in words that fit the card without wrapping.
   var SHORT = {
+    "The Printer Did Not Stop": "Stop it on the printer's own screen.",
     "Spool Is Tangled Or Stuck": "Free the spool, then resume.", "Filament Is Not Coming Out": "Check the spool and the nozzle, then resume.",
     "Filament Is Not Feeding": "Check the spool and the nozzle.", "Filament Is Slipping": "Check that the spool turns freely.",
     "Filament May Have Snapped": "Pull it out and load it again.", "Filament Change Problem": "The printer could not change filament.",
@@ -890,6 +900,7 @@
       var ok = (act === "pause" && state === "RUNNING") || (act === "resume" && state === "PAUSE") || (act === "stop" && busy);
       if (!ok) return reply(409, { error: "the printer is " + (state.toLowerCase() || "not ready") + ", so it can't " + act });
       if (act === "stop" && stats.cur) stats.cur.stopped = true;
+      alertStore.stop = act === "stop" ? now() : 0; saveJSON("alerts", alertStore);   // kept, so every open page knows
       publish({ print: { sequence_id: "0", command: act, param: "" } });
       return reply(200, { ok: true });
     }
@@ -1014,6 +1025,7 @@
       var ok = (act === "pause" && state === "RUNNING") || (act === "resume" && state === "PAUSE") || (act === "stop" && busy);
       if (!ok) return reply(409, { error: "the printer is " + (state.toLowerCase() || "not ready") + ", so it can't " + act });
       if (act === "stop" && stats.cur) stats.cur.stopped = true;
+      alertStore.stop = act === "stop" ? now() : 0; saveJSON("alerts", alertStore);   // kept, so every open page knows
       // Through Creality's own socket, as its app does, so the printer's screen agrees.
       return set(act === "pause" ? { pause: 1 } : act === "resume" ? { pause: 0 } : { stop: 1 });
     }

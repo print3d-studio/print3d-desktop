@@ -109,6 +109,21 @@ Answer ask_page(const std::string& method, const std::string& path, const std::s
     return future.get();
 }
 
+// A Creality's slots are 1A to 1D on its screen and in the app; PRINT3D keeps them as A1 to A4. Either name is taken from an
+// AI, and it is always told the one the user sees.
+std::string kept_slot(std::string name)
+{
+    boost::algorithm::erase_all(name, " ");
+    const std::string up = boost::algorithm::to_upper_copy(name);
+    return up.size() == 2 && up[0] == '1' && up[1] >= 'A' && up[1] <= 'D' ? std::string("A") + static_cast<char>('1' + (up[1] - 'A')) : name;
+}
+
+std::string shown_slot(const std::string& slot)
+{
+    return printed_is_creality(PrintedHub::get().printer_model()) && slot.size() == 2 && slot[0] == 'A' && slot[1] >= '1' && slot[1] <= '4' ?
+               std::string("1") + static_cast<char>('A' + (slot[1] - '1')) : slot;
+}
+
 // The printer's state, cut down to what someone asking "what is it doing" needs.
 json short_printer(const json& st)
 {
@@ -131,7 +146,7 @@ json short_printer(const json& st)
     out["spools"] = json::array();
     if (st.contains("ams") && st["ams"].is_array())
         for (const json& a : st["ams"])
-            out["spools"].push_back({{"slot", a.value("slot", std::string())},
+            out["spools"].push_back({{"slot", shown_slot(a.value("slot", std::string()))},
                                      {"type", a.value("type", std::string())},
                                      {"color", a.contains("color") ? a["color"] : json()},
                                      {"percent_left", a.contains("remain") ? a["remain"] : json()},
@@ -370,9 +385,9 @@ json tool_list()
     add("printed_choose_spool", "POST", "/v1/spool",
         "Chooses the loaded spool a one-colour print will use, before slicing: the plate is then sliced for that spool's material, "
         "shown in its colour, and printed from it. Call it before printed_slice for every print. If the user named a colour, find it "
-        "in printed_status (spools A1 to A4 and external_spools). If no loaded spool matches, or they named none, list the loaded "
+        "in printed_status (spools, A1 to A4 or on a Creality 1A to 1D, and external_spools). If no loaded spool matches, or they named none, list the loaded "
         "colours with their slots and ask which to use. Never slice in one colour and print from another.",
-        {{"slot", described("string", "A1 to A4, or EXT (one nozzle), or EXT L / EXT R (two nozzles), as printed_status lists it.")}},
+        {{"slot", described("string", "A1 to A4 (1A to 1D on a Creality), or EXT (one nozzle), or EXT L / EXT R (two nozzles), as printed_status lists it.")}},
         json::array({"slot"}));
     add("printed_slice", "POST", "/v1/slice",
         "Slices the current plate with the printer, filament and quality chosen in PRINT3D. Choose the spool with printed_choose_spool "
@@ -386,7 +401,7 @@ json tool_list()
         "how it went.",
         {{"spools",
           {{"type", "object"},
-           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot A1 to A4 as the value, for example {\"0\": \"A3\"}. EXT names the external spool of a printer with one nozzle. On a printer with two nozzles, EXT L or EXT R names an external spool; it must be on the nozzle the filament was sliced for (nozzle in planned_spools)."},
+           {"description", "Optional. The spool for a filament: the filament's number from planned_spools as the key, a slot as printed_status lists it (A1 to A4, or 1A to 1D on a Creality) as the value, for example {\"0\": \"A3\"}. EXT names the external spool of a printer with one nozzle. On a printer with two nozzles, EXT L or EXT R names an external spool; it must be on the nozzle the filament was sliced for (nozzle in planned_spools)."},
            {"additionalProperties", text}}}});
     add("printed_pause", "POST", "/v1/printer/control", "Pauses the print that is running.", json::object(), json::array(), {{"action", "pause"}});
     add("printed_resume", "POST", "/v1/printer/control", "Resumes a paused print.", json::object(), json::array(), {{"action", "resume"}});
@@ -405,7 +420,7 @@ json tool_list()
     add("printed_set_spool_grams", "POST", "/v1/filament/grams",
         "Records how many grams are left on a spool in the user's filament library, for example after they weigh it or tell you. "
         "Name the spool by the slot it is loaded in. PRINT3D counts prints down from this number.",
-        {{"slot", described("string", "The slot the spool is loaded in: A1 to A4, or Ext for the holder.")},
+        {{"slot", described("string", "The slot the spool is loaded in: A1 to A4 (1A to 1D on a Creality), or Ext for the holder.")},
          {"grams", described("number", "Grams of filament left on the spool.")}},
         json::array({"slot", "grams"}));
     return list;
@@ -548,7 +563,12 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 const Answer plan = ask_page("POST", "/desk/plan", j["project"]["filaments"].dump());
                 const json   got  = plan.status == 200 ? json::parse(plan.body, nullptr, false) : json();
                 if (got.is_object() && got.contains("spools"))
+                    {
                     j["project"]["planned_spools"] = got["spools"];
+                    for (json& plan_row : j["project"]["planned_spools"])
+                        if (plan_row.is_object() && plan_row.contains("spool") && plan_row["spool"].is_string())
+                            plan_row["spool"] = shown_slot(plan_row["spool"].get<std::string>());
+                }
             }
         }
         return answer(200, j);
@@ -579,7 +599,17 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     }
 
     if (method == "GET" && path == "/v1/filament")
-        return ask_page("GET", "/api/library", "");
+    {
+        const Answer a   = ask_page("GET", "/api/library", "");
+        json         lib = a.status == 200 ? json::parse(a.body, nullptr, false) : json();
+        if (!lib.is_object() || !lib.contains("slots") || !lib["slots"].is_object())
+            return a;
+        json slots = json::object();
+        for (const auto& [slot, id] : lib["slots"].items())
+            slots[shown_slot(slot)] = id;
+        lib["slots"] = std::move(slots);
+        return answer(200, lib);
+    }
 
     if (method == "POST" && path == "/v1/open") {
         const std::string given = data.value("path", std::string());
@@ -674,8 +704,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     }
 
     if (method == "POST" && path == "/v1/spool") {
-        std::string name = boost::algorithm::to_upper_copy(data.value("slot", std::string()));
-        boost::algorithm::erase_all(name, " ");
+        std::string name = boost::algorithm::to_upper_copy(kept_slot(data.value("slot", std::string())));
         if (!PrintedHub::get().has_printer())
             return fail(409, "No printer is set up in PRINT3D yet. The user adds one on the Printer tab.");
         const Answer p  = ask_page("GET", "/api/state", "");
@@ -700,7 +729,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (n < 0)
                 return fail(400, exts.size() > 1 ? "This printer has two external spools: name EXT L or EXT R." : "This printer has one external spool: name it EXT.");
         } else
-            return fail(400, "Name the slot as printed_status lists it: A1 to A4, EXT, or EXT L / EXT R.");
+            return fail(400, "Name the slot as printed_status lists it: A1 to A4 (1A to 1D on a Creality), EXT, or EXT L / EXT R.");
         const std::string type = spool.is_object() ? spool.value("type", std::string()) : std::string();
         if (type.empty())
             return fail(409, "Nothing is loaded in " + data.value("slot", std::string()) + ". Pick a slot that has a spool in printed_status.");
@@ -719,7 +748,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         json picks = json::object();
         if (data.contains("spools") && data["spools"].is_object())
             for (const auto& [filament, slot] : data["spools"].items()) {
-                std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(slot.get<std::string>()) : std::string();
+                std::string name = slot.is_string() ? boost::algorithm::to_upper_copy(kept_slot(slot.get<std::string>())) : std::string();
                 boost::algorithm::erase_all(name, " ");
                 const bool ext   = name == "EXTL" || name == "EXTR" || name == "EXT";
                 const bool box   = name.size() == 2 && name[0] == 'A' && name[1] >= '1' && name[1] <= '4';
@@ -741,6 +770,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const json plate = printed_plate_json(p);
             if (!plate.value("sliced", false))
                 return fail(409, "The plate is not sliced yet. Slice it first.");
+            if (printed_wrong_printer(p))
+                return fail(409, "This file was sliced for " + plate.value("printer_model", std::string("another printer")) +
+                                 ", not for the user's printer, so it can't be printed. Open the model itself and slice it.");
             // The user has told their AI to print; that is the confirmation. The window opens,
             // checks what it always checks, and sends by itself if nothing is in the way.
             PrintedHub::get().send_next_job_unasked(picks);
@@ -948,7 +980,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
     if (method == "POST" && path == "/v1/filament/grams") {
         if (!data.contains("grams") || !data["grams"].is_number() || data.value("slot", std::string()).empty())
             return fail(400, "Give the slot (A1 to A4, or Ext) and the grams left.");
-        return ask_page("POST", "/api/library", json{{"action", "grams"}, {"slot", data.value("slot", std::string())}, {"grams", data["grams"]}}.dump());
+        return ask_page("POST", "/api/library", json{{"action", "grams"}, {"slot", kept_slot(data.value("slot", std::string()))}, {"grams", data["grams"]}}.dump());
     }
 
     if (method == "POST" && path == "/v1/printer/light")

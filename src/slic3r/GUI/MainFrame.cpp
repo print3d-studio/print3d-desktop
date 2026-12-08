@@ -115,6 +115,7 @@
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
+#include "PrintedSend.hpp"
 #include <wx/stattext.h>
 #include "Widgets/ProgressDialog.hpp"
 #include "Widgets/StaticBox.hpp"
@@ -2738,6 +2739,9 @@ void MainFrame::printed_print_plate()
 
 bool MainFrame::get_enable_print_status()
 {
+    // A file sliced for another model than the user's printer is never offered for printing (exporting it is fine).
+    if (m_print_select != eExportGcode && m_print_select != eExportSlicedFile && m_print_select != eExportAllSlicedFile && printed_wrong_printer(m_plater))
+        return false;
     bool enable = true;
 
     PartPlateList &part_plate_list = m_plater->get_partplate_list();

@@ -16553,6 +16553,9 @@ int Plater::new_project(bool skip_confirm, bool silent, const wxString& project_
     up_to_date(true, true);
     // clear_all() above also removed the missing-plugin notices; show them again for the current presets.
     refresh_missing_plugin_notifications();
+    // printed: a sliced file opened before this may have left another printer's plate and settings behind.
+    if (!silent && PrintedHub::get().has_printer() && !PrintedHub::get().prepares_live())
+        printed_use_live_printer(true);
     return wxID_YES;
 }
 

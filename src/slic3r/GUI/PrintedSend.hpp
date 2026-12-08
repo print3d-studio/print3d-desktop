@@ -13,6 +13,10 @@ class Plater;
 // sliced, and if so the time, grams and filaments. Call on the GUI thread.
 nlohmann::json printed_plate_json(Plater* plater);
 
+// An already sliced file is open and it was sliced for another model than the user's printer. It can be looked at but not
+// printed. Read from the file itself, so it stays right whatever Prepare is set to. Call on the GUI thread.
+bool printed_wrong_printer(Plater* plater);
+
 // printed's Send To Printer: packs the sliced plate, then opens a window that shows what
 // will be printed, on which printer, on which build plate, with which spools. Nothing leaves
 // this computer until the user presses Send And Print in that window. With no printer set

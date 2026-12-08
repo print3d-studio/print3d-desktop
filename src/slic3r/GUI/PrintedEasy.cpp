@@ -201,6 +201,8 @@ void tell_panel()
         state["sliced"]  = plate.value("sliced", false);
         state["view"]    = p->is_preview_shown() ? "sliced" : "model";
         state["slicing"] = plate.value("slicing", false);
+        state["wrong_printer"] = printed_wrong_printer(p);
+        state["made_for"]      = plate.value("printer_model", std::string());
         state["seconds"] = plate.value("seconds", 0);
         state["grams"]   = plate.value("grams", 0.0);
         if (plate.contains("filaments") && plate["filaments"].is_array() && !plate["filaments"].empty())
@@ -456,6 +458,13 @@ void printed_easy_message(const json& data)
             Tab*          tab    = wxGetApp().get_tab(Preset::TYPE_PRINTER);
             Plater*       p      = plater();
             PresetBundle& bundle = *wxGetApp().preset_bundle;
+            // A sliced file is open: its settings are the file's own and stay. Only whether it can be printed may have changed.
+            if (p != nullptr && (p->only_gcode_mode() || p->using_exported_file())) {
+                if (wxGetApp().mainframe != nullptr)
+                    wxGetApp().mainframe->update_slice_print_status(MainFrame::eEventPlateUpdate);
+                tell_panel();
+                return;
+            }
             // By the model's whole name (PrintedModels.hpp): "k2" is the K2, not the K2 Plus.
             auto is_model = [](const std::string& m, const std::string& key) { const PrintedModel* known = printed_model_named(m); return known != nullptr && key == known->key; };
             const PrintedModel* wanted = printed_model(value);
