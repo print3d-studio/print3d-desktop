@@ -50,6 +50,12 @@ void AuiMgr::apply_color_mode()
     GetArtProvider()->SetColour(wxAUI_DOCKART_INACTIVE_CAPTION_TEXT_COLOUR, *wxWHITE);
     GetArtProvider()->SetColour(wxAUI_DOCKART_SASH_COLOUR, sash_color);
     GetArtProvider()->SetColour(wxAUI_DOCKART_BORDER_COLOUR, is_dark ? *wxBLACK : wxColour(207, 206, 212));
+    // printed: the strips between the panes are drawn by the window that holds them, so it has to be told and drawn again.
+    GetArtProvider()->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, sash_color);
+    if (wxWindow* holder = GetManagedWindow()) {
+        holder->SetBackgroundColour(sash_color);
+        holder->Refresh();
+    }
 }
 
 void AuiMgr::track_docked_size(wxWindow* window)
