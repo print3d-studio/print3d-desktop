@@ -272,7 +272,7 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,var(--gl-w-070),tra
     if (!job || view !== "review" || $("go").classList.contains("off")) return;
     started = false;
     $("s-lab").textContent = "Sending To Your Printer"; $("s-pct").textContent = "0%"; $("s-bar").style.width = "0"; $("s-cancel").classList.remove("hide");
-    show("sending");
+    show("sending"); note("waiting", "The file is being sent to the printer.");
     P3DBridge.post("printed_send_upload");
   }
 
@@ -304,6 +304,9 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,var(--gl-w-070),tra
     if (m.state === "uploading") {
       var p = m.total ? Math.min(99, Math.floor(100 * m.sent / m.total)) : 0;
       $("s-pct").textContent = p + "%"; $("s-bar").style.width = p + "%";
+    } else if (m.state === "again") {
+      $("s-lab").textContent = "Connection Dropped. Trying Again"; $("s-pct").textContent = "0%"; $("s-bar").style.width = "0";
+      note("waiting", "The connection to the printer dropped. The file is being sent again by itself.");
     } else if (m.state === "uploaded") startPrint();
     else if (m.state === "cancelled") { note("cancelled", "The send was cancelled."); lastRows = ""; show("review"); draw(); }
     else if (m.state === "failed") fail(m.error);

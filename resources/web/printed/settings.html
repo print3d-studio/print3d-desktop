@@ -478,7 +478,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("acct-out").classList.toggle("hide", !!ac.signed_in);
     if (!nameEdit) $("acct-name").textContent = ac.signed_in ? (ac.name || "Not Set") : "\u2013";
     $("acct-email").textContent = ac.signed_in ? ac.email : "\u2013";
-    $("acct-here").textContent = ac.signed_in ? "Signed in on this computer." : "\u2013";
+    showOthers(ac);
     $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").classList.toggle("off", !ac.signed_in);
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
@@ -494,6 +494,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   // ---- the PRINT3D phone app: pairing by QR code, the account's phones, deleting the account ----
   // pairing: "" (closed) | "ask" (asked once, right after Pro starts) | "code" (the QR is up)
   var pairing = "", pairPhones = -1, pairTick = null, delSure = false, wasPro = null; var askedDev = false;
+  // Other computers on this account (a lost one, an old one): signed out together, in two presses.
+  var othSure = 0;
+  function othersOf(ac){ var d = ac.devices || []; return d.some(function(x){ return x.here; }) ? d.filter(function(x){ return x.kind === "computer" && !x.here; }) : []; }
+  function showOthers(ac){
+    var n = ac.signed_in ? othersOf(ac).length : 0, sure = Date.now() < othSure;
+    $("acct-here").innerHTML = !ac.signed_in ? "\u2013" : !n ? "Signed in on this computer." :
+      "Also signed in on " + (n === 1 ? "1 other computer. " : n + " other computers. ") +
+      '<span role="button" tabindex="0" class="lnk" style="color:var(--tx-ff8f84);white-space:nowrap" data-act="others-remove">' + (sure ? "Press Again To Sign " + (n === 1 ? "It" : "Them") + " Out" : "Sign " + (n === 1 ? "It" : "Them") + " Out") + '</span>';
+  }
   function phonesOf(ac){ return (ac.devices || []).filter(function(d){ return d.kind === "phone"; }); }
   function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
   function showPair(ac){
@@ -671,6 +680,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       // Two presses: Remove sits right next to Done, and one stray click signs the phone out.
       if (!a.dataset.sure) { a.dataset.sure = "1"; a.textContent = "Press again to remove"; setTimeout(function(){ if (a.isConnected) { delete a.dataset.sure; a.textContent = "Remove"; } }, 4000); }
       else P3DBridge.post("printed_account_device_remove", {id: a.getAttribute("data-id")});
+    }
+    else if (act === "others-remove") {
+      if (Date.now() < othSure) { othSure = 0; othersOf(acctNow()).forEach(function(d){ P3DBridge.post("printed_account_device_remove", {id: d.id}); }); }
+      else { othSure = Date.now() + 5000; setTimeout(showAi, 5100); }
+      showOthers(acctNow());
     }
     else if (act === "acct-delete") { if (delSure) { delSure = false; P3DBridge.post("printed_account_delete", {}); } else { delSure = true; setTimeout(function(){ delSure = false; showAi(); }, 6000); } showAi(); }
     else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }

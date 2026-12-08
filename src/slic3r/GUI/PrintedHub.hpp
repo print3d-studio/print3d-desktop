@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <map>
@@ -181,8 +182,10 @@ private:
     bool is_k2() const { return printed_is_creality(printer_model()); }
     std::shared_ptr<PrintedUpload> m_upload;
     std::shared_ptr<Http>          m_k2_upload;  // a send to a K2 (HTTP to its port 80)
-    void start_k2_upload(const std::string& remote);
-    int                          m_upload_run{0};   // which upload the callbacks belong to
+    bool                           m_k2_again{false}; // its connection dropped: a second try is about to start
+    void start_k2_upload(const std::string& host, const std::string& remote, bool second);
+    void k2_upload_dropped(int run, const std::string& host, const std::string& remote, bool second);
+    std::atomic<int>             m_upload_run{0};   // which upload the callbacks belong to
     nlohmann::json               m_job;             // null when no file is waiting
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;

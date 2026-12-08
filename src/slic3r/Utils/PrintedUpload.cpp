@@ -7,8 +7,13 @@
 #include <openssl/x509.h>
 #include <openssl/x509_vfy.h>
 
+#include <boost/log/trivial.hpp>
+
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -29,6 +34,7 @@ struct PrintedUpload::Impl
     std::uint64_t     last_sent{0};
 
     void run();
+    bool copy(std::string& error, bool& dropped);
 
     static int      check_pin(X509_STORE_CTX* store, void* arg);
     static CURLcode on_ssl_ctx(CURL* curl, void* ssl_ctx, void* arg);
@@ -109,10 +115,34 @@ int PrintedUpload::Impl::on_progress(void* arg, curl_off_t, curl_off_t, curl_off
 
 void PrintedUpload::Impl::run()
 {
+    for (bool second = false;; second = true) {
+        std::string error;
+        bool        dropped = false;
+        if (copy(error, dropped)) {
+            done(true, "");
+            return;
+        }
+        if (dropped && !second && !cancelled.load()) {
+            last_sent = 0;
+            if (progress)
+                progress(0, 0);
+            for (int i = 0; i < 30 && !cancelled.load(); ++i) // a moment, so the printer notices too
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (!cancelled.load())
+                continue;
+        }
+        done(false, cancelled.load() ? std::string() : error);
+        return;
+    }
+}
+
+// One try. False: `error` says why, and `dropped` that the connection broke off part of the way.
+bool PrintedUpload::Impl::copy(std::string& error, bool& dropped)
+{
     std::FILE* file = open_for_reading(local_path);
     if (file == nullptr) {
-        done(false, "The sliced file could not be read.");
-        return;
+        error = "The sliced file could not be read.";
+        return false;
     }
     std::fseek(file, 0, SEEK_END);
     const long size = std::ftell(file);
@@ -124,8 +154,8 @@ void PrintedUpload::Impl::run()
         if (curl != nullptr)
             curl_easy_cleanup(curl);
         std::fclose(file);
-        done(false, "The sliced file could not be read.");
-        return;
+        error = "The sliced file could not be read.";
+        return false;
     }
 
     const bool        v6  = host.find(':') != std::string::npos && host.front() != '[';
@@ -161,16 +191,17 @@ void PrintedUpload::Impl::run()
     curl_easy_cleanup(curl);
     std::fclose(file);
 
-    if (rc == CURLE_OK) {
-        done(true, "");
-        return;
-    }
-    if (cancelled.load()) {
-        done(false, "");
-        return;
-    }
-    std::string error;
-    if (pin_refused)
+    if (rc == CURLE_OK)
+        return true;
+    if (cancelled.load())
+        return false;
+    const std::string detail = why[0] != 0 ? std::string(why) : std::string(curl_easy_strerror(rc));
+    BOOST_LOG_TRIVIAL(warning) << "printed upload: " << detail;
+    dropped = last_sent > 0 && !pin_refused &&
+              (rc == CURLE_OPERATION_TIMEDOUT || rc == CURLE_SEND_ERROR || rc == CURLE_RECV_ERROR || rc == CURLE_GOT_NOTHING || rc == CURLE_PARTIAL_FILE);
+    if (dropped)
+        error = printed_upload_dropped;
+    else if (pin_refused)
         error = "The printer's identity has changed since it was set up. Forget the printer in Settings and add it again.";
     else if (rc == CURLE_LOGIN_DENIED)
         error = "The printer refused the access code. Check the code on the printer's screen.";
@@ -179,14 +210,12 @@ void PrintedUpload::Impl::run()
     else if (rc == CURLE_REMOTE_DISK_FULL || rc == CURLE_UPLOAD_FAILED || rc == CURLE_REMOTE_ACCESS_DENIED) {
         // Most often there is simply no USB drive (or card) in the printer: the printer saves each
         // print there before it starts (seen on an X2D with no drive: FTP 553).
-        done(false, "Put a USB drive in the printer's front port (A1, P1 and X1 printers use a microSD card), "
-                    "then send again. The printer saves each print there before it starts. If one is in, it may be full.");
-        return;
+        error = "Put a USB drive in the printer's front port (A1, P1 and X1 printers use a microSD card), "
+                "then send again. The printer saves each print there before it starts. If one is in, it may be full.";
     }
     else
-        error = "The file could not be copied to the printer.";
-    const std::string detail = why[0] != 0 ? std::string(why) : std::string(curl_easy_strerror(rc));
-    done(false, error + " (" + detail + ")");
+        error = "The file could not be copied to the printer. (" + detail + ")";
+    return false;
 }
 
 PrintedUpload::PrintedUpload() : m_impl(std::make_shared<Impl>()) {}

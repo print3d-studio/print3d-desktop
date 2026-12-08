@@ -7,6 +7,10 @@
 
 namespace Slic3r {
 
+// Said when the connection broke off twice while a file was being sent, on any printer.
+inline constexpr const char* printed_upload_dropped =
+    "The connection to the printer dropped while the file was being sent. Check that the printer is on and close enough to your Wi-Fi, then try again.";
+
 // Copies one sliced file onto a printer's own storage: FTP over TLS on port 990 (TLS from the
 // first byte), user "bblp" with the access code, the same way the phone app does it
 // (Upload.swift). The printer insists that the data connection continues the TLS session of
@@ -19,6 +23,7 @@ namespace Slic3r {
 class PrintedUpload
 {
 public:
+    // A copy whose connection drops starts over once by itself, which is told as progress(0, 0).
     using Progress = std::function<void(std::uint64_t sent, std::uint64_t total)>;
     using Done     = std::function<void(bool ok, const std::string& error)>;
 

@@ -4,6 +4,7 @@
 #include "GUI.hpp"
 #include "GUI_App.hpp"
 #include "MainFrame.hpp"
+#include "Notebook.hpp"
 #include "PartPlate.hpp"
 #include "Plater.hpp"
 #include "PrintedAccount.hpp"
@@ -1006,6 +1007,16 @@ std::string PrintedApi::link_call(const std::string& tool, const std::string& ar
     for (const json& t : tool_list()) {
         if (t.value("name", std::string()) != tool || only_here(tool))
             continue;
+        // Settings shows the account, the pairing code for a phone and new links: not for an app on somebody else's servers.
+        if (tool == "printed_look") {
+            Answer     where;
+            const bool known = on_gui_wait([] { return answer(wxGetApp().mainframe != nullptr && wxGetApp().mainframe->m_tabpanel != nullptr &&
+                                                              wxGetApp().mainframe->m_tabpanel->GetSelectedPageName() != TAB_ID_PRINTED_SETTINGS ? 200 : 403, json::object()); }, where, 6);
+            if (!known || where.status != 200) {
+                result = said("PRINT3D's Settings are open, and they are not shown over a link. Ask the user to go to another page.", true);
+                break;
+            }
+        }
         const std::string method = t.value("method", std::string("GET"));
         json              body   = json::parse(args, nullptr, false);
         if (!body.is_object())

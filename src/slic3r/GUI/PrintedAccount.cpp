@@ -370,7 +370,7 @@ void PrintedAccount::device_remove(const std::string& id)
             m_devices = body["devices"];
             changed();
         } else
-            changed(status == 0 ? "PRINT3D could not reach its service. The phone is still signed in." : said(body, "The phone could not be removed. Try again."));
+            changed(status == 0 ? "PRINT3D could not reach its service. It is still signed in." : said(body, "It could not be signed out. Try again."));
     });
 }
 

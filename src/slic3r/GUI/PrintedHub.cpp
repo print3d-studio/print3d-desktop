@@ -50,6 +50,8 @@
 #include <cstdint>
 #include <exception>
 #include <iterator>
+#include <memory>
+#include <thread>
 #include <utility>
 
 namespace Slic3r {
@@ -935,9 +937,10 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_send_cancel") {
         if (m_upload)
             m_upload->cancel();
-        if (m_k2_upload) {
+        if (m_k2_upload || m_k2_again) {
             ++m_upload_run; // its progress callback cancels it
             m_k2_upload.reset();
+            m_k2_again = false;
             broadcast({{"type", "send"}, {"state", "cancelled"}});
         }
     } else if (command == "printed_camera") {
@@ -1138,6 +1141,8 @@ void PrintedHub::clear_job()
         m_upload->cancel();
     m_upload.reset();
     ++m_upload_run;
+    m_k2_upload.reset(); // left here, it would keep every later send from starting
+    m_k2_again = false;
     m_job = json();
     m_job_file.clear();
 }
@@ -1147,7 +1152,7 @@ void PrintedHub::clear_job()
 // Starting the print is the page's next step (POST /api/print, answered by hubcore.js).
 void PrintedHub::start_upload()
 {
-    if (!m_job.is_object() || m_job_file.empty() || m_upload || m_k2_upload)
+    if (!m_job.is_object() || m_job_file.empty() || m_upload || m_k2_upload || m_k2_again)
         return;
     const std::string remote = text_of(m_job, "remote");
     if (!configured() || remote.empty()) {
@@ -1155,7 +1160,7 @@ void PrintedHub::start_upload()
         return;
     }
     if (is_k2()) {
-        start_k2_upload(remote);
+        start_k2_upload(text_of(m_data, "host"), remote, false);
         return;
     }
     const int run = ++m_upload_run;
@@ -1164,7 +1169,11 @@ void PrintedHub::start_upload()
         text_of(m_data, "host"), text_of(m_data, "code"), text_of(m_data, "pin"), m_job_file, remote,
         [this, run](std::uint64_t sent, std::uint64_t total) {
             on_gui([this, run, sent, total] {
-                if (run == m_upload_run)
+                if (run != m_upload_run)
+                    return;
+                if (total == 0) // it starts over
+                    broadcast({{"type", "send"}, {"state", "again"}});
+                else
                     broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", sent}, {"total", total}});
             });
         },
@@ -1185,15 +1194,43 @@ void PrintedHub::start_upload()
 
 // A K2 takes the sliced G-code over plain HTTP, POST http://<printer>/upload/<name>, the way
 // Creality Print sends it (CrealityPrint.cpp). Starting it is the page's next step, as for Bambu.
-void PrintedHub::start_k2_upload(const std::string& remote)
+// A second try follows by itself when the connection drops, as it does for a Bambu (PrintedUpload).
+void PrintedHub::start_k2_upload(const std::string& host, const std::string& remote, bool second)
 {
-    const int run = ++m_upload_run;
+    using Clock = std::chrono::steady_clock;
+    // Only touched by the request's own thread.
+    struct Seen
+    {
+        std::uint64_t     sent{0};
+        int               percent{-1};
+        bool              stalled{false};
+        Clock::time_point at{Clock::now()};
+    };
+    const int run  = ++m_upload_run;
+    auto      seen = std::make_shared<Seen>();
     broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", 0}, {"total", 0}});
-    m_k2_upload = Http::post("http://" + text_of(m_data, "host") + "/upload/" + Http::url_encode(remote))
+    m_k2_upload = Http::post("http://" + host + "/upload/" + Http::url_encode(remote))
         .form_add_file("file", fs::path(m_job_file), remote)
-        .on_progress([this, run](Http::Progress p, bool& cancel) {
-            cancel = run != m_upload_run;
+        .on_progress([this, run, seen, host, remote, second](Http::Progress p, bool& cancel) {
+            cancel = seen->stalled || run != m_upload_run;
+            if (cancel)
+                return;
             const std::uint64_t sent = p.ulnow, total = p.ultotal;
+            const auto          now  = Clock::now();
+            if (sent != seen->sent) {
+                seen->sent = sent;
+                seen->at   = now;
+            } else if (now - seen->at > std::chrono::seconds(total > 0 && sent >= total ? 120 : 30)) {
+                // Nothing has moved for half a minute (or the printer has the file and says nothing): given up on.
+                seen->stalled = cancel = true;
+                on_gui([this, run, host, remote, second] { k2_upload_dropped(run, host, remote, second); });
+                return;
+            }
+            // curl reports many times a second; the pages only need each percent.
+            const int percent = total > 0 ? static_cast<int>(100 * sent / total) : 0;
+            if (percent == seen->percent)
+                return;
+            seen->percent = percent;
             on_gui([this, run, sent, total] {
                 if (run == m_upload_run)
                     broadcast({{"type", "send"}, {"state", "uploading"}, {"sent", sent}, {"total", total}});
@@ -1207,15 +1244,48 @@ void PrintedHub::start_k2_upload(const std::string& remote)
                 broadcast({{"type", "send"}, {"state", "uploaded"}});
             });
         })
-        .on_error([this, run](std::string, std::string error, unsigned status) {
-            on_gui([this, run, error, status] {
+        .on_error([this, run, host, remote, second](std::string, std::string error, unsigned status) {
+            on_gui([this, run, host, remote, second, error, status] {
                 if (run != m_upload_run)
                     return;
+                BOOST_LOG_TRIVIAL(warning) << "printed K2 upload: HTTP " << status << " " << error;
+                if (status == 0) {
+                    k2_upload_dropped(run, host, remote, second);
+                    return;
+                }
                 m_k2_upload.reset();
-                broadcast({{"type", "send"}, {"state", "failed"}, {"error", "The printer did not take the file (" + (status ? "HTTP " + std::to_string(status) : error) + ")."}});
+                broadcast({{"type", "send"}, {"state", "failed"}, {"error", "The printer did not take the file. Its storage may be full. (HTTP " + std::to_string(status) + ")"}});
             });
         })
         .perform();
+}
+
+void PrintedHub::k2_upload_dropped(int run, const std::string& host, const std::string& remote, bool second)
+{
+    if (run != m_upload_run)
+        return;
+    m_k2_upload.reset();
+    if (second) {
+        broadcast({{"type", "send"}, {"state", "failed"}, {"error", printed_upload_dropped}});
+        return;
+    }
+    // The old request stops counting here; the new one gets its own number. A moment's pause lets the printer notice.
+    const int wait = ++m_upload_run;
+    m_k2_again     = true;
+    broadcast({{"type", "send"}, {"state", "again"}});
+    std::thread([this, wait, host, remote] {
+        std::this_thread::sleep_for(std::chrono::seconds(3));
+        on_gui([this, wait, host, remote] {
+            if (wait != m_upload_run || !m_k2_again)
+                return; // cancelled, or the window was closed
+            m_k2_again = false;
+            // The file is for the printer it was sent to, not for one switched to since.
+            if (!is_k2() || text_of(m_data, "host") != host || m_job_file.empty())
+                broadcast({{"type", "send"}, {"state", "failed"}, {"error", printed_upload_dropped}});
+            else
+                start_k2_upload(host, remote, true);
+        });
+    }).detach();
 }
 
 void PrintedHub::ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done)
