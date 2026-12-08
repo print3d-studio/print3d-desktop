@@ -196,6 +196,7 @@ private:
     int                          m_ask_id{0};
     std::vector<wxWebView*>      m_views;
     nlohmann::json               m_data;
+    bool                m_code_unread{false}; // the password store has the live printer's code but would not give it
     mutable std::string m_stored_code; // the access code as last put in the password store      // what is kept on disk: the printer and the hub's saved data
     std::string                  m_state{"idle"};
     std::string                  m_error;

@@ -201,8 +201,10 @@ void PrintedHub::load()
             m_data["code"] = code;
             m_stored_code  = code;
         }
-        else
+        else {
+            m_code_unread = true;
             BOOST_LOG_TRIVIAL(warning) << "printed: the saved access code could not be read back; the printer will need connecting again.";
+        }
     }
     if (!m_data.contains("parked") || !m_data["parked"].is_array())
         m_data["parked"] = json::array();
@@ -253,8 +255,15 @@ void PrintedHub::save() const
             json              on_disk = m_data;
             const std::string code    = text_of(m_data, "code");
             if (code.empty()) {
-                printed_secret_forget("printer-access-code");
-                on_disk.erase("code_stored");
+                if (m_code_unread) // it is there but could not be read this time: leave it for the next start
+                    on_disk["code_stored"] = true;
+                else {
+                    printed_secret_forget("printer-access-code");
+                    // Forgotten here too. Going to a printer without a code and back, the code was taken for still stored,
+                    // was not stored again, and was gone at the next start (2026-12-07).
+                    m_stored_code.clear();
+                    on_disk.erase("code_stored");
+                }
             } else if (code == m_stored_code || printed_secret_set("printer-access-code", code)) {
                 m_stored_code = code;
                 on_disk.erase("code");
@@ -347,7 +356,9 @@ void PrintedHub::park_live()
     }
     m_fails     = 0;
     m_next_look = {};
-    if (configured()) {
+    // Also one whose access code was lost: it keeps its name, hours and slots, and asks for the code when it is next used.
+    m_code_unread = false;
+    if (configured() || (!text_of(m_data, "host").empty() && !text_of(m_data, "model").empty())) {
         json other = json::object();
         other["id"]   = text_of(m_data, "id").empty() ? std::to_string(wxGetUTCTimeMillis().GetValue()) : text_of(m_data, "id");
         other["name"] = printer_name();
@@ -749,6 +760,7 @@ void PrintedHub::on_message(const std::string& text)
         m_moved_from.clear();
         m_data["host"] = host;
         m_data["code"] = code;
+        m_code_unread  = false;
         if (k2)
             m_data["model"] = text_of(data, "model");
         else if (is_k2())
@@ -792,6 +804,7 @@ void PrintedHub::on_message(const std::string& text)
         m_started = false;
         PrintedCamera::get().configure("", "", "", nullptr);
         m_moved_from.clear();
+        m_code_unread = false;
         remember(m_data, m_data["store"]);
         for (const char* key : PRINTER_KEYS)
             m_data.erase(key);
@@ -877,9 +890,12 @@ void PrintedHub::on_message(const std::string& text)
         if ((configured() ? 1 : 0) + int(m_data["parked"].size()) >= printer_limit())
             return;
         // Sets the live printer aside so the Printer page shows its connect screen for a new one.
-        park_live();
-        save();
-        restart_pages();
+        // One that only lacks its code is the one being connected.
+        if (configured() || text_of(m_data, "host").empty()) {
+            park_live();
+            save();
+            restart_pages();
+        }
         call_app("printed_open_tab", {{"id", "printer"}});
     } else if (command == "printed_print_again") {
         // Print History's Print Again: the Send To Printer window for a print sent before.
