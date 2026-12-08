@@ -10299,10 +10299,21 @@ void GUI_App::window_pos_center(wxTopLevelWindow *window)
     }
 }
 
-// printed: someone set up before the Print Responsibly step existed sees it once, on its own.
+// printed: whether this computer's record ({"at": ..., "terms": "2026-12-06"}) is for the Terms of now, or later ones.
+static bool printed_agreed(const AppConfig &config)
+{
+    const std::string kept = config.get("printed_agreed");
+    if (kept.empty())
+        return false;
+    const auto rec   = nlohmann::json::parse(kept, nullptr, false);
+    const auto terms = rec.is_object() ? rec.find("terms") : rec.end();
+    return rec.is_object() && terms != rec.end() && terms->is_string() && terms->get<std::string>() >= printed_terms;
+}
+
+// printed: someone set up before the Print Responsibly step existed, or who agreed to older Terms, sees it on its own.
 static void printed_agree_startup(GUI_App *app)
 {
-    if (app->mainframe == nullptr || !app->app_config->get("printed_agreed").empty())
+    if (app->mainframe == nullptr || printed_agreed(*app->app_config))
         return;
 #ifdef __APPLE__
     if (app->is_adding_script_handler()) {
@@ -10329,7 +10340,7 @@ bool GUI_App::config_wizard_startup()
         BOOST_LOG_TRIVIAL(info) << "finished run wizard";
         return true;
     }
-    if (app_config->get("printed_agreed").empty()) {
+    if (!printed_agreed(*app_config)) {
         printed_agree_startup(this);
         return true;
     } /*else if (get_app_config()->legacy_datadir()) {

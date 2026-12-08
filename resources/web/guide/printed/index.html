@@ -60,6 +60,7 @@ img.usb{width:220px;height:auto;margin:0 0 -2px}
 .agree a{color:var(--tx-a3a9ad);text-decoration:underline;text-underline-offset:2px}
 .shield{fill:none;stroke:var(--tx-ff9a4d);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:-4px}
 #sagree .box{gap:14px}
+.agreelater{font-size:12.5px;color:var(--tx-a3a9ad);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.agreelater[hidden]{display:none}
 #sagree .ld+.ld{margin-top:-4px}
 .okbox{margin:10px 0 6px;max-width:470px;display:flex;gap:12px;align-items:flex-start;text-align:left;font-size:13.5px;line-height:1.5;color:var(--tx-d0d4d7);cursor:pointer;padding:14px 16px;border-radius:16px;background:var(--bg-w-040);border:1px solid var(--hl)}
 .okbox a{color:var(--tx-f2f3f4);text-decoration:underline;text-underline-offset:2px}
@@ -98,7 +99,8 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   <div class="bars"></div>
   <div class="box">
     <div class="stag"></div>
-    <div class="hero">PRINT RESPONSIBLY</div><div class="ld">Before you connect a printer, read these.</div><div style="max-width:470px;width:100%"><ul class="rules"><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Follow your printer maker's safety instructions.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Never leave a running printer unattended.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Check every model, setting and AI suggestion before you print.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Watching remotely, alerts and AI don't replace being there.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>You're responsible for what you print and how it's used.</span></li></ul></div><label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I'm 18 or older, I've read and agree to the <a target="_blank" href="https://print3d.studio/terms/">Terms of Service and Software License Agreement</a>, and I accept the risks of running my 3D printer.</span></label><label class="okbox" id="okbox2"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I've been given the PRINT3D <a target="_blank" href="https://print3d.studio/privacy/">Privacy Policy</a>.</span></label><div class="go off" id="agreego">I Understand &amp; Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="hero">PRINT RESPONSIBLY</div><div class="ld" id="agreeld">Before you connect a printer, read these.</div><div style="max-width:470px;width:100%"><ul class="rules"><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Follow your printer maker's safety instructions.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Never leave a running printer unattended.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Check every model, setting and AI suggestion before you print.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>Watching remotely, alerts and AI don't replace being there.</span></li><li><svg class="ck" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.8"/></svg><span>You're responsible for what you print and how it's used.</span></li></ul></div><label class="okbox" id="okbox"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I'm 18 or older, I've read and agree to the <a target="_blank" href="https://print3d.studio/terms/">Terms of Service and Software License Agreement</a>, and I accept the risks of running my 3D printer.</span></label><label class="okbox" id="okbox2"><span class="tick"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I've been given the PRINT3D <a target="_blank" href="https://print3d.studio/privacy/">Privacy Policy</a>.</span></label><div class="go off" id="agreego">I Understand &amp; Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="agreelater" id="agreelater" role="button" tabindex="0" hidden>Printing right now? Do this next time.</div>
   </div>
 </div>
 
@@ -329,11 +331,16 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     }
   });
   // Print Responsibly: the box must be ticked; agreeing is recorded on this computer (when and
-  // which Terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for
+  // which Terms: printed_terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for
   // people set up before it existed; the window closes once they agree.
-  var TERMS = "2026-12-06";
+  // &updated=1: they agreed before, to older Terms, and may put it off, so that nobody is kept from a running print.
   var agreeOnly = /[?&]mode=agree\b/.test(location.search);
   if (agreeOnly) { document.body.classList.add("agreeonly"); show("sagree"); }
+  if (agreeOnly && /[?&]updated=1\b/.test(location.search)) {
+    document.getElementById("agreeld").textContent = "We've updated our Terms and Privacy Policy. Take a look, then agree again.";
+    document.getElementById("agreelater").hidden = false;
+    document.getElementById("agreelater").addEventListener("click", function(){ send("printed_agree_later", {}); });
+  }
   // Both boxes (Terms, Privacy) must be ticked before I Understand & Continue works.
   function allTicked() { return document.querySelectorAll("#sagree .okbox:not(.on)").length === 0; }
   Array.prototype.forEach.call(document.querySelectorAll("#sagree .okbox"), function (box) {
@@ -346,7 +353,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   });
   document.getElementById("agreego").addEventListener("click", function(){
     if (!allTicked()) return;
-    send("printed_agree", {at: new Date().toISOString(), terms: TERMS});
+    send("printed_agree", {at: new Date().toISOString()});
     if (!agreeOnly) show("smaker");
   });
   if (!agreeOnly) steps("s1");
