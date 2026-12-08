@@ -233,7 +233,7 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     row(true, "Fits On The Plate");
     var busy = st.state === "RUNNING" || st.state === "PAUSE" || st.state === "PREPARE";
     if (!st.connected) row(false, "Your Printer Is Offline");
-    else if (busy) row(false, "Your Printer Is Busy With Another Print");
+    else if (busy) row(false, "Your Printer Is Printing Right Now");
     else row(true, "Your Printer Is Ready");
     if (sp && m.filament_type) {
       if (kindOf(sp.type) === kindOf(m.filament_type)) row(true, (sp.label || sp.slot) + " holds " + sp.type + ", as sliced");

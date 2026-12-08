@@ -17,6 +17,7 @@
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/ProjectTask.hpp"
 
+#include <boost/algorithm/string/case_conv.hpp>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
@@ -262,7 +263,17 @@ json printed_plate_json(Plater* plater)
     PartPlate*     plate  = plates.get_curr_plate();
     const PresetBundle&      bundle = *wxGetApp().preset_bundle;
     const DynamicPrintConfig cfg    = bundle.full_config();
-    const std::string        name   = into_u8(plater->get_project_name());
+    std::string              name   = into_u8(plater->get_project_name());
+    // A project that was never saved has no name of its own: its first model on this plate names the print (the printer's
+    // screen, the phone and Print History would say "Untitled" for every one).
+    if (plate != nullptr && (name.empty() || name == into_u8(_L("Untitled"))))
+        for (const ModelObject* object : plate->get_objects_on_this_plate())
+            if (object != nullptr && !object->name.empty()) {
+                const fs::path  called(object->name);
+                const std::string ext = boost::algorithm::to_lower_copy(called.extension().string());
+                name = std::set<std::string>{".stl", ".obj", ".step", ".stp", ".3mf", ".amf", ".svg"}.count(ext) ? called.stem().string() : object->name;
+                break;
+            }
     const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");
     std::string              printer_model = pm_opt != nullptr ? pm_opt->value : std::string();
     // An already sliced file was made for the printer it names, not for the one Prepare happens to be on.
