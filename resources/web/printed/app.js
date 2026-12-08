@@ -13,13 +13,23 @@
   var WITH_AMS = {}, KNOWN = {};
   Object.keys(window.P3D_MODELS).forEach(function (k) { KNOWN[k] = 1; if (window.P3D_MODELS[k].ams && k !== 'x2d') WITH_AMS[k] = 1; });
 
+  // The temperature labels sit beside the nozzle and the bed of the printer that is drawn.
+  function labels(svg) {
+    var p = ((svg && svg.getAttribute('data-l')) || '').split(',');
+    if (p.length < 2) return;
+    [['left', 0], ['right', 0], ['bed', 1], ['chamber', 1]].forEach(function (q) {
+      var e = document.getElementById('bv-' + q[0]);
+      if (e) e.parentNode.style.top = p[q[1]] + '%';
+    });
+  }
+
   /** Swaps the printer picture for the model chosen in setup. The page's own drawing (an X2D with an AMS)
    *  stays in the page, hidden, so the page's code that updates it keeps working. */
   function drawing(info) {
     var model = info && info.model, ams = !info || info.ams !== false;
-    if (!KNOWN[model] || (model === 'x2d' && ams)) return;
     var old = document.querySelector('svg[viewBox="-64 -674 653 798"]');
-    if (!old) return;
+    labels(old);
+    if (!old || !KNOWN[model] || (model === 'x2d' && ams)) return;
     var file = '/printers/' + model + (ams && WITH_AMS[model] ? '-ams' : '') + '.svg';
     fetch(file).then(function (r) { return r.ok ? r.text() : null; }).then(function (text) {
       if (!text) return;
@@ -30,6 +40,7 @@
       svg.setAttribute('style', old.getAttribute('style') || 'width:100%;height:100%;display:block');
       svg.setAttribute('aria-label', old.getAttribute('aria-label') || 'The printer');
       old.parentNode.insertBefore(svg, old);
+      labels(svg);
       old.style.display = 'none';
       old.setAttribute('aria-hidden', 'true');
     }).catch(function () {});
