@@ -31,7 +31,7 @@ window.P3D_BOXES = function (k) {
   if (window.P3D_CREALITY(k)) return /^k/.test(k) ? ["cfs", "one"] : ["one"];
   return /^a1/.test(k) ? ["lite", "one", "ams", "ams1", "ht"] : /^(p1|x1)/.test(k) ? ["ams1", "ams", "ht", "one"] : ["ams", "ams1", "ht", "one"];
 };
-window.P3D_BOXNAMES = { lite: ["AMS Lite", "Four Spools, On A Stand"], ams: ["AMS 2 Pro", "Four Spools, Dries"], ams1: ["AMS", "Four Spools"], ht: ["AMS HT", "One Spool, Dries"], cfs: ["CFS", "Four Spools"], one: ["Single Spool", "Fed Straight In"] };
+window.P3D_BOXNAMES = { lite: ["AMS Lite", "Four Spools, On A Stand"], ams: ["AMS 2 Pro", "Four Spools, Dries"], ams1: ["AMS", "Four Spools"], ht: ["AMS HT", "One Spool, Dries"], cfs: ["CFS", "Four Spools"], one: ["External Spool", "One Spool, No Box"] };
 // Which of them the printer itself says it has, from its state; 'none' when it reports no box.
 window.P3D_BOXOF = function (s, k) {
   var kind = (s.ams_env || {}).kind, n = (s.ams || []).length;
