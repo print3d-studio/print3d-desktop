@@ -38,6 +38,13 @@ window.P3D_BOXOF = function (s, k) {
   if (!s.ams_env && !n) return "none";
   return s.creality || kind === 5 ? "cfs" : kind === 2 || (!kind && /^a1/.test(k || "")) ? "lite" : kind === 4 && n < 2 ? "ht" : kind === 1 ? "ams1" : "ams";
 };
+// The four places of the box that is drawn, each with its spool. Nothing in it: type is "". (A Bambu Lab leaves empty slots out of its list.)
+window.P3D_BAYS = function (s) {
+  var l = (s && s.ams) || [];
+  if (!l.length) return [];
+  if (!/^[A-D][1-4]$/.test(l[0].slot || "")) return l.slice(0, 4);
+  return [1, 2, 3, 4].map(function (n) { return l.filter(function (a) { return a.slot === l[0].slot.charAt(0) + n; })[0] || { type: "" }; });
+};
 // Whether the drawing of that printer with a box is the right one for this box (an A1's shows an AMS Lite).
 window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b === "lite") === /^a1/.test(k || ""); };
 // printed desktop bridge. Loaded first by every page in this folder.
