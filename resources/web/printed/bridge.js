@@ -146,24 +146,24 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
     if (document.getElementById("p3d-pmenu")) { closeMenu(); return; }
     var others = (info && info.others) || [], r = anchor.getBoundingClientRect(), m = document.createElement("div");
     m.id = "p3d-pmenu"; m.setAttribute("role", "menu");
-    m.style.cssText = "position:fixed;z-index:9000;min-width:240px;max-width:320px;padding:6px;border-radius:16px;background:#15181A;border:1px solid rgba(255,255,255,0.14);box-shadow:0 18px 40px rgba(0,0,0,0.65);font-family:Inter,-apple-system,sans-serif;font-size:13.5px;color:#F4F5F5;text-transform:none;letter-spacing:0";
+    m.style.cssText = "position:fixed;z-index:9000;min-width:240px;max-width:320px;padding:6px;border-radius:16px;background:var(--bg-15181a);border:1px solid var(--bd-w-140);box-shadow:0 18px 40px var(--sh-k-650);font-family:Inter,-apple-system,sans-serif;font-size:13.5px;color:var(--tx-f4f5f5);text-transform:none;letter-spacing:0";
     function row(html, attrs) { return '<div role="menuitem" tabindex="0" ' + attrs + ' style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;cursor:pointer;white-space:nowrap">' + html + '</div>'; }
     function safe(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-    var tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', gap = '<span style="width:14px;flex:none"></span>';
-    function label(name, model) { return '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + safe(name || "My Printer") + '</span><span style="margin-left:auto;padding-left:14px;color:#A3A9AD;font-size:12px">' + safe(MODEL_NAMES[model] || "") + '</span>'; }
+    var tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tx-5be38a)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', gap = '<span style="width:14px;flex:none"></span>';
+    function label(name, model) { return '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + safe(name || "My Printer") + '</span><span style="margin-left:auto;padding-left:14px;color:var(--tx-a3a9ad);font-size:12px">' + safe(MODEL_NAMES[model] || "") + '</span>'; }
     var html = "";
     if (link && link.configured) html += row(tick + label(info.name, info.model), 'data-live="1"');
     others.forEach(function (o) { html += row(gap + label(o.name, o.model), 'data-id="' + safe(o.id) + '"'); });
-    html += '<div style="height:1px;margin:6px 8px;background:rgba(255,255,255,0.10)"></div>' + row('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BE38A" stroke-width="2.2" stroke-linecap="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg><span style="color:#6EF09A">Add Another Printer</span>', 'data-add="1"');
+    html += '<div style="height:1px;margin:6px 8px;background:var(--bg-w-100)"></div>' + row('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tx-5be38a)" stroke-width="2.2" stroke-linecap="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg><span style="color:var(--tx-6ef09a)">Add Another Printer</span>', 'data-add="1"');
     // Every printer the plan allows is already saved: a plain grey line takes Add's place.
     var lim = (info && info.printer_limit) || 1000, paid = !(ai && ai.plan && ai.plan.gate && !ai.plan.allowed);
     if ((link && link.configured ? 1 : 0) + others.length >= lim)
-      html = html.slice(0, html.lastIndexOf('<div role="menuitem"')) + '<div style="padding:10px 12px;color:#A3A9AD;font-size:12.5px;white-space:nowrap">' + (paid ? 'Up to ' + lim + ' printers with PRINT3D Pro' : 'Must have PRINT3D Pro to add a second printer.') + '</div>';
+      html = html.slice(0, html.lastIndexOf('<div role="menuitem"')) + '<div style="padding:10px 12px;color:var(--tx-a3a9ad);font-size:12.5px;white-space:nowrap">' + (paid ? 'Up to ' + lim + ' printers with PRINT3D Pro' : 'Must have PRINT3D Pro to add a second printer.') + '</div>';
     m.innerHTML = html;
     document.body.appendChild(m);
     var w = m.offsetWidth, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
     m.style.left = left + "px"; m.style.top = (r.bottom + 6) + "px";
-    m.addEventListener("mouseover", function (e) { var it = e.target.closest("[role=menuitem]"), all = m.querySelectorAll("[role=menuitem]"); for (var i = 0; i < all.length; i++) all[i].style.background = all[i] === it ? "rgba(255,255,255,0.07)" : "transparent"; });
+    m.addEventListener("mouseover", function (e) { var it = e.target.closest("[role=menuitem]"), all = m.querySelectorAll("[role=menuitem]"); for (var i = 0; i < all.length; i++) all[i].style.background = all[i] === it ? "var(--bg-w-070)" : "transparent"; });
     m.addEventListener("click", function (e) {
       var it = e.target.closest("[role=menuitem]"); if (!it) return;
       closeMenu();

@@ -2,17 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="theme.js"></script><link rel="stylesheet" href="theme.css">
 <title>PRINT3D Filament</title>
 <script src="bridge.js"></script><script src="hubcore.js"></script>
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format('woff2');font-display:block}
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#050607;--tx:#F4F5F5;--mu:#A3A9AD;--dim:#6F767B;--gr:#5BE38A;--rd:#FF6B5E;--am:#F5B759;--hl:rgba(255,255,255,0.10);--hl2:rgba(255,255,255,0.14);--sunk:rgba(0,0,0,0.28)}
+:root{--bg:var(--bg-050607);--tx:var(--tx-f4f5f5);--mu:var(--tx-a3a9ad);--dim:var(--tx-6f767b);--gr:var(--tx-5be38a);--rd:var(--tx-ff6b5e);--am:var(--tx-f5b759);--hl:var(--bd-w-100);--hl2:var(--bd-w-140);--sunk:var(--bg-k-280)}
 html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
-body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%)}
+body{background-image:radial-gradient(700px 500px at 60% 55%,var(--gl-5be38a-070),transparent 70%),radial-gradient(600px 420px at 100% 100%,var(--gl-ff8a3d-050),transparent 70%),var(--page)}
 .ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.glass{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));border:1px solid var(--hl);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6)}
+.glass{border-radius:22px;background:var(--glass);border:1px solid var(--hl);box-shadow:var(--glass-lift)}
 .lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
 .body{position:absolute;inset:0;padding:8px 22px 20px;display:flex;flex-direction:column;gap:14px}
 .hd{display:flex;align-items:center;gap:16px}
@@ -21,46 +22,46 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
 .stats{display:flex;gap:12px}
 .stat{padding:11px 16px;min-width:150px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:6px;align-items:baseline}.stat .lab{grid-column:1 / -1}.stat .v{font-family:Michroma,sans-serif;font-size:19px}.stat .s{font-size:12px;color:var(--mu);white-space:nowrap;text-align:right}
 .bar2{display:flex;gap:8px;align-items:center}
-.f{height:32px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--hl);font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:6px;cursor:pointer}
-.f.on{color:var(--tx);background:rgba(255,255,255,0.12)}
+.f{height:32px;padding:0 13px;border-radius:999px;background:var(--bg-w-050);border:1px solid var(--hl);font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:6px;cursor:pointer}
+.f.on{color:var(--tx);background:var(--bg-w-120)}
 .search{width:240px;height:34px;border-radius:999px;background:var(--sunk);border:1px solid var(--hl);display:flex;align-items:center;gap:8px;padding:0 13px;color:var(--dim);font-size:13px}
 .search input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--tx);font:inherit;-webkit-user-select:text;user-select:text}
 .scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;margin:-4px -6px;padding:4px 6px}
 .scroll::-webkit-scrollbar{width:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .sc{padding:14px 16px 16px;position:relative;cursor:pointer}
-.sc:hover{border-color:rgba(255,255,255,0.22)}
+.sc:hover{border-color:var(--bd-w-220)}
 .sc .sv{height:104px;display:grid;place-items:center;margin:2px 0 6px}
 .sc .sv svg{height:104px;width:auto}
 .sc .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc .br{font-size:12px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meter{height:6px;border-radius:999px;background:rgba(255,255,255,0.08);margin:12px 0 8px;overflow:hidden}.meter i{display:block;height:100%;border-radius:999px;background:var(--gr)}
+.meter{height:6px;border-radius:999px;background:var(--tk-w-080);margin:12px 0 8px;overflow:hidden}.meter i{display:block;height:100%;border-radius:999px;background:var(--tk-5be38a)}
 .sc .ln{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
 .sc .ln b{font-family:Michroma,sans-serif;font-weight:400;font-size:13px;color:var(--tx)}
 .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sc .bd{height:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--mu);white-space:nowrap}.sc .bd .pn{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:auto}.sc .bd .lw{color:var(--am);margin-left:auto}
-.in{background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.5);color:#6EF09A}.low{background:rgba(245,183,89,0.15);color:var(--am);border:1px solid rgba(245,183,89,0.4)}
+.in{background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-500);color:var(--tx-6ef09a)}.low{background:var(--bg-f5b759-150);color:var(--am);border:1px solid var(--bd-f5b759-400)}
 .emp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .emp b{font-size:16px;font-weight:600}.emp span{font-size:13px;color:var(--mu);max-width:360px;text-wrap:balance;line-height:1.5}
 .pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;border:none;font-family:inherit}
-.pill.sec{background:rgba(255,255,255,0.07);border:1px solid var(--hl2);color:var(--tx);font-weight:500}
+.pill.sec{background:var(--bg-w-070);border:1px solid var(--hl2);color:var(--tx);font-weight:500}
 
 .pill.del{background:none;color:var(--rd);font-weight:500;padding:0 8px}
 .hide{display:none!important}
 /* the add / edit panel: slides in from the right */
-#dim{position:fixed;inset:0;background:rgba(3,4,5,0.6);z-index:40;display:none}
+#dim{position:fixed;inset:0;background:var(--bg-030405-600);z-index:40;display:none}
 #panel{position:fixed;top:12px;right:12px;bottom:12px;width:380px;z-index:50;border-radius:26px;padding:20px 22px;display:none;flex-direction:column;gap:14px;
- background:linear-gradient(160deg,#25292b,#141618);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.16),0 40px 90px rgba(0,0,0,0.75)}
+ background:linear-gradient(160deg,var(--bg-25292b),var(--bg-141618));border:1px solid var(--bd-w-140);box-shadow:inset 0 1px 0 var(--sh-w-160),0 40px 90px var(--sh-k-750)}
 #panel.on,#dim.on{display:flex}
 #panel h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
 #panel label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu)}
 #panel input,#panel select{height:44px;border-radius:12px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font-family:inherit;font-size:14.5px;padding:0 12px;outline:none;width:100%;-webkit-user-select:text;user-select:text}
-#panel input:focus,#panel select:focus{border-color:rgba(91,227,138,0.6)}
+#panel input:focus,#panel select:focus{border-color:var(--bd-5be38a-600)}
 #panel input[type=color]{padding:4px;cursor:pointer}
 #panel .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#panel .x{margin-left:auto;width:32px;height:32px;border-radius:999px;display:grid;place-items:center;background:rgba(255,255,255,0.07);border:1px solid var(--hl2);cursor:pointer}
+#panel .x{margin-left:auto;width:32px;height:32px;border-radius:999px;display:grid;place-items:center;background:var(--bg-w-070);border:1px solid var(--hl2);cursor:pointer}
 #panel .ft{margin-top:auto;display:flex;align-items:center;gap:10px}
-#panel .err{font-size:12.5px;color:#FFB4AC;min-height:16px}
-.pill.main{background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.6);color:#6EF09A}.pill.main:hover{background:rgba(91,227,138,0.22);border-color:rgba(91,227,138,0.8)}
+#panel .err{font-size:12.5px;color:var(--tx-ffb4ac);min-height:16px}
+.pill.main{background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a)}.pill.main:hover{background:var(--bg-5be38a-220);border-color:var(--bd-5be38a-800)}
 </style>
 </head>
 <body>
@@ -73,7 +74,7 @@ body{background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.0
   <div class="bar2" id="filters"></div>
   <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
   <div class="glass emp hide" id="empty">
-    <svg class="ic" style="color:#6F767B;stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v5M12 15.5v5"/></svg>
+    <svg class="ic" style="color:var(--tx-6f767b);stroke-width:1.2" viewBox="0 0 24 24" width="40" height="40"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v5M12 15.5v5"/></svg>
     <b>Your Shelf Is Empty</b><span>Add the spools you own, and PRINT3D keeps track of what is left on each one.</span>
     <button class="pill main" style="margin-top:6px" data-act="add"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Filament</button>
     <button class="pill sec hide" id="addloaded" data-act="addloaded">Add What Is Loaded Now</button>
@@ -154,7 +155,7 @@ var SPOOL = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 12 360 290\"
       var badge = slot ? line(slot, inf.name) : away ? line(away[0], away[1]) : (low ? '<span class="lw">Low</span>' : "");
       return '<div class="glass sc" data-id="' + it.id + '"><div class="bd">' + badge + '</div><div class="sv" style="--extc:' + color(it.color) + '">' + SPOOL + '</div>' +
         '<div class="nm">' + esc(it.name) + '</div><div class="br">' + esc([it.brand, it.material].filter(Boolean).join(" ")) + '</div>' +
-        '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--am)" : "var(--gr)") + '"></i></div>' +
+        '<div class="meter"><i style="width:' + pct.toFixed(0) + '%;background:' + (low ? "var(--tk-f5b759)" : "var(--tk-5be38a)") + '"></i></div>' +
         '<div class="ln"><span><b>' + Math.round(g) + ' g</b> Left</span><span>$' + (it.price || 0) + ' A Spool</span></div></div>';
     }).join("");
     var none = items.length === 0;

@@ -4,7 +4,7 @@
 //   - the Connect Your Printer screen, shown until a printer has been set up
 (function () {
   "use strict";
-  var LAB = "font-family:Michroma,Outfit,sans-serif;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#A3A9AD";
+  var LAB = "font-family:Michroma,Outfit,sans-serif;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx-a3a9ad)";
   var NUM = "font-family:Michroma,Outfit,sans-serif";
   function el(html) { var d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -15,11 +15,11 @@
   function buildNow() {
     var fans = document.getElementById("fans");
     if (!fans || now) return;
-    now = el('<div id="p3-now" style="display:none;flex-direction:column;gap:8px;padding:14px 0 12px;border-top:1px solid rgba(255,255,255,0.08)">' +
-      '<div style="display:flex;align-items:baseline;justify-content:space-between"><span id="p3-now-lab" style="' + LAB + ';color:#5BE38A">Printing Now</span><span id="p3-now-plate" style="' + LAB + '"></span></div>' +
+    now = el('<div id="p3-now" style="display:none;flex-direction:column;gap:8px;padding:14px 0 12px;border-top:1px solid var(--bd-w-080)">' +
+      '<div style="display:flex;align-items:baseline;justify-content:space-between"><span id="p3-now-lab" style="' + LAB + ';color:var(--tx-5be38a)">Printing Now</span><span id="p3-now-plate" style="' + LAB + '"></span></div>' +
       '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><span id="p3-now-job" style="font-family:Outfit,Inter,sans-serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0"></span>' +
-      '<span style="' + NUM + ';font-size:30px;line-height:1;color:#5BE38A;flex:none"><span id="p3-now-pct">0</span><span style="font-family:Inter,sans-serif;font-size:16px;font-weight:500">%</span></span></div>' +
-      '<div style="height:6px;border-radius:9px;background:rgba(255,255,255,0.08);overflow:hidden"><div id="p3-now-bar" style="height:100%;width:0;border-radius:9px;background:#5BE38A"></div></div>' +
+      '<span style="' + NUM + ';font-size:30px;line-height:1;color:var(--tx-5be38a);flex:none"><span id="p3-now-pct">0</span><span style="font-family:Inter,sans-serif;font-size:16px;font-weight:500">%</span></span></div>' +
+      '<div style="height:6px;border-radius:9px;background:var(--tk-w-080);overflow:hidden"><div id="p3-now-bar" style="height:100%;width:0;border-radius:9px;background:var(--bg-5be38a)"></div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding-top:6px">' +
       '<div><div style="' + LAB + '">Time Left</div><div id="p3-now-left" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div>' +
       '<div><div style="' + LAB + '">Layer</div><div id="p3-now-layer" style="' + NUM + ';font-size:15px;margin-top:6px"></div></div>' +
@@ -37,7 +37,7 @@
     document.body.classList.toggle("p3-busy", !!active);   // the printer drawing makes room (desktop.css)
     if (!active) return;
     set("p3-now-lab", fin ? "Finished" : s.step_name || (s.state === "PAUSE" ? "Paused" : "Printing Now"));
-    document.getElementById("p3-now-lab").style.color = s.state === "PAUSE" ? "#F5B759" : "#5BE38A";   // amber when paused, with the reason
+    document.getElementById("p3-now-lab").style.color = s.state === "PAUSE" ? "var(--tx-f5b759)" : "var(--tx-5be38a)";   // amber when paused, with the reason
     set("p3-now-plate", s.plates > 1 ? "Plate " + s.plate + " of " + s.plates : "");
     set("p3-now-job", s.job);
     var pct = Math.max(0, Math.min(100, Math.round(s.percent || 0)));
@@ -202,7 +202,7 @@
   function buildSwitch() {
     var n = document.getElementById("pname");
     if (!n || document.getElementById("p3-switch")) return;
-    var b = el('<span role="button" tabindex="0" id="p3-switch" aria-label="Change printer" style="display:inline-flex;align-items:center;gap:5px;margin-left:10px;height:24px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-family:Inter,sans-serif;font-size:11.5px;letter-spacing:0;text-transform:none;color:#D0D4D7;cursor:pointer;vertical-align:middle">Change Printer<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>');
+    var b = el('<span role="button" tabindex="0" id="p3-switch" aria-label="Change printer" style="display:inline-flex;align-items:center;gap:5px;margin-left:10px;height:24px;padding:0 9px;border-radius:999px;background:var(--bg-w-060);border:1px solid var(--bd-w-120);font-family:Inter,sans-serif;font-size:11.5px;letter-spacing:0;text-transform:none;color:var(--tx-d0d4d7);cursor:pointer;vertical-align:middle">Change Printer<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>');
     var wrap = document.createElement("span");
     wrap.style.cssText = "display:inline-flex;align-items:center;min-width:0";
     n.parentNode.insertBefore(wrap, n); wrap.appendChild(n); wrap.appendChild(b);
@@ -250,21 +250,21 @@
     var DOT = "width:30px;height:30px;border-radius:50%;", tiles = "";
     slots.forEach(function (a) {
       var on = a.slot === loaded, empty = !a.type, pick = a.slot === boxPick;
-      tiles += '<div role="button" tabindex="0" data-slot="' + esc(a.slot) + '" aria-label="Slot ' + esc(a.label || a.slot) + '" style="flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px solid ' + (on ? "rgba(91,227,138,0.7)" : pick ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.10)") + '">' +
-        (empty ? '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>' :
-          '<span style="' + DOT + 'background:' + safeColor(a.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>') +
-        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(a.label || a.slot) + '</span>' +
-        '<span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
+      tiles += '<div role="button" tabindex="0" data-slot="' + esc(a.slot) + '" aria-label="Slot ' + esc(a.label || a.slot) + '" style="flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "var(--bg-5be38a-070)" : pick ? "var(--bg-w-080)" : "var(--bg-k-280)") + ';border:1px solid ' + (on ? "var(--bd-5be38a-700)" : pick ? "var(--bd-w-450)" : "var(--bd-w-100)") + '">' +
+        (empty ? '<span style="' + DOT + 'border:2px dashed var(--bd-w-280)"></span>' :
+          '<span style="' + DOT + 'background:' + safeColor(a.color) + ';border:1.5px solid var(--bd-w-220)"></span>') +
+        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;color:' + (on ? "var(--tx-5be38a)" : "var(--tx-f4f5f5)") + '">' + esc(a.label || a.slot) + '</span>' +
+        '<span style="font-size:11.5px;color:var(--tx-a3a9ad);line-height:1.3;text-align:center">' + (empty ? "Empty" : esc(a.type)) + (!empty && gramsIn(a.slot) !== null ? "<br>" + gramsIn(a.slot) + " g" : typeof a.remain === "number" ? "<br>" + Math.round(a.remain) + "%" : "") + '</span></div>';
     });
     // One tile per external position; with none reported, a plain placeholder as before.
     (outs.length ? outs : [{ slot: "", label: "EXT", type: "" }]).forEach(function (e) {
       var on = e.slot && extIn(s, e.unit), pick = e.slot && e.slot === boxPick;
-      tiles += '<div ' + (e.slot ? 'role="button" tabindex="0" data-slot="' + e.slot + '" aria-label="' + esc(e.name) + '" ' : "") + 'style="flex:1;min-width:0;' + (e.slot ? "cursor:pointer;" : "") + 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "rgba(91,227,138,0.07)" : pick ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)") + ';border:1px ' + (on ? "solid rgba(91,227,138,0.7)" : pick ? "solid rgba(255,255,255,0.45)" : "dashed rgba(255,255,255,0.18)") + '">' +
-        (e.type ? '<span style="' + DOT + 'background:' + safeColor(e.color) + ';border:1.5px solid rgba(255,255,255,0.22)"></span>' :
-          '<span style="' + DOT + 'border:2px dashed rgba(255,255,255,0.28)"></span>') +
-        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;white-space:nowrap;color:' + (on ? "#5BE38A" : "#F4F5F5") + '">' + esc(e.label) + '</span><span style="font-size:11.5px;color:#A3A9AD;line-height:1.3;text-align:center">' + (e.type ? esc(e.type) : "Empty") + '</span></div>';
+      tiles += '<div ' + (e.slot ? 'role="button" tabindex="0" data-slot="' + e.slot + '" aria-label="' + esc(e.name) + '" ' : "") + 'style="flex:1;min-width:0;' + (e.slot ? "cursor:pointer;" : "") + 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:' + (on ? "var(--bg-5be38a-070)" : pick ? "var(--bg-w-080)" : "var(--bg-k-280)") + ';border:1px ' + (on ? "solid var(--bd-5be38a-700)" : pick ? "solid var(--bd-w-450)" : "dashed var(--bd-w-180)") + '">' +
+        (e.type ? '<span style="' + DOT + 'background:' + safeColor(e.color) + ';border:1.5px solid var(--bd-w-220)"></span>' :
+          '<span style="' + DOT + 'border:2px dashed var(--bd-w-280)"></span>') +
+        '<span style="' + NUM + ';font-size:11px;letter-spacing:.08em;white-space:nowrap;color:' + (on ? "var(--tx-5be38a)" : "var(--tx-f4f5f5)") + '">' + esc(e.label) + '</span><span style="font-size:11.5px;color:var(--tx-a3a9ad);line-height:1.3;text-align:center">' + (e.type ? esc(e.type) : "Empty") + '</span></div>';
     });
-    var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:#5BE38A">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
+    var hum = s.ams_env && typeof s.ams_env.humidity === "number" ? '<span style="' + LAB + ';margin-left:auto">Humidity <span style="color:var(--tx-5be38a)">' + Math.round(s.ams_env.humidity) + '<span style="font-family:Inter,sans-serif">%</span></span></span>' : "";
     var title = (slots.length && s.ams_env && BOXES[s.ams_env.kind]) || "Filament";
     // Load takes the picked one; Unload takes what unloadTarget says. Neither while printing,
     // while one is under way, or while a question is open.
@@ -272,16 +272,16 @@
     var canLoad = free && !!boxPick && !inPrinter(s, boxPick) && (pickExt ? true : !!(pickSlot && pickSlot.type));
     var out = unloadTarget(s), canUnload = free && !!out;
     var tag = function (slot) { var e = isExt(slot) ? extBy(s, slot) : null, a = e ? null : slotBy(s, slot); return e ? e.label : (a && a.label) || slot; };
-    var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#F4F5F5;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);cursor:pointer;";
-    var GO = BTN + "color:#6EF09A;background:rgba(91,227,138,0.14);border-color:rgba(91,227,138,0.6);font-weight:600;", OFF = "opacity:.4;cursor:default;";
+    var BTN = "flex:1;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140);cursor:pointer;";
+    var GO = BTN + "color:var(--tx-6ef09a);background:var(--bg-5be38a-140);border-color:var(--bd-5be38a-600);font-weight:600;", OFF = "opacity:.4;cursor:default;";
     var inNow = [loaded ? tag(loaded) + " · " + ((slotBy(s, loaded) || {}).type || "") : ""].concat(extsIn.map(function (e) { return e.label + (e.type ? " · " + e.type : ""); })).filter(Boolean);
     var line = boxNote ? boxNote : busy ? "Load and Unload are locked while it prints." : inNow.length ? "In the printer now: " + inNow.join(" and ") : boxPick ? "" : "Pick a slot to load it.";
     var buttons = '<div role="button" tabindex="0" data-fil="load" class="' + (canLoad ? "" : "off") + '" style="' + BTN + (canLoad ? "" : OFF) + '">' + (canLoad ? "Load " + esc(tag(boxPick)) : "Load") + '</div>' +
       '<div role="button" tabindex="0" data-fil="unload" class="' + (canUnload ? "" : "off") + '" style="' + BTN + (canUnload ? "" : OFF) + '">' + (canUnload ? "Unload " + esc(tag(out)) : "Unload") + '</div>';
-    var lineHtml = line ? '<div style="font-size:12.5px;color:#A3A9AD;line-height:1.4">' + esc(line) + '</div>' : "";
+    var lineHtml = line ? '<div style="font-size:12.5px;color:var(--tx-a3a9ad);line-height:1.4">' + esc(line) + '</div>' : "";
     // A question swaps the two buttons and the line: the printer's own mid-load question
     // first, then the yes it wants before an external unload.
-    var AMBER = '<div style="font-size:12.5px;color:#F5B759;line-height:1.4;text-wrap:balance">';
+    var AMBER = '<div style="font-size:12.5px;color:var(--tx-f5b759);line-height:1.4;text-wrap:balance">';
     if (question) {
       buttons = '<div role="button" tabindex="0" data-fil="q-no" style="' + BTN + '">' + esc(question.no[0]) + '</div><div role="button" tabindex="0" data-fil="q-yes" style="' + GO + '">' + esc(question.yes[0]) + '</div>';
       lineHtml = AMBER + esc(question.text) + '</div>';
@@ -400,52 +400,52 @@
   }
 
   // ---------- Connect Your Printer ----------
-  var CSS = '#p3-connect{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:#050607;' +
-    'background-image:radial-gradient(700px 500px at 60% 55%,rgba(91,227,138,0.07),transparent 70%),radial-gradient(600px 420px at 100% 100%,rgba(255,138,61,0.05),transparent 70%);font-family:Inter,sans-serif;color:#F4F5F5;overflow:auto}' +
+  var CSS = '#p3-connect{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:var(--bg-050607);' +
+    'background-image:radial-gradient(700px 500px at 60% 55%,var(--gl-5be38a-070),transparent 70%),radial-gradient(600px 420px at 100% 100%,var(--gl-ff8a3d-050),transparent 70%),var(--page);font-family:Inter,sans-serif;color:var(--tx-f4f5f5);overflow:auto}' +
     '#p3-connect .box{margin:auto;min-height:0!important;width:600px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px!important;padding:14px 0}' +
     '#p3-connect .hero{font-family:Michroma,sans-serif;font-size:21px;letter-spacing:.06em;line-height:1.35}' +
-    '#p3-connect .ld{font-size:14px;color:#A3A9AD;line-height:1.5;text-wrap:balance;max-width:460px}' +
-    '#p3-connect .pick{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#5BE38A;margin-bottom:-4px}' +
+    '#p3-connect .ld{font-size:14px;color:var(--tx-a3a9ad);line-height:1.5;text-wrap:balance;max-width:460px}' +
+    '#p3-connect .pick{font-family:Michroma,sans-serif;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx-5be38a);margin-bottom:-4px}' +
     '#p3-connect .tiles{display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}' +
     '#p3-connect[data-maker-on=bambu] .tiles[data-for=bambu],#p3-connect[data-maker-on=creality] .tiles[data-for=creality]{display:flex}' +
     '#p3-connect .tiles .tile{position:relative;width:142px;flex-direction:column;gap:4px;padding:14px 8px 9px;font-size:13px}' +
     '#p3-connect .tiles[data-for=bambu]{gap:7px}#p3-connect .tiles[data-for=bambu] .tile{width:94px;padding:10px 4px 7px;gap:2px;font-size:12px}#p3-connect .tiles[data-for=bambu] .tile svg{width:42px;height:42px}#p3-connect .tiles[data-for=bambu] .tile em{top:5px;right:5px;font-size:5.5px;padding:1px 4px 1px 5px}' +
-    '#p3-connect .betapill{width:max-content;margin:0 auto 11px;font-family:Michroma,sans-serif;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#FF9A4D;border:1px solid rgba(255,154,77,.55);border-radius:999px;padding:4px 11px 4px 13px}' +
-    '#p3-connect .tile em{position:absolute;top:7px;right:7px;font-style:normal;font-family:Michroma,sans-serif;font-size:6.5px;letter-spacing:.12em;text-transform:uppercase;color:#F5B759;border:1px solid rgba(245,183,89,.45);border-radius:999px;padding:2px 5px 2px 6px}' +
+    '#p3-connect .betapill{width:max-content;margin:0 auto 11px;font-family:Michroma,sans-serif;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx-ff9a4d);border:1px solid var(--bd-ff9a4d-550);border-radius:999px;padding:4px 11px 4px 13px}' +
+    '#p3-connect .tile em{position:absolute;top:7px;right:7px;font-style:normal;font-family:Michroma,sans-serif;font-size:6.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-f5b759);border:1px solid var(--bd-f5b759-450);border-radius:999px;padding:2px 5px 2px 6px}' +
     '#p3-connect .mk{display:flex;gap:14px;justify-content:center;margin-top:8px}#p3-connect .mk .tile{width:222px;flex-direction:column;padding:20px 16px 18px;gap:12px;font-size:16px}#p3-connect .mk .tile svg{width:128px;height:128px}' +
-    '#p3-connect .mk .tile:hover,#p3-connect .tiles .tile:hover{border-color:rgba(255,255,255,0.3)}' +
+    '#p3-connect .mk .tile:hover,#p3-connect .tiles .tile:hover{border-color:var(--bd-w-300)}' +
     '#p3-connect .tile,#p3-connect .hs{box-sizing:border-box}#p3-connect .pv-heat{opacity:1!important}' +
-    '#p3-connect .more{font-size:13.5px;color:#FF9A4D;margin:4px 0 8px}' +
-    '#p3-connect .net{font-size:12.5px;color:#A3A9AD;line-height:1.45;text-wrap:balance;max-width:470px}#p3-connect.pickonly .net{display:none}' +
+    '#p3-connect .more{font-size:13.5px;color:var(--tx-ff9a4d);margin:4px 0 8px}' +
+    '#p3-connect .net{font-size:12.5px;color:var(--tx-a3a9ad);line-height:1.45;text-wrap:balance;max-width:470px}#p3-connect.pickonly .net{display:none}' +
     '#p3-rest{width:100%;display:flex;flex-direction:column;align-items:center;gap:11px}#p3-tiles{width:100%}' +
-    '#p3-connect .tile{border-radius:16px;padding:10px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600}' +
+    '#p3-connect .tile{border-radius:16px;padding:10px;background:var(--bg-w-045);border:1px solid var(--bd-w-100);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600}' +
     '#p3-connect .tile svg{width:54px;height:54px}' +
-    '#p3-connect .tile.on{border-color:rgba(91,227,138,0.75);background:rgba(91,227,138,0.07)}' +
-    '#p3-connect .hs{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:16px;background:rgba(0,0,0,0.28);font-size:13.5px;text-align:left;width:100%}' +
-    '#p3-connect .hs b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-family:Michroma,sans-serif;font-size:10px;font-weight:400;color:#5BE38A;border:1px solid rgba(91,227,138,.55)}' +
+    '#p3-connect .tile.on{border-color:var(--bd-5be38a-750);background:var(--bg-5be38a-070)}' +
+    '#p3-connect .hs{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:16px;background:var(--bg-k-280);font-size:13.5px;text-align:left;width:100%}' +
+    '#p3-connect .hs b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-family:Michroma,sans-serif;font-size:10px;font-weight:400;color:var(--tx-5be38a);border:1px solid var(--bd-5be38a-550)}' +
     '#p3-connect .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}' +
-    '#p3-connect label{display:flex;flex-direction:column;gap:6px;text-align:left;font-size:12px;color:#A3A9AD}' +
-    '#p3-connect input{height:44px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.28);color:#F4F5F5;font-family:Inter,sans-serif;font-size:15px;padding:0 12px;outline:none;-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}' +
-    '#p3-connect input:focus{border-color:rgba(91,227,138,0.6)}' +
-    '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid rgba(255,154,77,0.45);background:rgba(255,154,77,0.07);padding:10px 14px;font-size:12.5px;color:#FFD2B0;line-height:1.45;box-sizing:border-box}' +
-    '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(255,107,94,0.08);padding:10px 14px;font-size:13px;color:#FFB4AC;line-height:1.45;box-sizing:border-box}' +
-    '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;background:rgba(91,227,138,0.14);border:1px solid rgba(91,227,138,0.6);color:#6EF09A;cursor:pointer;font-family:Inter,sans-serif}' +
+    '#p3-connect label{display:flex;flex-direction:column;gap:6px;text-align:left;font-size:12px;color:var(--tx-a3a9ad)}' +
+    '#p3-connect input{height:44px;border-radius:12px;border:1px solid var(--bd-w-140);background:var(--bg-k-280);color:var(--tx-f4f5f5);font-family:Inter,sans-serif;font-size:15px;padding:0 12px;outline:none;-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}' +
+    '#p3-connect input:focus{border-color:var(--bd-5be38a-600)}' +
+    '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid var(--bd-ff9a4d-450);background:var(--bg-ff9a4d-070);padding:10px 14px;font-size:12.5px;color:var(--tx-ffd2b0);line-height:1.45;box-sizing:border-box}' +
+    '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-ff6b5e-080);padding:10px 14px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.45;box-sizing:border-box}' +
+    '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a);cursor:pointer;font-family:Inter,sans-serif}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
-    '#p3-connect .msg{font-size:13px;color:#A3A9AD;min-height:18px}' +
+    '#p3-connect .msg{font-size:13px;color:var(--tx-a3a9ad);min-height:18px}' +
     '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}' +
     '#p3-connect .row.one{grid-template-columns:1fr}' +
     '#p3-connect .found{display:flex;flex-direction:column;gap:8px;width:100%}' +
-    '#p3-connect .fnd{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:8px 14px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);cursor:pointer}' +
+    '#p3-connect .fnd{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:8px 14px;background:var(--bg-w-045);border:1px solid var(--bd-w-100);cursor:pointer}' +
     '#p3-connect .fnd svg{width:44px;height:44px;flex-shrink:0}' +
     '#p3-connect .fnd .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}' +
     '#p3-connect .fnd b{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '#p3-connect .fnd .tx span{font-size:12px;color:#A3A9AD}' +
-    '#p3-connect .fnd.on{border-color:rgba(91,227,138,0.75);background:rgba(91,227,138,0.07)}' +
+    '#p3-connect .fnd .tx span{font-size:12px;color:var(--tx-a3a9ad)}' +
+    '#p3-connect .fnd.on{border-color:var(--bd-5be38a-750);background:var(--bg-5be38a-070)}' +
     '#p3-connect .fnd.no{opacity:.5;cursor:default}' +
-    '#p3-connect .fnd .nt{font-size:11.5px;color:#A3A9AD;white-space:nowrap}' +
-    '#p3-connect .fnd .nt.am{color:#F5B759}' +
-    '#p3-connect .look{font-size:13px;color:#A3A9AD;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,0.28);text-wrap:balance}' +
-    '#p3-connect .alt{font-size:13px;color:#5BE38A;cursor:pointer;margin-top:-4px}' +
+    '#p3-connect .fnd .nt{font-size:11.5px;color:var(--tx-a3a9ad);white-space:nowrap}' +
+    '#p3-connect .fnd .nt.am{color:var(--tx-f5b759)}' +
+    '#p3-connect .look{font-size:13px;color:var(--tx-a3a9ad);padding:12px 14px;border-radius:16px;background:var(--bg-k-280);text-wrap:balance}' +
+    '#p3-connect .alt{font-size:13px;color:var(--tx-5be38a);cursor:pointer;margin-top:-4px}' +
     '#p3-connect .alt:empty{display:none}';
   // Which of our models a printer is, from the code it announces itself with: [key, name to show].
   var CODES = {};
@@ -604,7 +604,7 @@
     if (!offSince) offSince = Date.now();
     if (Date.now() - offSince < 6000) { clearTimeout(offTimer); offTimer = setTimeout(function () { if (window.P3DBridge) showOffline(window.P3DBridge.link()); }, 6200 - (Date.now() - offSince)); return; }
     if (!offEl) {
-      offEl = el('<div id="p3-off" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;max-width:560px;display:none;font-family:Inter,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,0.6);align-items:center;gap:10px;border-radius:14px;border:1px solid rgba(255,107,94,0.5);background:rgba(40,12,10,0.92);padding:10px 16px;font-size:13px;color:#FFB4AC;line-height:1.4;text-wrap:balance"></div>');
+      offEl = el('<div id="p3-off" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;max-width:560px;display:none;font-family:Inter,sans-serif;box-shadow:0 18px 40px var(--sh-k-600);align-items:center;gap:10px;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-280c0a-920);padding:10px 16px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.4;text-wrap:balance"></div>');
       document.body.appendChild(offEl);
     }
     var why = link.state === "failed" && link.error ? link.error : "";
