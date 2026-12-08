@@ -777,11 +777,6 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
             if (m_page == PRINTED_AGREE)
                 this->EndModal(wxID_CANCEL); // nothing else to apply
         }
-        else if (strCmd == "printed_agree_later") {
-            // printed: new Terms, but not now (a print may need them): asked again the next time PRINT3D opens.
-            if (m_page == PRINTED_AGREE && !wxGetApp().app_config->get("printed_agreed").empty())
-                this->EndModal(wxID_CANCEL);
-        }
         else if (strCmd == "user_guide_finish") {
             SaveProfile();
 
