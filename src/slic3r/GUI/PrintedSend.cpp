@@ -149,7 +149,7 @@ class PrintedSendDialog : public wxDialog
 {
 public:
     PrintedSendDialog(wxWindow* parent, int rows)
-        : wxDialog(parent, wxID_ANY, _L("Send to printer"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE)
+        : wxDialog(parent, wxID_ANY, _L("Send To Printer"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE)
     {
         SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
         auto* sizer = new wxBoxSizer(wxVERTICAL);

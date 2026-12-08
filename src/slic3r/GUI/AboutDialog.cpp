@@ -1,4 +1,5 @@
 #include "AboutDialog.hpp"
+#include "PrintedTheme.hpp"
 #include "I18N.hpp"
 
 #include "libslic3r/Utils.hpp"
@@ -232,14 +233,15 @@ AboutDialog::AboutDialog()
     : DPIDialog(static_cast<wxWindow *>(wxGetApp().mainframe), wxID_ANY, _L("About PRINT3D"), wxDefaultPosition,
         wxDefaultSize, /*wxCAPTION*/wxDEFAULT_DIALOG_STYLE)
 {
-    // One dark grey sheet, everything centred: the mark, the version, the credits, then the
+    // One plain sheet, dark or light with the rest of the app, everything centred: the mark, the version, the credits, then the
     // licence line with its button on a row of its own.
-    const wxColour sheet(21, 24, 26), soft(163, 169, 173), body(208, 212, 215);
+    const wxColour sheet = printed_pick(wxColour(21, 24, 26), wxColour(236, 235, 240)), soft = printed_pick(wxColour(163, 169, 173), wxColour(74, 79, 85)),
+                   body = printed_pick(wxColour(208, 212, 215), wxColour(21, 23, 26));
     SetFont(wxGetApp().normal_font());
     SetBackgroundColour(sheet);
     auto main_sizer = new wxBoxSizer(wxVERTICAL);
 
-    m_logo_bitmap = ScalableBitmap(this, "OrcaSlicer_about_dark", 125);
+    m_logo_bitmap = ScalableBitmap(this, printed_light_on ? "OrcaSlicer_about" : "OrcaSlicer_about_dark", 125);
     m_logo = new wxStaticBitmap(this, wxID_ANY, m_logo_bitmap.bmp(), wxDefaultPosition, wxDefaultSize, 0);
     main_sizer->AddSpacer(FromDIP(22));
     main_sizer->Add(m_logo, 0, wxALIGN_CENTER_HORIZONTAL | wxLEFT | wxRIGHT, FromDIP(40));
@@ -273,7 +275,7 @@ AboutDialog::AboutDialog()
         m_html->SetMinSize(wxSize(FromDIP(300), FromDIP(20)));
         m_html->SetBorders(2);
         const auto bgr_clr_str = encode_color(ColorRGB(sheet.Red(), sheet.Green(), sheet.Blue()));
-        m_html->SetPage(from_u8("<html><body bgcolor=\"" + bgr_clr_str + "\"><center><a style=\"color:#5BE38A\" href=\"https://www.orcaslicer.com\">https://www.orcaslicer.com</a></center></body></html>"));
+        m_html->SetPage(from_u8("<html><body bgcolor=\"" + bgr_clr_str + "\"><center><a style=\"color:" + std::string(printed_light_on ? "#0A6B2F" : "#5BE38A") + "\" href=\"https://www.orcaslicer.com\">https://www.orcaslicer.com</a></center></body></html>"));
         m_html->Bind(wxEVT_HTML_LINK_CLICKED, &AboutDialog::onLinkClicked, this);
     }
     main_sizer->Add(m_html, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, FromDIP(6));

@@ -21,7 +21,26 @@
       var e = document.getElementById('bv-' + q[0]);
       if (e) e.parentNode.style.top = p[q[1]] + '%';
     });
+    svg_ = svg; beside();
   }
+  // Beside the machine, never on it: each label keeps a little away from the edge at its own height, whatever the size.
+  var svg_ = null;
+  function beside() {
+    var x = ((svg_ && svg_.getAttribute('data-x')) || '').split(',').map(Number), r = svg_ && svg_.getBoundingClientRect();
+    if (x.length < 4 || !r || !r.width) return;
+    var vb = (svg_.getAttribute('viewBox') || '').split(/[ ,]+/).map(Number), k = Math.min(r.width / vb[2], r.height / vb[3]), w = vb[2] * k, x0 = r.left + (r.width - w) / 2;
+    [['left', 0, 0], ['right', 1, 0], ['bed', 2, 1], ['chamber', 3, 1]].forEach(function (q) {
+      var e = document.getElementById('bv-' + q[0]), c = e && e.parentNode;
+      if (!c || getComputedStyle(c).position !== 'absolute') return;
+      var p = c.parentNode.getBoundingClientRect(), s = c.closest('section').getBoundingClientRect(), half = c.offsetWidth / 2, left = q[1] % 2 === 0;
+      if (!half) return;
+      var at = x0 + w * x[q[1]] / 100 + (left ? -1 : 1) * (half + 10);
+      at = Math.max(s.left + half + 8, Math.min(s.right - half - 8, at));
+      var v = Math.round(at - p.left) + 'px';
+      if (c.style.left !== v) c.style.left = v;
+    });
+  }
+  setInterval(beside, 700); window.addEventListener('resize', beside);
 
   /** Swaps the printer picture for the model chosen in setup. The page's own drawing (an X2D with an AMS)
    *  stays in the page, hidden, so the page's code that updates it keeps working. */
@@ -41,7 +60,7 @@
       var was = old.parentNode.querySelector('svg[data-model]');
       if (was) was.remove();
       if (svg) old.parentNode.insertBefore(svg, old);
-      old.parentNode.toggleAttribute('data-wide', !!svg && svg.viewBox.baseVal.width > svg.viewBox.baseVal.height);
+      old.parentNode.toggleAttribute('data-wide', !!svg && (svg.viewBox.baseVal.width > svg.viewBox.baseVal.height || /^(a1|ender)/.test(model || '')));
       labels(svg || old);
       old.style.display = svg ? 'none' : 'block';
       if (svg) old.setAttribute('aria-hidden', 'true'); else old.removeAttribute('aria-hidden');

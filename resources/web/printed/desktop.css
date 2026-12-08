@@ -25,7 +25,9 @@ html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relat
 /* While printing, the Printing Now block takes about 130px: the drawing gives that up, so the fans row stays in view. */
 html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"]>svg{height:max(140px,calc(100dvh - 412px))!important}
 /* the toolhead in Temperature reads at a glance */
-html body #thead>svg{width:clamp(116px,18vh,150px)!important;height:auto!important;max-height:none!important;aspect-ratio:232/364}
+/* It is as tall as the space it has, so two nozzles' rows never end up under it. */
+html body #thead{min-height:0;flex:1 1 0!important}
+html body #thead>svg{width:clamp(116px,18vh,150px)!important;height:100%!important;max-height:none!important;min-height:0}
 /* Print is as tall as its buttons; Move takes what is left, with its pad in the middle */
 .g12>.c3>section[aria-label="Print controls"]{flex:0 0 auto!important}
 .g12>.c3>section[aria-label="Move"]{flex:1 1 auto!important}
@@ -74,3 +76,12 @@ html body section[aria-label="Printer view"]>div[style*="position: relative"][da
 html body section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>svg{flex:0 0 100%;width:100%!important;height:auto!important;max-height:calc(100dvh - 300px)}
 html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>svg{height:max(140px,calc(100dvh - 470px))!important}
 html body section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>div[style*="position: absolute"]{position:static!important;transform:none!important}
+/* A narrow window has no room beside the printer: the row under it, for every printer. */
+@media(max-width:1320px){
+html body section[aria-label="Printer view"]>div[style*="position: relative"],html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"]{max-width:100%!important;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+html body section[aria-label="Printer view"]>div[style*="position: relative"]>svg{flex:0 0 100%;width:100%!important;height:max(160px,calc(100dvh - 330px))!important;max-height:none!important}
+html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"]>svg{height:max(130px,calc(100dvh - 500px))!important}
+html body section[aria-label="Printer view"]>div[style*="position: relative"]>div[style*="position: absolute"]{position:static!important;transform:none!important}
+section[aria-label="Temperature targets"]>div:first-child{flex-wrap:wrap;gap:8px}
+span[style*="letter-spacing:.08em;white-space"]{font-size:9px!important;letter-spacing:0!important;line-height:14px}
+}
