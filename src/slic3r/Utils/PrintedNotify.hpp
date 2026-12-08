@@ -37,6 +37,9 @@ private:
     std::map<std::string, long long> m_told; // when each problem was last told
     long long   m_sent{0};
     nlohmann::json m_last;               // the card as last sent
+    nlohmann::json m_end;                // the print's ending, until it has been sent three times
+    long long   m_end_at{0};
+    int         m_ends{0};
     long long   m_bed_until{0};          // waiting for the bed to cool
     bool        m_bed_hot{false};
 };

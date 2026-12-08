@@ -82,6 +82,7 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
     json out = {{"t", "push"}};
 
     if (active(mode)) {
+        m_end       = json();
         const std::string key = text(in, "key");
         if (m_over || m_run.empty() || key != m_key || printer != m_printer) {
             m_run       = "r" + std::to_string(now);
@@ -146,7 +147,19 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
         out["card"] = card;
         if (!alert.is_null())
             out["alert"] = alert;
+        // Sent again after 20 and 60 seconds: a finished print whose phone never heard of it was seen on 2026-12-07. The relay
+        // tells the phone once.
+        m_end          = out;
+        m_end["again"] = true;
+        m_end_at       = now;
+        m_ends         = 0;
         return out;
+    }
+    if (!m_end.is_null() && printer == m_printer && now - m_end_at >= (m_ends == 0 ? 20 : 60)) {
+        const json once_more = m_end;
+        if (++m_ends >= 2)
+            m_end = json();
+        return once_more;
     }
     if (m_bed_until > 0 && printer == m_printer) {
         const long long bed = number(in, "bed");
