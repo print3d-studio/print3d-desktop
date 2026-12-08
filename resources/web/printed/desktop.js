@@ -430,6 +430,9 @@
     '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid var(--bd-ff9a4d-450);background:var(--bg-ff9a4d-070);padding:10px 14px;font-size:12.5px;color:var(--tx-ffd2b0);line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-ff6b5e-080);padding:10px 14px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a);cursor:pointer;font-family:Inter,sans-serif}' +
+    '#p3-feed{display:none;width:100%}#p3-connect.feeding #p3-feed{display:flex;flex-direction:column;align-items:center;gap:20px}#p3-connect.feeding .box>*:not(.hero):not(#p3-feed){display:none!important}' +
+    '#p3-feed .fl{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%}#p3-feed .tile{width:186px;box-sizing:border-box;flex-direction:column;gap:8px;padding:16px 10px 12px}#p3-feed .four .tile{width:141px}#p3-feed .tile svg{width:auto!important;max-width:100%;height:112px!important}#p3-feed .tile:hover{border-color:var(--bd-w-300)}' +
+    '#p3-feed .tile small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--tx-a3a9ad)}' +
     '#p3-connect .go.off{opacity:.4;pointer-events:none}' +
     '#p3-connect .msg{font-size:13px;color:var(--tx-a3a9ad);min-height:18px}' +
     '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}' +
@@ -454,10 +457,36 @@
   // Printers heard on the network, the one picked (its serial), and whether the address is being typed.
   var found = [], picked = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
   function g(id) { return document.getElementById(id); }
+  // The last step: what feeds it. Only what fits this printer is offered, and what the printer reports is picked already.
+  var feeding = false, feedBox = "", feedOn = "", feedTouched = false, feedTimer = null;
+  function feedPick(b) { feedOn = b; var a = ov.querySelectorAll("#p3-feed .tile"); for (var i = 0; i < a.length; i++) { a[i].classList.toggle("on", a[i].getAttribute("data-box") === b); a[i].setAttribute("aria-pressed", a[i].getAttribute("data-box") === b ? "true" : "false"); } }
+  function feed(can) {
+    if (feeding) return;
+    feeding = true; feedTouched = false;
+    var art = window.P3D_BOXART || {}, f = g("p3-feed");
+    ov.classList.add("feeding");
+    ov.querySelector(".hero").textContent = "WHAT FEEDS YOUR " + (window.P3D_MODELS[model] || {}).name.toUpperCase() + "?";
+    f.querySelector(".fl").classList.toggle("four", can.length === 4);
+    f.querySelector(".fl").innerHTML = can.map(function (b) { var n = window.P3D_BOXNAMES[b]; return '<div role="button" tabindex="0" class="tile" data-box="' + b + '">' + (art[b] || "") + "<span>" + n[0] + "<small>" + n[1] + "</small></span></div>"; }).join("");
+    feedPick(can[0]);
+    ov.style.display = "flex"; looking(false);
+    clearInterval(feedTimer);
+    feedTimer = setInterval(function () {
+      var s = window.P3DHub && window.P3DHub.state ? window.P3DHub.state() : null;
+      if (feedTouched || !s || !s.connected) return;
+      var b = window.P3D_BOXOF(s, model);
+      if (b !== "none" && can.indexOf(b) >= 0 && b !== feedOn) feedPick(b);
+    }, 500);
+  }
   // Tell the app which printer it is, then load the page again so it draws that printer. The
   // pause lets the message reach the app before the page goes away.
   function finish() {
-    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: !!(window.P3D_MODELS[model] || {}).ams }) })
+    var can = window.P3D_BOXES(model);
+    if (can.length > 1 && !feedBox) { feed(can); return; }
+    feeding = false; clearInterval(feedTimer);
+    var b = feedBox || can[0];
+    try { localStorage.setItem("p3d-box-" + model, b === "one" ? "none" : b); } catch (e) {}
+    fetch("/api/setup/finish", { method: "POST", body: JSON.stringify({ model: model, ams: b !== "one" }) })
       .then(function () { setTimeout(function () { location.reload(); }, 500); });
   }
   function chosen() { for (var i = 0; i < found.length; i++) if (found[i].serial === picked) return found[i]; return null; }
@@ -489,12 +518,16 @@
       '<div class="net" id="p3-net">The printer and this computer must be on the same network. Guest, office and apartment Wi-Fi often keeps devices apart.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
+      '<div id="p3-feed"><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-other">Choose Another Maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var mk = e.target.closest("[data-maker]");
       if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; lookedSince = Date.now(); if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); error(""); refresh(); return; }
       if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
+      var bx = e.target.closest("[data-box]");
+      if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
+      if (e.target.closest("#p3-feedgo")) { feedBox = feedOn; finish(); return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
@@ -505,7 +538,7 @@
     ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
     g("p3-go").addEventListener("click", connect);
     refresh();
-    ov.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
+    ov.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; if (feeding) { if (e.target.closest("[data-box]")) e.target.click(); return; } connect(); });
   }
   // The list of printers heard on the network.
   // A printer already saved is listed, but cannot be added twice.
@@ -533,6 +566,7 @@
   // A Creality needs no access code and does not announce itself: the app goes and asks (PrintedFinder::ask_creality).
   function isK2() { return maker === "creality"; }
   function refresh() {
+    if (feeding) return;
     // Straight after the first-run setup the slicer is already on the printer picked there: start from it.
     var inf = window.P3DBridge.info() || {}, pre = window.P3D_MODELS[inf.prepare_model];
     if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; }
@@ -612,9 +646,9 @@
     offEl.style.display = ov && ov.style.display !== "none" ? "none" : "flex";
   }
   function onLink(link, info) {
-    if (!ov) return;
+    if (!ov || feeding) return;
     if (link.state === "connected") {
-      if (busy) { busy = false; finish(); }
+      if (busy) { busy = false; finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
       everConnected = true;
       g("p3-code").value = "";
     }

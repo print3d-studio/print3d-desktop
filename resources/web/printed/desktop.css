@@ -68,3 +68,9 @@ html body section[aria-label="Printer view"]>div[style*="position: relative"]{ma
 
 #p3-devnote{position:fixed;left:50%;top:14px;transform:translate(-50%,-8px);z-index:200;max-width:640px;padding:12px 18px;border-radius:14px;background:var(--bg-141618-960);border:1px solid var(--bd-ff9a4d-550);color:var(--tx-f4f5f5);font-size:13.5px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #p3-devnote.on{opacity:1;transform:translate(-50%,0)}
+
+/* A printer with its filament box beside it is wider: it fills the card, and the temperatures stand in a row under it. */
+html body section[aria-label="Printer view"]>div[style*="position: relative"][data-wide],html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]{max-width:100%!important;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+html body section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>svg{flex:0 0 100%;width:100%!important;height:auto!important;max-height:calc(100dvh - 300px)}
+html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>svg{height:max(140px,calc(100dvh - 470px))!important}
+html body section[aria-label="Printer view"]>div[style*="position: relative"][data-wide]>div[style*="position: absolute"]{position:static!important;transform:none!important}

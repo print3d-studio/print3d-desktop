@@ -1,10 +1,10 @@
 // Every printer PRINT3D can be set up with (the app keeps the same keys in PrintedModels.hpp).
-// ams: there is a drawing with the filament box on top. two: two nozzles. lan: has an Ethernet port. size: how far it moves, in mm. codes: how the printer names
+// ams: there is a drawing with its filament box, on top or beside it. two: two nozzles. lan: has an Ethernet port. size: how far it moves, in mm. codes: how the printer names
 // its model when it announces itself on the network. soon: known to the app, not offered yet.
 window.P3D_MODELS = {
-  a1mini: { name: "A1 mini", maker: "bambu", codes: ["N1"] },
-  a1: { name: "A1", maker: "bambu", codes: ["N2S"] },
-  p1p: { name: "P1P", maker: "bambu", codes: ["C11"] },
+  a1mini: { name: "A1 mini", maker: "bambu", ams: 1, codes: ["N1"] },
+  a1: { name: "A1", maker: "bambu", ams: 1, codes: ["N2S"] },
+  p1p: { name: "P1P", maker: "bambu", ams: 1, codes: ["C11"] },
   p1s: { name: "P1S", maker: "bambu", ams: 1, codes: ["C12"] },
   p2s: { name: "P2S", maker: "bambu", ams: 1, codes: ["N7"] },
   x1c: { name: "X1C", maker: "bambu", ams: 1, codes: ["3DPrinter-X1-Carbon", "BL-P001"] },
@@ -17,15 +17,29 @@ window.P3D_MODELS = {
   k2pro: { name: "K2 Pro", maker: "creality", rtc: 1, soon: 1, lan: 1, size: [300, 300, 300], codes: ["F012"] },
   k2plus: { name: "K2 Plus", maker: "creality", rtc: 1, soon: 1, lan: 1, size: [350, 350, 350], codes: ["F008"] },
   k1: { name: "K1", maker: "creality", soon: 1, size: [220, 220, 250], codes: ["K1", "K1_CFS-C"] },
-  k1c: { name: "K1C", maker: "creality", size: [220, 220, 250], codes: ["K1C", "K1C_CFS-C"] },
-  k1max: { name: "K1 Max", maker: "creality", size: [300, 300, 300], codes: ["K1 Max", "K1 Max_CFS-C"] },
-  k1se: { name: "K1 SE", maker: "creality", size: [220, 220, 250], codes: ["K1 SE", "K1 SE_CFS-C"] },
+  k1c: { name: "K1C", maker: "creality", ams: 1, size: [220, 220, 250], codes: ["K1C", "K1C_CFS-C"] },
+  k1max: { name: "K1 Max", maker: "creality", ams: 1, size: [300, 300, 300], codes: ["K1 Max", "K1 Max_CFS-C"] },
+  k1se: { name: "K1 SE", maker: "creality", ams: 1, size: [220, 220, 250], codes: ["K1 SE", "K1 SE_CFS-C"] },
   "ender-3v3": { name: "Ender-3 V3", maker: "creality", size: [220, 220, 250], codes: ["F001", "Ender-3 V3"] },
   "ender-3v3ke": { name: "Ender-3 V3 KE", maker: "creality", size: [220, 220, 240], codes: ["F005", "Ender-3 V3 KE"] },
   "ender-3v3plus": { name: "Ender-3 V3 Plus", maker: "creality", size: [300, 300, 330], codes: ["F002", "Ender-3 V3 Plus"] }
 };
 window.P3D_FULL = function (k) { var m = window.P3D_MODELS[k]; return m ? (m.maker === "creality" ? "Creality " : "Bambu Lab ") + m.name : ""; };
 window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker === "creality"; };
+// What can feed a printer, the likeliest first: 'lite' AMS Lite, 'ams' AMS 2 Pro, 'ams1' the first AMS, 'ht' AMS HT, 'cfs', 'one' a single spool.
+window.P3D_BOXES = function (k) {
+  if (window.P3D_CREALITY(k)) return /^k/.test(k) ? ["cfs", "one"] : ["one"];
+  return /^a1/.test(k) ? ["lite", "one", "ams", "ams1", "ht"] : /^(p1|x1)/.test(k) ? ["ams1", "ams", "ht", "one"] : ["ams", "ams1", "ht", "one"];
+};
+window.P3D_BOXNAMES = { lite: ["AMS Lite", "Four Spools, On A Stand"], ams: ["AMS 2 Pro", "Four Spools, Dries"], ams1: ["AMS", "Four Spools"], ht: ["AMS HT", "One Spool, Dries"], cfs: ["CFS", "Four Spools"], one: ["Single Spool", "Fed Straight In"] };
+// Which of them the printer itself says it has, from its state; 'none' when it reports no box.
+window.P3D_BOXOF = function (s, k) {
+  var kind = (s.ams_env || {}).kind, n = (s.ams || []).length;
+  if (!s.ams_env && !n) return "none";
+  return s.creality || kind === 5 ? "cfs" : kind === 2 || (!kind && /^a1/.test(k || "")) ? "lite" : kind === 4 && n < 2 ? "ht" : kind === 1 ? "ams1" : "ams";
+};
+// Whether the drawing of that printer with a box is the right one for this box (an A1's shows an AMS Lite).
+window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b === "lite") === /^a1/.test(k || ""); };
 // printed desktop bridge. Loaded first by every page in this folder.
 //
 // The pages here are the phone app's own screens. On the phone they ask the app for data

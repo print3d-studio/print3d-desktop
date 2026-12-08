@@ -25,26 +25,49 @@
 
   /** Swaps the printer picture for the model chosen in setup. The page's own drawing (an X2D with an AMS)
    *  stays in the page, hidden, so the page's code that updates it keeps working. */
+  var info0 = null, box = '', noBox = 0, drawn = '';
+  function kept(b) { var k = 'p3d-box-' + ((info0 || {}).model || ''); try { if (b) localStorage.setItem(k, b); else return localStorage.getItem(k) || ''; } catch (e) {} return ''; }
   function drawing(info) {
-    var model = info && info.model, ams = !info || info.ams !== false;
-    var old = document.querySelector('svg[viewBox="-64 -674 653 798"]');
-    labels(old);
-    if (!old || !KNOWN[model] || (model === 'x2d' && ams)) return;
-    var file = '/printers/' + model + (ams && WITH_AMS[model] ? '-ams' : '') + '.svg';
+    var old = document.querySelector('svg[viewBox="-64 -674 653 798"]:not([data-model])');
+    if (info) info0 = info;
+    if (!old) return;
+    if (!drawn) labels(old);
+    var model = info0 && info0.model, b = box || kept(), ams = b ? window.P3D_DRAWBOX(model, b) : !info0 || info0.ams !== false;
+    if (!KNOWN[model]) return;
+    var file = model === 'x2d' && ams ? 'x2d with its box' : '/printers/' + model + (ams && WITH_AMS[model] ? '-ams' : '') + '.svg';
+    if (file === drawn) return;
+    drawn = file;
+    var show = function (svg) {
+      var was = old.parentNode.querySelector('svg[data-model]');
+      if (was) was.remove();
+      if (svg) old.parentNode.insertBefore(svg, old);
+      old.parentNode.toggleAttribute('data-wide', !!svg && svg.viewBox.baseVal.width > svg.viewBox.baseVal.height);
+      labels(svg || old);
+      old.style.display = svg ? 'none' : 'block';
+      if (svg) old.setAttribute('aria-hidden', 'true'); else old.removeAttribute('aria-hidden');
+    };
+    if (file.charAt(0) !== '/') { show(null); return; }
     fetch(file).then(function (r) { return r.ok ? r.text() : null; }).then(function (text) {
-      if (!text) return;
-      var box = document.createElement('div');
-      box.innerHTML = text;
-      var svg = box.querySelector('svg');
+      if (!text || drawn !== file) return;
+      var d = document.createElement('div');
+      d.innerHTML = text;
+      var svg = d.querySelector('svg');
       if (!svg) return;
-      svg.setAttribute('style', old.getAttribute('style') || 'width:100%;height:100%;display:block');
+      svg.setAttribute('data-model', model);
+      svg.setAttribute('style', (old.getAttribute('style') || 'width:100%;height:100%').replace(/;?\s*display:\s*\w+/g, '') + ';display:block');
       svg.setAttribute('aria-label', old.getAttribute('aria-label') || 'The printer');
-      old.parentNode.insertBefore(svg, old);
-      labels(svg);
-      old.style.display = 'none';
-      old.setAttribute('aria-hidden', 'true');
+      show(svg);
     }).catch(function () {});
   }
+  // The printer says itself which filament box it has; the drawing follows. "None" counts once it has held for ten seconds.
+  setInterval(function () {
+    var s = window.P3DHub && window.P3DHub.state ? window.P3DHub.state() : null;
+    if (!s || !s.connected || !info0 || !info0.model) return;
+    var k = window.P3D_BOXOF(s, info0.model);
+    if (k !== 'none') noBox = 0; else if (!noBox) noBox = Date.now();
+    if (k === box || (k === 'none' && Date.now() - noBox < 10000)) return;
+    box = k; kept(k); drawing();
+  }, 1000);
 
   function controls() {
     var sec = document.querySelector('section[aria-label="Controls"]');
