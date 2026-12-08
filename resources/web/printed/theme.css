@@ -334,6 +334,10 @@ html[data-theme="light"] #p3-cam{background:#17191C}
 /* The drawings are white lines made for black. On light the glass is smoked, so the lines still read. */
 html[data-theme="light"] svg [fill*="gBack"]{fill:rgba(30,32,36,.80)}
 html[data-theme="light"] svg polygon[fill="rgba(255,255,255,0.012)"]{fill:rgba(24,26,30,.86)}
+/* An open printer's frame (A1, A1 mini) is see-through white in dark: solid gray here. */
+html[data-theme="light"] svg polygon[fill="rgba(255,255,255,0.05)"]:has(+ polygon[fill="rgba(255,255,255,0.11)"],+ polygon[fill="rgba(255,255,255,0.13)"]){fill:#5A5E65}
+html[data-theme="light"] svg polygon[fill="rgba(255,255,255,0.11)"]{fill:#6F737A}
+html[data-theme="light"] svg polygon[fill="rgba(255,255,255,0.13)"]{fill:#7B7F86}
 @media (max-width:820px){html[data-theme="light"]{--gl-5be38a-055:rgba(64,206,120,.14);--gl-5be38a-070:rgba(64,206,120,.14);--gl-5be38a-080:rgba(64,206,120,.14);--gl-ff8a3d-050:rgba(255,146,70,.16);--gl-ff8a3d-080:rgba(255,146,70,.16)}}
 html[data-theme="light"] svg ellipse[filter]{fill:#8E8D95;opacity:.38}
 html[data-theme="light"] img[src="a1.svg"]{content:url(../guide/printed/a1-light.svg)}
