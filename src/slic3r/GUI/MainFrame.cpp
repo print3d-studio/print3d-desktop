@@ -3048,6 +3048,9 @@ void MainFrame::on_dpi_changed(const wxRect& suggested_rect)
 
 void MainFrame::on_sys_color_changed()
 {
+    if (wxGetApp().mainframe != this || m_plater == nullptr)
+        return; // printed: still being made
+
     wxBusyCursor wait;
 
     // update label colors in respect to the system mode
@@ -3102,6 +3105,8 @@ void MainFrame::on_sys_color_changed()
 // follows by itself; a window's own background has to be told.)
 void MainFrame::printed_restyle()
 {
+    if (wxGetApp().mainframe != this || m_plater == nullptr || m_slice_btn == nullptr)
+        return; // still being made
     const wxColour bar = StateColor::darkModeColorFor(wxColour(5, 6, 7));
 #ifdef __WXOSX__
     set_miniaturizable(GetHandle());

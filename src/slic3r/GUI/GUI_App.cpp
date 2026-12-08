@@ -2856,6 +2856,9 @@ void GUI_App::init_app_config()
     // printed: its own choice of dark or light, not the computer's (PrintedTheme.hpp).
     printed_light_on = app_config->get("printed_theme") == "light";
     app_config->set("dark_color_mode", printed_light_on ? "0" : "1");
+#ifdef __APPLE__
+    mac_dark_mode(); // now, before there is a window: a window that is still being made does not survive a change of look
+#endif
 }
 
 // printed: the switch in Settings > General. Everything changes while the app is open.
