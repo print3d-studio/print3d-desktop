@@ -209,7 +209,7 @@ void openFolderForFile(wxString const & file)
         if(Slic3r::GUI::is_in_full_screen_mode){
             [self setTextColor2 : NSColor.darkGrayColor];
         }else{
-            [self setTextColor2 : NSColor.whiteColor];
+            [self setTextColor2 : Slic3r::GUI::printed_light_on ? NSColor.blackColor : NSColor.whiteColor];
         }
     }
 }

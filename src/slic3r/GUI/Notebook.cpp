@@ -321,6 +321,9 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
     btn->SetCornerRadius(FromDIP(P3D_TAB_HEIGHT / 2));
     btn->SetBorderWidth(1);
     btn->SetBackgroundColour(p3d(P3D_BUBBLE_BG));
+#ifdef __WXOSX__
+    btn->SetBackgroundStyle(wxBG_STYLE_TRANSPARENT); // else the end tabs' square corners poke out of the bubble's round ends
+#endif
     btn->SetFont(Label::Body_13);
     btn->SetPaddingSize(FromDIP(wxSize(16, 0)));
 

@@ -95,6 +95,7 @@
 #include "2DBed.hpp"
 #include "3DBed.hpp"
 #include "PartPlate.hpp"
+#include "slic3r/GUI/PrintedTheme.hpp"
 #include "Camera.hpp"
 #include "GUI_Colors.hpp"
 #include "GUI_ObjectList.hpp"
@@ -2504,8 +2505,11 @@ void PartPlate::render_icon_texture(GLModel &buffer, GLTexture &texture)
 
 void PartPlate::render_plate_name_texture()
 {
-	if (m_plate_name_edit_icon.mesh_raycaster == nullptr)
+	if (m_plate_name_edit_icon.mesh_raycaster == nullptr || m_name_texture_light != printed_light_on) {
+		invalidate_plate_name_texture();
+		m_name_texture_light = printed_light_on; // printed: its green is darker in light
 		generate_plate_name_texture();
+	}
 
 	if (m_name_texture.get_id() == 0)
 		return;
@@ -4236,7 +4240,7 @@ void PartPlate::generate_plate_name_texture()
     auto l = Label::sysFont(size, true);
     wxFont* font = &l;
 
-	wxColour foreground(0x5b, 0xe3, 0x8a, 0xff); // printed green
+	wxColour foreground = printed_pick(wxColour(0x5b, 0xe3, 0x8a), wxColour(0x15, 0x94, 0x47)); // printed green
 	if (!m_name_texture.generate_from_text_string(text.ToUTF8().data(), *font, *wxBLACK, foreground)) {
 		BOOST_LOG_TRIVIAL(error) << "PartPlate::generate_plate_name_texture(): generate_from_text_string() failed";
 		return;
@@ -6027,6 +6031,9 @@ Vec2d PartPlateList::compute_shape_position(int index, int cols)
 //generate icon textures
 void PartPlateList::generate_icon_textures()
 {
+	if (m_icon_textures_dark != m_is_dark)
+		for (GLTexture& number : m_idx_textures) // printed: its green is darker in light
+			number.reset();
 	m_icon_textures_dark = m_is_dark;
 	// use higher resolution images if graphic card and opengl version allow
 	GLint max_tex_size = OpenGLManager::get_gl_info().get_max_tex_size(), icon_size = max_tex_size / 8;
@@ -6228,7 +6235,7 @@ void PartPlateList::generate_icon_textures()
 			else
 				file_name = std::to_string(i+1);
 
-			wxColour foreground(0x5b, 0xe3, 0x8a, 0xff); // printed green
+			wxColour foreground = printed_pick(wxColour(0x5b, 0xe3, 0x8a), wxColour(0x15, 0x94, 0x47)); // printed green
 			if (!m_idx_textures[i].generate_from_text_string(file_name, *font, *wxBLACK, foreground)) {
 				BOOST_LOG_TRIVIAL(error) << __FUNCTION__ << boost::format(":load file %1% failed") % file_name;
 			}

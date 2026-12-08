@@ -593,6 +593,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("help-modal").classList.remove("hide");
   }
   function copySetup(){ P3DBridge.post("printed_ai_copy", {}); var cb = $("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
+  window.addEventListener("p3dtheme", function(){ showPrefs(false); });
   function showPrefs(local){
     var p = (P3DBridge.prefs && P3DBridge.prefs()) || {};
     if (!local) { $("t-preview").classList.toggle("on", !!p.preview_tab); $("t-light").classList.toggle("on", document.documentElement.getAttribute("data-theme") === "light"); }

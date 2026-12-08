@@ -2908,8 +2908,9 @@ void MainFrame::update_side_button_style()
         opt->SetExtraSize(wxSize(FromDIP(18), FromDIP(10)));
         opt->SetIconOffset(FromDIP(3));
         opt->SetMinSize(wxSize(FromDIP(34), FromDIP(40)));
-        opt->Show();
+        opt->Show(m_slice_btn->IsShown()); // (also called while they are hidden, when dark or light is changed)
     }
+    m_slice_option_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(232, 234, 236), (int) StateColor::Normal}));
     m_slice_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
                                                       std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},

@@ -262,7 +262,7 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     }
 
     bool own_arrow = false;
-    // printed: the main action, drawn like New Project: a green outline round a faint green fill.
+    // printed: the main action, drawn like New Project: an outline round a gray fill.
     if (finish && radius > 1e-5 && !(states & StateColor::Disabled)) {
         if (std::unique_ptr<wxGraphicsContext> gc{wxGraphicsContext::CreateFromUnknownDC(dc)}) {
             const wxColour base = background_color.colorForStates(states);
@@ -285,17 +285,20 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
             gc->FillPath(shape(0), wxWINDING_RULE);
             gc->SetBrush(wxBrush(base));
             gc->FillPath(shape(1), wxWINDING_RULE);
-            // The option arrow, in the colour of the word beside it.
-            if (icon.bmp().IsOk() && GetLabel().IsEmpty()) {
-                const double cx = w / 2 + icon_offset, cy = h / 2 + 0.5, half = FromDIP(4), drop = FromDIP(2);
-                wxGraphicsPath arrow = gc->CreatePath();
-                arrow.MoveToPoint(cx - half, cy - drop);
-                arrow.AddLineToPoint(cx, cy + drop);
-                arrow.AddLineToPoint(cx + half, cy - drop);
-                gc->SetPen(gc->CreatePen(wxGraphicsPenInfo(text_color.colorForStates(states)).Width(1.6).Cap(wxCAP_ROUND).Join(wxJOIN_ROUND)));
-                gc->StrokePath(arrow);
-                own_arrow = true;
-            }
+        }
+    }
+    // The option arrow, in the colour of the word beside it.
+    if (text_color_set && icon.bmp().IsOk() && GetLabel().IsEmpty()) {
+        if (std::unique_ptr<wxGraphicsContext> gc{wxGraphicsContext::CreateFromUnknownDC(dc)}) {
+            const double cx = size.x / 2.0 + icon_offset, cy = size.y / 2.0 + 0.5, half = FromDIP(4), drop = FromDIP(2);
+            wxGraphicsPath arrow = gc->CreatePath();
+            arrow.MoveToPoint(cx - half, cy - drop);
+            arrow.AddLineToPoint(cx, cy + drop);
+            arrow.AddLineToPoint(cx + half, cy - drop);
+            gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
+            gc->SetPen(gc->CreatePen(wxGraphicsPenInfo(text_color.colorForStates(states)).Width(1.6).Cap(wxCAP_ROUND).Join(wxJOIN_ROUND)));
+            gc->StrokePath(arrow);
+            own_arrow = true;
         }
     }
 

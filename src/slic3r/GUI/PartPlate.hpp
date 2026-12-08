@@ -229,6 +229,7 @@ private:
     std::string m_name;
     GLModel m_plate_name_icon;
     GLTexture m_name_texture;
+    bool      m_name_texture_light{false};
     wxCoord m_name_texture_width;
     wxCoord m_name_texture_height;
 
