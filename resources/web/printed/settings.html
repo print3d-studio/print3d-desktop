@@ -244,8 +244,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       </div>
       <div class="acctrow"><div class="glass card tight hide" id="acct"><div class="lab" style="margin-bottom:2px">Your Plan</div>
         <div class="row"><div><img class="wmi" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="d" id="acct-price">$9.99 a month</div></div><div class="r"><span class="badge" id="acct-badge" style="background:var(--bg-5be38a-140);color:var(--tx-6ef09a)">On</span></div></div>
-        <div class="row"><div><div class="t">Card And Receipts</div><div class="d" id="acct-bill">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-manage" data-act="acct-manage">Manage Billing</div></div></div>
-        <div class="row"><div><div class="t">Cancel</div><div class="d" id="acct-cancel-d">You keep PRINT3D Pro until the date you have paid to.</div></div><div class="r"><div role="button" tabindex="0" class="btn red" data-act="acct-cancel">Cancel Subscription</div></div></div>
+        <div class="row" id="acct-bill-row"><div><div class="t">Card And Receipts</div><div class="d" id="acct-bill">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-manage" data-act="acct-manage">Manage Billing</div></div></div>
+        <div class="row"><div><div class="t" id="acct-cancel-t">Cancel</div><div class="d" id="acct-cancel-d">You keep PRINT3D Pro until the date you have paid to.</div></div><div class="r"><div role="button" tabindex="0" class="btn red" id="acct-cancel-b" data-act="acct-cancel">Cancel Subscription</div></div></div>
       </div>
       <div class="glass card tight hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge hide" id="acct-out" style="margin-left:auto">Not Signed In</span></div>
         <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
@@ -471,7 +471,13 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (ac.plan === "active") line = price + " a month. Next bill " + day(ac.next_bill) + ".";
     else if (ac.plan === "late") { line = "The last payment did not go through. Update your card."; badge = "Payment Due"; }
     if (ac.cancels && ac.next_bill) line = "Cancelled. PRINT3D Pro stays on until " + day(ac.next_bill) + ".";
+    // A beta tester's free time: no card, nothing to bill or cancel, unless they pay as well.
+    var gift = !!ac.tester_until && ["trial", "active", "late"].indexOf(ac.plan) < 0;
+    if (gift) { line = "Free until " + day(ac.tester_until) + ". Thanks for testing."; badge = "Beta Tester"; }
     $("acct-price").textContent = line; $("acct-badge").textContent = badge;
+    $("acct-bill-row").classList.toggle("hide", gift);
+    $("acct-cancel-t").textContent = gift ? "No Card Needed" : "Cancel"; $("acct-cancel-b").classList.toggle("hide", gift);
+    $("acct-cancel-d").textContent = gift ? "Pro turns off by itself on that day. You won't be charged." : "You keep PRINT3D Pro until the date you have paid to.";
     var real = !!(ac.signed_in && !local);
     $("acct-manage").classList.toggle("off", !real || !!ac.busy);
     $("acct-bill").textContent = real ? "Change your card and see every receipt on Stripe's page." : "\u2013";
