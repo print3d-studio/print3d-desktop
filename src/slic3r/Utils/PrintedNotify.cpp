@@ -78,6 +78,9 @@ json PrintedNotify::step(const json& in, const std::string& printer, long long n
     json card = {{"mode", mode}, {"label", text(in, "label")}, {"job", text(in, "job")}, {"pct", number(in, "pct")}, {"left", left},
                  {"doneAt", left > 0 && (mode == "printing" || mode == "ready") ? now + left : 0}, {"layer", number(in, "layer")},
                  {"layers", number(in, "layers")}, {"msg", text(in, "msg")}, {"took", number(in, "took")}, {"grams", number(in, "grams")}};
+    // The last minute has no time left to count: the card keeps the time it was going to be done (or now, once that is past).
+    if (mode == "printing" && left <= 0 && number(in, "pct") >= 50)
+        card["doneAt"] = std::max(now, m_last.is_object() ? number(m_last, "doneAt") : 0LL);
     const std::string job = card["job"].get<std::string>();
     json out = {{"t", "push"}};
 
