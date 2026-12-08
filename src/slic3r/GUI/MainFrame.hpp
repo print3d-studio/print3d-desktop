@@ -580,6 +580,7 @@ public:
     void printed_print_plate();
     //BBS
     void update_side_button_style();
+    void printed_theme_changed() { on_sys_color_changed(); } // printed: dark or light was changed in Settings
     void update_slice_print_status(SlicePrintEventType event, bool can_slice = true, bool can_print = true);
 
 #ifdef __APPLE__

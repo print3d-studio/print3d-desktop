@@ -2870,7 +2870,7 @@ void GUI_App::printed_set_light(bool light)
     Update_dark_mode_flag(); // (on a Mac this also changes the app's appearance, title bars and menus included)
     if (mainframe == nullptr)
         return;
-    mainframe->on_sys_color_changed();
+    mainframe->printed_theme_changed();
     if (plater_ != nullptr)
         plater_->printed_restyle();
 }
