@@ -471,9 +471,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (ac.plan === "active") line = price + " a month. Next bill " + day(ac.next_bill) + ".";
     else if (ac.plan === "late") { line = "The last payment did not go through. Update your card."; badge = "Payment Due"; }
     if (ac.cancels && ac.next_bill) line = "Cancelled. PRINT3D Pro stays on until " + day(ac.next_bill) + ".";
-    // A beta tester's free time: no card, nothing to bill or cancel, unless they pay as well.
+    // Early access: no card, nothing to bill or cancel, unless they pay as well.
     var gift = !!ac.tester_until && ["trial", "active", "late"].indexOf(ac.plan) < 0;
-    if (gift) { line = "Free until " + day(ac.tester_until) + ". Thanks for testing."; badge = "Beta Tester"; }
+    if (gift) { line = "Free until " + day(ac.tester_until) + ". Thanks for trying it early."; badge = "Early Access"; }
     $("acct-price").textContent = line; $("acct-badge").textContent = badge;
     $("acct-bill-row").classList.toggle("hide", gift);
     $("acct-cancel-t").textContent = gift ? "No Card Needed" : "Cancel"; $("acct-cancel-b").classList.toggle("hide", gift);
