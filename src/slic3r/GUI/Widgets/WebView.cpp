@@ -1,4 +1,5 @@
 #include "WebView.hpp"
+#include "slic3r/GUI/PrintedTheme.hpp"
 #include "slic3r/GUI/Widgets/StateColor.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/Utils/MacDarkMode.hpp"
@@ -311,6 +312,9 @@ static wxString linux_user_agent()
 }
 #endif
 
+// PRINT3D: said before a page is drawn, so it never starts in the other look (resources/web/printed/theme.js).
+static wxString printed_theme_script() { return wxString("window.P3D_THEME='") + (Slic3r::GUI::printed_light_on ? "light" : "dark") + "';"; }
+
 wxWebView* WebView::CreateWebView(wxWindow * parent, wxString const & url)
 {
 #if wxUSE_WEBVIEW_EDGE
@@ -407,6 +411,7 @@ wxWebView* WebView::CreateWebView(wxWindow * parent, wxString const & url)
         });
 #endif
         webView->EnableContextMenu(true);
+        webView->AddUserScript(printed_theme_script(), wxWEBVIEW_INJECT_AT_DOCUMENT_START);
         // PRINT3D: the pages are laid out for a 14-inch MacBook in full screen. In a bigger window (a 16-inch, a
         // monitor) they are zoomed as a whole, like browser zoom, so they look the same, only larger, instead of
         // stretching. A smaller view (a dialog, Prepare's side panel) is left alone.
@@ -545,6 +550,7 @@ void WebView::RecreateAll()
     wxString language_code = Slic3r::GUI::wxGetApp().current_language_code().BeforeFirst('_');
     language_code          = language_code.ToStdString();
     for (auto webView : g_webviews) {
+        webView->AddUserScript(printed_theme_script(), wxWEBVIEW_INJECT_AT_DOCUMENT_START); // the last one said counts
 #ifdef __linux__
         webView->SetUserAgent(linux_user_agent());
 #else

@@ -358,6 +358,13 @@ wxBitmap* BitmapCache::load_svg(const std::string &bitmap_name, unsigned target_
         replaces["#262E30"] = "#EFEFF0"; // ORCA
     } else {
         replaces["#949494"] = "#7C8282"; // ORCA replace icon line color for light theme
+        if (bitmap_name.rfind("p3d_", 0) == 0) { // printed: its own icons and wordmark are drawn for the dark bar
+            replaces["#A3A9AD"] = "#4A4F55";
+            replaces["#F4F5F5"] = "#15171A";
+            replaces["#FFFFFF"] = "#15171A";
+            replaces["#6EF09A"] = "#159447";
+            replaces["#5BE38A"] = "#159447";
+        }
     }
 
     if (strstr(bitmap_name.c_str(), "toggle_on") != NULL && dark_mode) // ORCA only replace color of toggle button

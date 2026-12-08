@@ -562,6 +562,7 @@ public:
     mutable int m_print_select{ ePrintAll };
     mutable int m_slice_select{ eSliceAll };
     // Button* m_publish_btn{ nullptr };
+    void        printed_restyle(); // printed: after dark or light was changed
     Button*     m_new_project_btn{ nullptr }; // printed: Home's action in the top bar
     SideButton* m_slice_btn{ nullptr };
     SideButton* m_slice_option_btn{ nullptr };

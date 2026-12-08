@@ -5,6 +5,7 @@
 #include "OrcaCloudServiceAgent.hpp"
 #include "libslic3r/Technologies.hpp"
 #include "libslic3r/Platform.hpp"
+#include "PrintedTheme.hpp"
 #include "GUI_App.hpp"
 #include "PrintedPolicy.hpp"
 #include "BBLTopbar.hpp"
@@ -2852,6 +2853,26 @@ void GUI_App::init_app_config()
         app_config->set_bool("enable_speed_dial", true);
     set_logging_level(Slic3r::level_string_to_boost(app_config->get("log_severity_level")));
 
+    // printed: its own choice of dark or light, not the computer's (PrintedTheme.hpp).
+    printed_light_on = app_config->get("printed_theme") == "light";
+    app_config->set("dark_color_mode", printed_light_on ? "0" : "1");
+}
+
+// printed: the switch in Settings > General. Everything changes while the app is open.
+void GUI_App::printed_set_light(bool light)
+{
+    if (light == printed_light_on)
+        return;
+    printed_light_on = light;
+    app_config->set("printed_theme", light ? "light" : "dark");
+    app_config->set("dark_color_mode", light ? "0" : "1");
+    app_config->save();
+    Update_dark_mode_flag(); // (on a Mac this also changes the app's appearance, title bars and menus included)
+    if (mainframe == nullptr)
+        return;
+    mainframe->on_sys_color_changed();
+    if (plater_ != nullptr)
+        plater_->printed_restyle();
 }
 
 // returns true if found newer version and user agreed to use it

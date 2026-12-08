@@ -57,6 +57,8 @@ public:
 
     // Tells the pages a button in the app's own top bar was pressed, such as "add_filament".
     void action(const std::string& name);
+    // Dark or light was changed in Settings: the open pages take it at once.
+    void theme_changed();
 
     // Messages that ask the app itself for something (open a tab, open Preferences, a changed
     // preference) are handed to this function; the main window sets it.

@@ -1,3 +1,4 @@
+#include "slic3r/GUI/PrintedTheme.hpp"
 #import "MacDarkMode.hpp"
 #include "../GUI/Widgets/Label.hpp"
 
@@ -27,15 +28,15 @@ bool is_in_full_screen_mode = false;
 
 bool mac_dark_mode()
 {
-    // PRINT3D is dark only: the whole app, native parts included, is drawn dark whatever the Mac
-    // is set to (a Mac in Light mode drew the 3D view and Prepare's Advanced panel white).
-    static bool forced = false;
-    if (!forced && NSApp != nil) {
+    // PRINT3D is drawn in the look chosen in its Settings (PrintedTheme.hpp), native parts included, whatever
+    // the Mac is set to.
+    static int shown = -1;
+    if (shown != int(printed_light_on) && NSApp != nil) {
+        shown = int(printed_light_on);
         if (@available(macOS 10.14, *))
-            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-        forced = true;
+            NSApp.appearance = [NSAppearance appearanceNamed:printed_light_on ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
     }
-    return true;
+    return !printed_light_on;
 }
 
 double mac_max_scaling_factor()
@@ -52,9 +53,9 @@ double mac_max_scaling_factor()
     
 void set_miniaturizable(void * window)
 {
-    CGFloat rFloat = 5/255.0;   // printed: #050607, the top bar colour
-    CGFloat gFloat = 6/255.0;
-    CGFloat bFloat = 7/255.0;
+    CGFloat rFloat = (printed_light_on ? 227 : 5)/255.0;   // printed: the top bar's colour, #050607 or #E3E2E7
+    CGFloat gFloat = (printed_light_on ? 226 : 6)/255.0;
+    CGFloat bFloat = (printed_light_on ? 231 : 7)/255.0;
     [(NSView*) window window].titlebarAppearsTransparent = true;
     [(NSView*) window window].backgroundColor = [NSColor colorWithCalibratedRed:rFloat green:gFloat blue:bFloat alpha:1.0];
     [(NSView*) window window].styleMask |= NSMiniaturizableWindowMask;
@@ -81,13 +82,13 @@ void set_title_colour_after_set_title(void * window)
   NSView *viewObject;
   while(viewObject = (NSView *)[viewEnum nextObject]) {
     if([viewObject class] == [NSTextField self]) {
-      [(NSTextField*)viewObject setTextColor : NSColor.whiteColor];
+      [(NSTextField*)viewObject setTextColor : printed_light_on ? NSColor.blackColor : NSColor.whiteColor];
       mainframe_text_field = (NSTextField*)viewObject;
     }
   }
 
   if (mainframe_text_field) {
-    [(NSTextField*)mainframe_text_field setTextColor : NSColor.whiteColor];
+    [(NSTextField*)mainframe_text_field setTextColor : printed_light_on ? NSColor.blackColor : NSColor.whiteColor];
   }
 }
 

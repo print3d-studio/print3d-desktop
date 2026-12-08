@@ -1,4 +1,5 @@
 #include "PrintedUpdate.hpp"
+#include "Widgets/StateColor.hpp"
 
 #include "GUI_App.hpp"
 #include "I18N.hpp"
@@ -37,7 +38,7 @@ public:
     PrintedUpdateDialog(wxWindow* parent, size_t notes, bool required)
         : wxDialog(parent, wxID_ANY, _L("Update"), wxDefaultPosition, wxDefaultSize, required ? wxCAPTION : wxDEFAULT_DIALOG_STYLE)
     {
-        SetBackgroundColour(wxColour(5, 6, 7));
+        SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
         auto* sizer = new wxBoxSizer(wxVERTICAL);
         sizer->Add(new PrintedWebPage(this, "update.html"), 1, wxEXPAND);
         SetSizer(sizer);

@@ -193,10 +193,42 @@ std::map<wxColour, wxColour> const & StateColor::GetDarkMap()
 
 void StateColor::SetDarkMode(bool dark) { gDarkMode = dark; }
 
+// printed: its own colours, written in the code as they are in dark, and what each is in light.
+static std::map<wxColour, wxColour> gPrintedLight{
+    {wxColour(5, 6, 7), wxColour(227, 226, 231)},        // the top bar; the top of every page
+    {wxColour(59, 68, 70), wxColour(227, 226, 231)},     // #3B4446, the engine's own name for the same
+    {wxColour(16, 17, 18), wxColour(240, 239, 243)},     // the pill round the tabs
+    {wxColour(30, 31, 32), wxColour(210, 209, 216)},
+    {wxColour(26, 27, 28), wxColour(249, 248, 251)},     // a tab under the pointer
+    {wxColour(50, 52, 54), wxColour(255, 255, 255)},     // the chosen tab
+    {wxColour(82, 84, 87), wxColour(180, 179, 186)},
+    {wxColour(244, 245, 245), wxColour(21, 23, 26)},     // words
+    {wxColour(163, 169, 173), wxColour(74, 79, 85)},
+    {wxColour(22, 23, 24), wxColour(243, 242, 246)},     // the gear
+    {wxColour(40, 41, 42), wxColour(201, 200, 207)},
+    {wxColour(18, 19, 20), wxColour(220, 219, 224)},     // Slice and its arrow: cannot be pressed, pressed, under the pointer, plain
+    {wxColour(44, 46, 48), wxColour(233, 232, 236)},
+    {wxColour(38, 40, 42), wxColour(255, 255, 255)},
+    {wxColour(25, 26, 27), wxColour(244, 243, 246)},
+    {wxColour(30, 32, 34), wxColour(207, 206, 212)},
+    {wxColour(72, 76, 80), wxColour(165, 164, 172)},
+    {wxColour(48, 50, 53), wxColour(191, 190, 197)},
+    {wxColour(104, 108, 112), wxColour(140, 142, 148)},
+    {wxColour(232, 234, 236), wxColour(21, 23, 26)},
+    {wxColour(44, 46, 49), wxColour(255, 255, 255)},     // the main gray button: plain, under the pointer, pressed, its edge
+    {wxColour(56, 58, 61), wxColour(248, 247, 250)},
+    {wxColour(60, 63, 66), wxColour(237, 236, 240)},
+    {wxColour(98, 102, 106), wxColour(143, 142, 150)},
+    {wxColour(44, 48, 51), wxColour(244, 243, 246)},     // Back to Simple
+    {wxColour(30, 33, 35), wxColour(255, 255, 255)},
+};
+
 inline wxColour darkModeColorFor2(wxColour const &color)
 {
-    if (!gDarkMode)
-        return color;
+    if (!gDarkMode) {
+        const auto light = gPrintedLight.find(color);
+        return light != gPrintedLight.end() ? light->second : color;
+    }
     auto iter = gDarkColors.find(color);
     if (iter != gDarkColors.end()) return iter->second;
     return color;

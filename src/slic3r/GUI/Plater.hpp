@@ -281,6 +281,7 @@ public:
     // printed: shows the Easy panel (a page of printed's own) in place of the settings, or
     // the settings with a button that brings the Easy panel back.
     void                    set_easy_mode(bool on);
+    void                printed_restyle();
     void                    update_searcher();
     void                    update_ui_from_settings();
 	bool                    show_object_list(bool show) const;
@@ -349,6 +350,7 @@ private:
 class Plater: public wxPanel
 {
 public:
+    void printed_restyle(); // printed: after dark or light was changed
 
     Plater(wxWindow *parent, MainFrame *main_frame);
     Plater(Plater &&) = delete;

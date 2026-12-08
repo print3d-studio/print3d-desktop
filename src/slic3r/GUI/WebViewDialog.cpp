@@ -1,3 +1,4 @@
+#include "PrintedTheme.hpp"
 #include "WebViewDialog.hpp"
 
 #include "CloudProvider.hpp"
@@ -116,6 +117,8 @@ WebViewPanel::WebViewPanel(wxWindow *parent)
     wxString strlang = wxGetApp().current_language_code_safe();
     if (strlang != "")
         m_home_url += "?lang=" + strlang;
+    if (printed_light_on)
+        m_home_url += wxString(strlang != "" ? "&" : "?") + "theme=light";
 
     wxBoxSizer* topsizer = new wxBoxSizer(wxVERTICAL);
     

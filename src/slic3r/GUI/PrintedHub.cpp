@@ -1,4 +1,6 @@
 #include "PrintedHub.hpp"
+#include "PrintedTheme.hpp"
+#include "Widgets/StateColor.hpp"
 
 #include "slic3r/Utils/PrintedFinder.hpp"
 
@@ -672,6 +674,8 @@ int PrintedHub::printer_limit() const
 
 void PrintedHub::attach(wxWebView* view)
 {
+    // A change of dark or light reloads every other web view; these take it as they are (theme_changed).
+    view->Bind(EVT_WEBVIEW_RECREATED, [](wxCommandEvent&) {});
     if (view != nullptr && std::find(m_views.begin(), m_views.end(), view) == m_views.end())
         m_views.push_back(view);
 }
@@ -1327,11 +1331,21 @@ void PrintedHub::back_to_old_address()
 
 void PrintedHub::action(const std::string& name) { broadcast({{"type", "action"}, {"name", name}}); }
 
+void PrintedHub::theme_changed()
+{
+    // The pages change at once; a page that loads later is told before it is drawn (WebView.cpp).
+    for (wxWebView* view : m_views) {
+        if (wxWindow* page = view->GetParent(); dynamic_cast<PrintedWebPage*>(page) != nullptr)
+            page->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
+        WebView::RunScript(view, wxString("window.P3DSetTheme&&window.P3DSetTheme('") + (printed_light_on ? "light" : "dark") + "')");
+    }
+}
+
 PrintedWebPage::PrintedWebPage(wxWindow* parent, const std::string& page) : wxPanel(parent, wxID_ANY)
 {
-    SetBackgroundColour(wxColour(5, 6, 7));
+    SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
     auto* sizer = new wxBoxSizer(wxVERTICAL);
-    const wxString url = file_url_from_path(fs::path(resources_dir()) / "web" / "printed" / page);
+    const wxString url = file_url_from_path(fs::path(resources_dir()) / "web" / "printed" / page) + (printed_light_on ? "?theme=light" : "");
     m_browser = WebView::CreateWebView(this, url);
     if (m_browser != nullptr) {
         m_browser->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED,

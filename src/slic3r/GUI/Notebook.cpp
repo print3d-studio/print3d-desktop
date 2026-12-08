@@ -33,17 +33,18 @@ wxDEFINE_EVENT(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED, wxCommandEvent);
 
 // printed: the top bar. Wordmark left, the tabs in a centred pill ("bubble"), page actions and
 // the Settings gear right. Colours are the prototype's translucent whites flattened onto #050607,
-// because a wx control cannot blend with what is behind it.
+// because a wx control cannot blend with what is behind it. These are the dark ones; StateColor.cpp has what each
+// is in light, so a colour that is drawn without a StateColor goes through p3d() first.
 namespace {
 const wxColour P3D_BAR_BG      (5, 6, 7);       // #050607
 const wxColour P3D_BUBBLE_BG   (16, 17, 18);    // rgba(255,255,255,0.045) on the bar
 const wxColour P3D_BUBBLE_LINE (30, 31, 32);    // rgba(255,255,255,0.10)
 const wxColour P3D_TAB_HOVER   (26, 27, 28);
-const wxColour P3D_TAB_ON_BG   (27, 49, 37);    // rgba(91,227,138,0.15) on the bubble
-const wxColour P3D_TAB_ON_LINE (61, 144, 90);   // rgba(91,227,138,0.6)
+const wxColour P3D_TAB_ON_BG   (50, 52, 54);    // the gray button, as everywhere (Ian, 2026-12-07: no green outlines)
+const wxColour P3D_TAB_ON_LINE (82, 84, 87);
 const wxColour P3D_TEXT        (244, 245, 245); // #F4F5F5
 const wxColour P3D_TEXT_MUTED  (163, 169, 173); // #A3A9AD
-const wxColour P3D_TEXT_ON     (110, 240, 154); // #6EF09A
+const wxColour P3D_TEXT_ON     (244, 245, 245); // the icon beside it is green
 const wxColour P3D_GEAR_BG     (22, 23, 24);    // rgba(255,255,255,0.07)
 const wxColour P3D_GEAR_LINE   (40, 41, 42);    // rgba(255,255,255,0.14)
 
@@ -52,6 +53,8 @@ const int P3D_TAB_HEIGHT  = 36;
 const int P3D_BUBBLE_PAD  = 5;
 const int P3D_SIDE_PAD    = 18;
 const int P3D_LOGO_HEIGHT = 17;
+
+wxColour p3d(const wxColour& dark) { return StateColor::darkModeColorFor(dark); }
 
 bool p3d_has_on_icon(const std::string& icon) { return icon.rfind("p3d_tab_", 0) == 0; }
 }
@@ -63,7 +66,7 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     SetDoubleBuffered(true);
 #endif //__WINDOWS__
 
-    SetBackgroundColour(P3D_BAR_BG);
+    SetBackgroundColour(p3d(P3D_BAR_BG));
     SetBackgroundStyle(wxBG_STYLE_PAINT);
 
     m_btn_margin  = FromDIP(4); // gap between two tabs
@@ -104,7 +107,7 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     m_gear = new Button(this, wxString(), "p3d_gear", wxNO_BORDER, 18);
     m_gear->SetCornerRadius(FromDIP(20));
     m_gear->SetMinSize(FromDIP(wxSize(40, 40)));
-    m_gear->SetBackgroundColour(P3D_BAR_BG);
+    m_gear->SetBackgroundColour(p3d(P3D_BAR_BG));
     m_gear->SetBackgroundColor(StateColor(
         std::pair{P3D_GEAR_LINE, (int) StateColor::Hovered},
         std::pair{P3D_GEAR_BG, (int) StateColor::Normal}));
@@ -142,14 +145,34 @@ void ButtonsListCtrl::SetPro(bool pro)
     Refresh();
 }
 
+// printed: dark or light was changed in Settings.
+void ButtonsListCtrl::Restyle()
+{
+    SetBackgroundColour(p3d(P3D_BAR_BG));
+    m_logo = ScalableBitmap(this, m_pro ? "p3d_wordmark_pro" : "p3d_wordmark", P3D_LOGO_HEIGHT);
+    if (m_gear != nullptr) {
+        m_gear->SetBackgroundColour(p3d(P3D_BAR_BG));
+        SetGearActive(m_gear_active);
+    }
+    for (size_t i = 0; i < m_pageButtons.size(); ++i) {
+        m_pageButtons[i]->SetBackgroundColour(p3d(P3D_BUBBLE_BG));
+        if (!m_pageIcons[i].empty())
+            m_pageButtons[i]->SetIcon(wxString::FromUTF8(m_pageIcons[i]));
+        StyleTab(i, int(i) == m_selection);
+    }
+    UpdateLayout();
+    Refresh();
+}
+
 void ButtonsListCtrl::SetGearActive(bool active)
 {
+    m_gear_active = active;
     if (m_gear == nullptr)
         return;
     m_gear->SetBackgroundColor(active ?
-        StateColor(std::pair{wxColour(15, 33, 23), (int) StateColor::Normal}) : // rgba(91,227,138,0.12)
+        StateColor(std::pair{P3D_TAB_ON_BG, (int) StateColor::Normal}) :
         StateColor(std::pair{P3D_GEAR_LINE, (int) StateColor::Hovered}, std::pair{P3D_GEAR_BG, (int) StateColor::Normal}));
-    m_gear->SetBorderColor(StateColor(std::pair{active ? wxColour(44, 105, 66) : P3D_GEAR_LINE, (int) StateColor::Normal}));
+    m_gear->SetBorderColor(StateColor(std::pair{active ? P3D_TAB_ON_LINE : P3D_GEAR_LINE, (int) StateColor::Normal}));
     m_gear->SetIcon(wxString(active ? "p3d_gear_on" : "p3d_gear"));
     m_gear->Refresh();
 }
@@ -183,7 +206,7 @@ void ButtonsListCtrl::OnPaint(wxPaintEvent&)
     wxAutoBufferedPaintDC dc(this);
 
     dc.SetPen(*wxTRANSPARENT_PEN);
-    dc.SetBrush(wxBrush(P3D_BAR_BG));
+    dc.SetBrush(wxBrush(p3d(P3D_BAR_BG)));
     dc.DrawRectangle(0, 0, sz.x, sz.y);
 
     if (m_logo.bmp().IsOk())
@@ -197,8 +220,8 @@ void ButtonsListCtrl::OnPaint(wxPaintEvent&)
         const int pad_x = pad_y - m_btn_margin / 2;
         wxRect rc(pos.x - pad_x, pos.y - pad_y, size.x + 2 * pad_x, size.y + 2 * pad_y);
         wxGCDC gdc(dc);
-        gdc.SetPen(wxPen(P3D_BUBBLE_LINE, 1));
-        gdc.SetBrush(wxBrush(P3D_BUBBLE_BG));
+        gdc.SetPen(wxPen(p3d(P3D_BUBBLE_LINE), 1));
+        gdc.SetBrush(wxBrush(p3d(P3D_BUBBLE_BG)));
         gdc.DrawRoundedRectangle(rc, rc.height / 2.0);
     }
 }
@@ -297,7 +320,7 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
     Button * btn = new Button(this, text, bmp_name, wxNO_BORDER, 17);
     btn->SetCornerRadius(FromDIP(P3D_TAB_HEIGHT / 2));
     btn->SetBorderWidth(1);
-    btn->SetBackgroundColour(P3D_BUBBLE_BG);
+    btn->SetBackgroundColour(p3d(P3D_BUBBLE_BG));
     btn->SetFont(Label::Body_13);
     btn->SetPaddingSize(FromDIP(wxSize(16, 0)));
 

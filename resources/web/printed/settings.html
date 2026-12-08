@@ -268,7 +268,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     </div>
     <div class="pg on" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How PRINT3D looks and behaves on this computer.</div></div>
-      <div class="glass card"><div class="lab" style="margin-bottom:4px">Menu</div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Appearance</div>
+        <div class="row"><div><div class="t">Light Mode</div><div class="d">White and gray instead of dark.</div></div><div class="r"><div role="switch" aria-label="Light mode" class="tog" id="t-light" data-pref="light"><i></i></div></div></div>
         <div class="row"><div><div class="t">Show Preview As Its Own Tab</div><div class="d">Off: slicing still takes you to the sliced view.</div></div><div class="r"><div role="switch" aria-label="Show Preview as its own tab" class="tog" id="t-preview" data-pref="preview_tab"><i></i></div></div></div>
       </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Printing</div>
@@ -594,7 +595,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function copySetup(){ P3DBridge.post("printed_ai_copy", {}); var cb = $("ai-copy"); cb.textContent = "Copied"; setTimeout(function(){ cb.textContent = "Copy Setup"; }, 1800); }
   function showPrefs(local){
     var p = (P3DBridge.prefs && P3DBridge.prefs()) || {};
-    if (!local) $("t-preview").classList.toggle("on", !!p.preview_tab);
+    if (!local) { $("t-preview").classList.toggle("on", !!p.preview_tab); $("t-light").classList.toggle("on", document.documentElement.getAttribute("data-theme") === "light"); }
     // The printer-side settings (kept by the hub) and the app's version.
     var st = (window.P3DHub && P3DHub.state()) || {}, inf = P3DBridge.info() || {};
     if (!local) { $("t-ludi").classList.toggle("on", !!st.hide_ludicrous); if (document.activeElement !== $("g-price")) $("g-price").value = st.price_per_kg === undefined ? "" : st.price_per_kg; }

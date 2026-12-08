@@ -1,3 +1,4 @@
+#include "PrintedTheme.hpp"
 #include "SlicingProgressNotification.hpp"
 #include <imgui.h>
 #include "slic3r/GUI/NotificationManager.hpp"
@@ -223,13 +224,13 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 	// for debug
 	//ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, m_WindowRadius / 4);
 	//m_is_dark ? push_style_color(ImGuiCol_Border, { 62 / 255.f, 62 / 255.f, 69 / 255.f, 1.f }, true, m_current_fade_opacity) : push_style_color(ImGuiCol_Border, m_CurrentColor, true, m_current_fade_opacity);
-	// printed: a dark card with a hairline edge, like the rest of the app.
+	// printed: a card with a hairline edge, like the rest of the app.
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0f * scale);
-	push_style_color(ImGuiCol_Border, { 1.f, 1.f, 1.f, 0.14f }, true, m_current_fade_opacity);
-	push_style_color(ImGuiCol_WindowBg, { 21 / 255.f, 24 / 255.f, 26 / 255.f, 1.f }, true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_Border, printed_pick(ImVec4(1.f, 1.f, 1.f, 0.14f), ImVec4(0.12f, 0.11f, 0.16f, 0.20f)), true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_WindowBg, printed_pick(ImVec4(21 / 255.f, 24 / 255.f, 26 / 255.f, 1.f), ImVec4(251 / 255.f, 251 / 255.f, 252 / 255.f, 1.f)), true, m_current_fade_opacity);
 	push_style_color(ImGuiCol_ChildBg, { 0, 0, 0, 0 }, true, m_current_fade_opacity);
-	push_style_color(ImGuiCol_Text, { 244 / 255.f, 245 / 255.f, 245 / 255.f, 1.f }, true, m_current_fade_opacity);
+	push_style_color(ImGuiCol_Text, printed_pick(ImVec4(244 / 255.f, 245 / 255.f, 245 / 255.f, 1.f), ImVec4(21 / 255.f, 23 / 255.f, 26 / 255.f, 1.f)), true, m_current_fade_opacity);
 
 	Size cnv_size = canvas.get_canvas_size();
 
@@ -507,7 +508,7 @@ void NotificationManager::SlicingProgressNotification::render_progress_close_but
 			const float  scale  = imgui.get_font_size() / 15.0f;
 			const ImVec2 centre = button_pos + button_size * 0.5f;
 			const float  r      = 5.0f * scale;
-			const ImU32  colour = over ? ImColor(244, 245, 245, (int) (255 * m_current_fade_opacity)) : ImColor(163, 169, 173, (int) (255 * m_current_fade_opacity));
+			const ImU32  colour = over ? printed_pick(ImColor(244, 245, 245, (int) (255 * m_current_fade_opacity)), ImColor(21, 23, 26, (int) (255 * m_current_fade_opacity))) : printed_pick(ImColor(163, 169, 173, (int) (255 * m_current_fade_opacity)), ImColor(74, 79, 85, (int) (255 * m_current_fade_opacity)));
 			ImDrawList*  draw   = ImGui::GetWindowDrawList();
 			draw->AddLine(centre + ImVec2(-r, -r), centre + ImVec2(r, r), colour, 1.6f * scale);
 			draw->AddLine(centre + ImVec2(-r, r), centre + ImVec2(r, -r), colour, 1.6f * scale);

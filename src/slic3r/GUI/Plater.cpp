@@ -3668,7 +3668,7 @@ Sidebar::Sidebar(Plater *parent)
     m_easy_switch->SetBackgroundColor(StateColor(
         std::pair{wxColour(44, 48, 51), (int) StateColor::Hovered},
         std::pair{wxColour(30, 33, 35), (int) StateColor::Normal}));
-    m_easy_switch->SetTextColor(StateColor(std::pair{wxColour(110, 240, 154), (int) StateColor::Normal}));
+    m_easy_switch->SetTextColor(StateColor(std::pair{wxColour(244, 245, 245), (int) StateColor::Normal}));
     m_easy_switch->SetToolTip(_L("Back to Simple: a few plain questions instead of every setting"));
     m_easy_switch->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { printed_set_easy(true); });
     sizer->Add(m_easy_switch, 0, wxEXPAND | wxALL, FromDIP(8));
@@ -3677,6 +3677,16 @@ Sidebar::Sidebar(Plater *parent)
     sizer->Add(m_easy_page, 1, wxEXPAND);
     SetSizer(sizer);
     set_easy_mode(printed_easy_on());
+}
+
+// printed: after dark or light was changed.
+void Sidebar::printed_restyle()
+{
+    if (m_easy_page != nullptr)
+        m_easy_page->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
+    if (m_easy_switch != nullptr)
+        m_easy_switch->Refresh();
+    Refresh();
 }
 
 void Sidebar::set_easy_mode(bool on)
@@ -14566,6 +14576,14 @@ void Plater::priv::on_apple_change_color_mode(wxSysColourChangedEvent& evt) {
     }
 
     m_aui_mgr.apply_color_mode();
+}
+
+// printed: dark or light was changed in Settings: the 3D view, the side panel and the docks around it.
+void Plater::printed_restyle()
+{
+    SimpleEvent evt(EVT_GLCANVAS_COLOR_MODE_CHANGED);
+    if (p->view3D->get_canvas3d() && p->view3D->get_canvas3d()->is_initialized())
+        p->on_change_color_mode(evt);
 }
 
 void Plater::priv::on_change_color_mode(SimpleEvent& evt) {

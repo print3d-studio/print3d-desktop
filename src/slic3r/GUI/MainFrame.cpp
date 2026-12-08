@@ -1732,7 +1732,10 @@ void MainFrame::init_tabpanel() {
             wxGetApp().CallAfter([] { wxGetApp().open_preferences(); });
         else if (command == "printed_open_about")
             wxGetApp().CallAfter([] { Slic3r::GUI::about(); });
-        else if (command == "printed_pref" && data.value("key", std::string()) == "preview_tab") {
+        else if (command == "printed_pref" && data.value("key", std::string()) == "light") {
+            const bool light = PrintedHub::get().pref("light");
+            wxGetApp().CallAfter([light] { wxGetApp().printed_set_light(light); });
+        } else if (command == "printed_pref" && data.value("key", std::string()) == "preview_tab") {
             m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));
             fit_tab_labels();
         }
@@ -2462,9 +2465,8 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_slice_option_btn->Enable();
     m_print_option_btn->Enable();
     //sizer->Add(FromDIP(15), 0, 0, 0, 0);
-    // printed: Home's own action, the green New Project pill. Shown only on the Home tab.
-    // Drawn like the selected tab in the bar (green outline, faint green fill, green text); it
-    // fills solid green only while pressed (Ian, 2026-12-03).
+    // printed: Home's own action, the New Project pill. Shown only on the Home tab.
+    // The gray button with a green plus (Ian, 2026-12-07: no green outlines).
     m_new_project_btn = new Button(this, _L("New Project"), "p3d_plus_green", wxNO_BORDER, 16);
     m_new_project_btn->SetBorderWidth(1);
     m_new_project_btn->SetCornerRadius(FromDIP(20));
@@ -2472,17 +2474,15 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_new_project_btn->SetPaddingSize(FromDIP(wxSize(18, 0)));
     m_new_project_btn->SetIconSpacing(FromDIP(8));
     m_new_project_btn->SetMinSize(wxSize(-1, FromDIP(40)));
-    m_new_project_btn->SetBackgroundColour(wxColour(5, 6, 7));
+    m_new_project_btn->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
     m_new_project_btn->SetBackgroundColor(StateColor(
-        std::pair{wxColour(91, 227, 138), (int) StateColor::Pressed},
-        std::pair{wxColour(25, 55, 36), (int) StateColor::Hovered},
-        std::pair{wxColour(18, 39, 27), (int) StateColor::Normal}));   // rgba(91,227,138,0.15) on the bar
+        std::pair{wxColour(60, 63, 66), (int) StateColor::Pressed},
+        std::pair{wxColour(56, 58, 61), (int) StateColor::Hovered},
+        std::pair{wxColour(44, 46, 49), (int) StateColor::Normal}));
     m_new_project_btn->SetBorderColor(StateColor(
-        std::pair{wxColour(91, 227, 138), (int) StateColor::Pressed},
-        std::pair{wxColour(61, 144, 90), (int) StateColor::Normal}));   // rgba(91,227,138,0.6), as the selected tab
-    m_new_project_btn->SetTextColor(StateColor(
-        std::pair{wxColour(3, 20, 10), (int) StateColor::Pressed},
-        std::pair{wxColour(110, 240, 154), (int) StateColor::Normal})); // #6EF09A
+        std::pair{wxColour(98, 102, 106), (int) StateColor::Hovered},
+        std::pair{wxColour(82, 84, 87), (int) StateColor::Normal}));
+    m_new_project_btn->SetTextColor(StateColor(std::pair{wxColour(244, 245, 245), (int) StateColor::Normal}));
     // The plus turns dark with the text while the button is held down.
     m_new_project_btn->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { m_new_project_btn->SetIcon("p3d_plus_dark"); e.Skip(); });
     m_new_project_btn->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& e) { m_new_project_btn->SetIcon("p3d_plus_green"); e.Skip(); });
@@ -2881,13 +2881,13 @@ void MainFrame::update_side_button_style()
     m_slice_btn->GetParent()->SetBackgroundColour(bg);
     m_print_btn->GetParent()->SetBackgroundColour(bg);
 
-    // printed: two plain pills on the bar, as designed. Slice is the quiet one, Print the green
-    // one (the same green as New Project).
+    // printed: two plain pills on the bar, as designed. Slice is the quiet one, Print the brighter
+    // one (the same gray as New Project).
     const wxColour bar(5, 6, 7);
     // Each action is one bubble in two halves: the small option half on the left (Slice all,
     // Print all, Export...), a hairline, then the word. Same height and colours, so it reads as one button.
-    m_slice_btn->GetParent()->SetBackgroundColour(bar);
-    m_print_btn->GetParent()->SetBackgroundColour(bar);
+    m_slice_btn->GetParent()->SetBackgroundColour(StateColor::darkModeColorFor(bar));
+    m_print_btn->GetParent()->SetBackgroundColour(StateColor::darkModeColorFor(bar));
     for (SideButton* btn : {m_slice_btn, m_print_btn}) {
         btn->SetLayoutStyle(0); // rounded on the right only: the option half rounds the left
         btn->SetCornerRadius(FromDIP(20));
@@ -2914,23 +2914,23 @@ void MainFrame::update_side_button_style()
                                                       std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
                                                   std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
-    m_print_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(31, 74, 48), (int) StateColor::Pressed},
-                                                      std::pair{wxColour(25, 55, 36), (int) StateColor::Hovered}, std::pair{wxColour(18, 39, 27), (int) StateColor::Normal}));
-    m_print_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(77, 187, 115), (int) StateColor::Hovered},
-                                                  std::pair{wxColour(61, 144, 90), (int) StateColor::Normal}));
+    m_print_option_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(60, 63, 66), (int) StateColor::Pressed},
+                                                      std::pair{wxColour(56, 58, 61), (int) StateColor::Hovered}, std::pair{wxColour(44, 46, 49), (int) StateColor::Normal}));
+    m_print_option_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(98, 102, 106), (int) StateColor::Hovered},
+                                                  std::pair{wxColour(82, 84, 87), (int) StateColor::Normal}));
     m_slice_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(44, 46, 48), (int) StateColor::Pressed},
                                                std::pair{wxColour(38, 40, 42), (int) StateColor::Hovered}, std::pair{wxColour(25, 26, 27), (int) StateColor::Normal}));
     m_slice_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(72, 76, 80), (int) StateColor::Hovered},
                                            std::pair{wxColour(48, 50, 53), (int) StateColor::Normal}));
     m_slice_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(232, 234, 236), (int) StateColor::Normal}));
-    m_print_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(31, 74, 48), (int) StateColor::Pressed},
-                                               std::pair{wxColour(25, 55, 36), (int) StateColor::Hovered}, std::pair{wxColour(18, 39, 27), (int) StateColor::Normal}));
-    m_print_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(77, 187, 115), (int) StateColor::Hovered},
-                                           std::pair{wxColour(61, 144, 90), (int) StateColor::Normal}));
-    m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(110, 240, 154), (int) StateColor::Normal}));
+    m_print_btn->SetBackgroundColor(StateColor(std::pair{wxColour(18, 19, 20), (int) StateColor::Disabled}, std::pair{wxColour(60, 63, 66), (int) StateColor::Pressed},
+                                               std::pair{wxColour(56, 58, 61), (int) StateColor::Hovered}, std::pair{wxColour(44, 46, 49), (int) StateColor::Normal}));
+    m_print_btn->SetBorderColor(StateColor(std::pair{wxColour(30, 32, 34), (int) StateColor::Disabled}, std::pair{wxColour(98, 102, 106), (int) StateColor::Hovered},
+                                           std::pair{wxColour(82, 84, 87), (int) StateColor::Normal}));
+    m_print_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(244, 245, 245), (int) StateColor::Normal}));
     m_print_btn->SetFinish(true);
     m_print_option_btn->SetFinish(true);
-    m_print_option_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(110, 240, 154), (int) StateColor::Normal}));
+    m_print_option_btn->SetForegroundColor(StateColor(std::pair{wxColour(104, 108, 112), (int) StateColor::Disabled}, std::pair{wxColour(244, 245, 245), (int) StateColor::Normal}));
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)
@@ -3090,9 +3090,32 @@ void MainFrame::on_sys_color_changed()
 
     MenuFactory::sys_color_changed(m_menubar);
 
+    printed_restyle();
+
     WebView::RecreateAll();
 
     this->Refresh();
+}
+
+// printed: its own native parts, after dark or light was changed in Settings. (What is drawn with a StateColor
+// follows by itself; a window's own background has to be told.)
+void MainFrame::printed_restyle()
+{
+    const wxColour bar = StateColor::darkModeColorFor(wxColour(5, 6, 7));
+#ifdef __WXOSX__
+    set_miniaturizable(GetHandle());
+    update_title_colour_after_set_title();
+#endif
+    if (m_tabpanel != nullptr)
+        m_tabpanel->GetBtnsListCtrl()->Restyle();
+    if (m_new_project_btn != nullptr) {
+        m_new_project_btn->SetBackgroundColour(bar);
+        m_new_project_btn->SetIcon(wxString("p3d_plus_green"));
+    }
+    update_side_button_style();
+    PrintedHub::get().theme_changed();
+    if (m_plater != nullptr)
+        m_plater->sidebar().printed_restyle();
 }
 
 // On macOS, we use system menu bar, which handles the key accelerators automatically and breaks key handling in normal typing

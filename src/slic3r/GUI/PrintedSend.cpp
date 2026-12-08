@@ -1,4 +1,5 @@
 #include "PrintedSend.hpp"
+#include "Widgets/StateColor.hpp"
 
 #include "GUI.hpp"
 #include "GUI_App.hpp"
@@ -150,7 +151,7 @@ public:
     PrintedSendDialog(wxWindow* parent, int rows)
         : wxDialog(parent, wxID_ANY, _L("Send to printer"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE)
     {
-        SetBackgroundColour(wxColour(5, 6, 7));
+        SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
         auto* sizer = new wxBoxSizer(wxVERTICAL);
         sizer->Add(new PrintedWebPage(this, "send.html"), 1, wxEXPAND);
         SetSizer(sizer);
