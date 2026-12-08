@@ -112,6 +112,8 @@ public:
     // and hands back its answer; the pages hold the printer's state and the filament library.
     // `done` is called on the GUI thread, or never if no page answers.
     using PageAnswer = std::function<void(int status, const std::string& body)>;
+    // The same for what every printer is doing (bridge.js, cards): also keeps the connections to the others going.
+    void ask_cards(PageAnswer done);
     void ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done);
 
 private:
@@ -155,6 +157,21 @@ private:
     std::chrono::steady_clock::time_point m_next_look{};
     std::string                    m_moved_from;   // a Creality's old address, until its serial number is confirmed at the new one
     std::vector<std::string>       m_not_there;    // addresses where another Creality of the same model was found
+
+    // The printers that are not on screen, followed all the same for the phone's card and alerts: each has a connection of its
+    // own that only listens. What it hears goes to one page (the first), which holds a hub for each (bridge.js).
+    struct Other
+    {
+        std::unique_ptr<PrintedLink>   link;
+        std::unique_ptr<PrintedK2Link> k2;
+        std::string                    host, state;
+        bool                           told{false};  // the page knows it
+    };
+    std::map<std::string, std::shared_ptr<Other>> m_others;
+    wxWebView*                   m_others_view{nullptr};
+    void                         follow_others();
+    void                         tell_other(const nlohmann::json& message);
+    nlohmann::json*              parked(const std::string& id);
 
     std::unique_ptr<PrintedLink> m_link;
     std::unique_ptr<PrintedK2Link> m_k2;   // a Creality K2: read-only, no access code

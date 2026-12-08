@@ -336,6 +336,7 @@ std::string PrintedHub::printer_name() const
 // Sets the live printer aside with everything that is its own, leaving no live printer.
 void PrintedHub::park_live()
 {
+    m_others_view = nullptr;
     m_link->stop();
     m_k2->stop();
     m_started = false;
@@ -377,6 +378,12 @@ bool PrintedHub::make_live(const std::string& id)
             continue;
         const json other = parked[i];
         parked.erase(i);
+        // It was being followed in the background: it gets the real connection now.
+        if (const auto o = m_others.find(id); o != m_others.end()) {
+            if (o->second->link) o->second->link->stop();
+            if (o->second->k2) o->second->k2->stop();
+            m_others.erase(o);
+        }
         park_live();
         for (const char* key : PRINTER_KEYS)
             if (other.contains(key))
@@ -398,6 +405,102 @@ bool PrintedHub::make_live(const std::string& id)
         return true;
     }
     return false;
+}
+
+json* PrintedHub::parked(const std::string& id)
+{
+    for (json& other : m_data["parked"])
+        if (text_of(other, "id") == id)
+            return &other;
+    return nullptr;
+}
+
+void PrintedHub::tell_other(const json& message)
+{
+    if (!m_views.empty() && m_others_view == m_views.front())
+        WebView::RunScript(m_others_view, wxString::FromUTF8("window.P3DBridge&&window.P3DBridge.recv(" +
+                                                             message.dump(-1, ' ', true, json::error_handler_t::replace) + ")"));
+}
+
+void PrintedHub::follow_others()
+{
+    if (m_views.empty())
+        return;
+    if (m_others_view != m_views.front()) { // another page answers now, or it started again: it has to hear everything anew
+        m_others_view = m_views.front();
+        for (auto& [id, o] : m_others)
+            o->told = false;
+    }
+    // The ones that are gone, on screen now, or somewhere else.
+    for (auto it = m_others.begin(); it != m_others.end();) {
+        const json* p = parked(it->first);
+        if (p == nullptr || text_of(*p, "host") != it->second->host) {
+            tell_other({{"type", "other"}, {"id", it->first}, {"gone", true}});
+            if (it->second->link) it->second->link->stop();
+            if (it->second->k2) it->second->k2->stop();
+            it = m_others.erase(it);
+        } else
+            ++it;
+    }
+    for (const json& p : m_data["parked"]) {
+        const std::string   id = text_of(p, "id"), host = text_of(p, "host");
+        const PrintedModel* model = printed_model(text_of(p, "model"));
+        const bool          k2    = printed_is_creality(text_of(p, "model"));
+        if (id.empty() || host.empty() || model == nullptr || (!k2 && text_of(p, "code").empty()))
+            continue;
+        std::shared_ptr<Other>& o = m_others[id];
+        if (!o) {
+            o       = std::make_shared<Other>();
+            o->host = host;
+            const std::weak_ptr<Other> weak = o;
+            PrintedLink::Callbacks cb;
+            cb.on_state = [this, id, weak](PrintedLink::State s, const std::string&) {
+                on_gui([this, id, weak, name = std::string(state_name(s))] {
+                    const auto me = weak.lock();
+                    if (!me)
+                        return;
+                    me->state = name;
+                    tell_other({{"type", "other"}, {"id", id}, {"state", name}});
+                });
+            };
+            cb.on_report = [this, id, weak](const std::string& text) {
+                on_gui([this, id, weak, text] {
+                    if (weak.lock())
+                        tell_other({{"type", "other"}, {"id", id}, {"text", text}});
+                });
+            };
+            cb.on_serial = [](const std::string&) {};
+            // The certificate this printer showed, when it was not known yet.
+            cb.on_pin = [this, id](const std::string& pin) {
+                on_gui([this, id, pin] {
+                    if (json* other = parked(id); other != nullptr && text_of(*other, "pin").empty()) {
+                        (*other)["pin"] = pin;
+                        save();
+                    }
+                });
+            };
+            if (k2) {
+                o->k2 = std::make_unique<PrintedK2Link>(cb);
+                o->k2->start(host, model->usr_data, std::string(model->family) != "Ender-3V3");
+            } else {
+                o->link = std::make_unique<PrintedLink>(cb);
+                o->link->start(host, text_of(p, "code"), text_of(p, "serial"), text_of(p, "pin"));
+            }
+        }
+        if (!o->told) {
+            o->told = true;
+            tell_other({{"type", "other"}, {"id", id}, {"model", text_of(p, "model")}, {"store", p.contains("store") && p["store"].is_object() ? p["store"] : json::object()},
+                        {"state", o->state.empty() ? std::string("connecting") : o->state}});
+            if (o->link && o->state == "connected") // a full report, not only what changes next
+                o->link->send("{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+        }
+    }
+}
+
+void PrintedHub::ask_cards(PageAnswer done)
+{
+    follow_others();
+    ask_page("GET", "/desk/cards", "", std::move(done));
 }
 
 void PrintedHub::account_changed(const std::string& note)
@@ -536,6 +639,7 @@ json PrintedHub::info_json() const
             prepare = m->key;
     }
     return {{"prepare_model", prepare},
+            {"id", text_of(m_data, "id")},
             {"model", text_of(m_data, "model")},
             {"ams", m_data.value("ams", true)},
             {"host", text_of(m_data, "host")},
@@ -606,6 +710,7 @@ void PrintedHub::on_message(const std::string& text)
         // A page has loaded: give it the saved data and the state of the connection, and ask
         // the printer for a full report so the page is not left waiting for the next change.
         start_if_configured();
+        m_others_view = nullptr; // it may be the page that follows the others
         PrintedUpdate::get().hello();
         broadcast({{"type", "init"}, {"store", m_data["store"]}, {"info", info_json()}, {"link", link_json()}, {"prefs", m_data["prefs"]},
                    {"job", m_job}, {"update", PrintedUpdate::get().state()}});
@@ -902,6 +1007,17 @@ void PrintedHub::on_message(const std::string& text)
             save();
             // Every page keeps its own copy of the saved data; tell the others it changed.
             broadcast({{"type", "store"}, {"key", key}, {"value", data["value"]}});
+        }
+    } else if (command == "printed_other_save") {
+        // What belongs to a printer that is not on screen: its hours and prints, its alerts, its slots.
+        const std::string key = text_of(data, "key");
+        json*             p   = parked(text_of(data, "id"));
+        if (p != nullptr && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until &&
+            std::find_if(std::begin(PRINTER_STORE), std::end(PRINTER_STORE), [&key](const char* k) { return key == k; }) != std::end(PRINTER_STORE)) {
+            if (!p->contains("store") || !(*p)["store"].is_object())
+                (*p)["store"] = json::object();
+            (*p)["store"][key] = data["value"];
+            save();
         }
     } else if (command == "printed_pref") {
         const std::string key = text_of(data, "key");

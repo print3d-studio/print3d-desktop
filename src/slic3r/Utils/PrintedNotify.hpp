@@ -4,6 +4,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace Slic3r {
 
@@ -26,7 +27,12 @@ public:
     nlohmann::json kept() const;
     void           restore(const nlohmann::json& kept);
 
+    const std::string&    run() const { return m_run; }
+    const nlohmann::json& now() const { return m_now; } // the card as it stands, sent or not
+    bool                  over() const { return m_over; }
+
 private:
+    nlohmann::json m_now;
     std::string m_run, m_key, m_printer; // the print being followed
     bool        m_over{true};            // it has ended (and the card with it)
     bool        m_low{false};            // its first layer was seen being printed
@@ -42,6 +48,36 @@ private:
     int         m_ends{0};
     long long   m_bed_until{0};          // waiting for the bed to cool
     bool        m_bed_hot{false};
+};
+
+// The same for several printers: one card for all of them. It begins when the first one starts printing and goes when the last
+// one is done. With one printer in it, it is that printer's own card; with more, a row for each (the card's "rows").
+class PrintedNotifyAll
+{
+public:
+    // `printers`: [{id, name, card}] (bridge.js, cards). Returns the messages for the relay.
+    std::vector<nlohmann::json> step(const nlohmann::json& printers, long long now);
+    void                        again();
+    nlohmann::json              kept() const;
+    void                        restore(const nlohmann::json& kept);
+    bool                        printing() const;
+
+private:
+    struct One
+    {
+        PrintedNotify notify;
+        std::string   name, mode;
+        nlohmann::json shown;        // its part of the card: how it ended stays, also when the printer has gone idle since
+        bool          in{false};     // on the card
+        long long     seen{0};       // last heard of
+        long long     ended{0};
+    };
+    nlohmann::json together() const;
+    std::map<std::string, One> m_all;
+    std::string    m_run;            // the card on the phone, empty when there is none
+    nlohmann::json m_last, m_final;  // as last sent with rows; the last card's ending
+    std::string    m_final_run;
+    long long      m_sent{0}, m_began{0};
 };
 
 } // namespace Slic3r

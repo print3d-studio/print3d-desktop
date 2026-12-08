@@ -249,18 +249,15 @@ void PrintedAccount::tell_phones()
 {
     if (m_line != PrintedRelay::State::Up || !pro() || !PrintedHub::get().has_printer())
         return; // (nothing is missed for good: the next look sees how the print stands)
-    const json        printers = PrintedHub::get().saved_printers();
-    const std::string printer  = printers.empty() ? std::string() : text(printers[0], "id");
-    PrintedHub::get().ask_page("GET", "/api/card", "", [this, printer](int status, const std::string& body) {
+    PrintedHub::get().ask_cards([this](int status, const std::string& body) {
         if (status != 200 || m_line != PrintedRelay::State::Up)
             return;
-        const json        card = json::parse(body, nullptr, false);
-        const std::string mode = card.is_object() ? text(card, "mode") : std::string();
-        stay_quick(mode == "ready" || mode == "printing" || mode == "paused" || mode == "needs");
-        const json message = m_notify.step(card, printer, static_cast<long long>(std::time(nullptr)));
-        if (message.is_null())
+        const json all = json::parse(body, nullptr, false);
+        if (!all.is_object() || !all.contains("cards"))
             return;
-        m_relay.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
+        for (const json& message : m_notify.step(all["cards"], static_cast<long long>(std::time(nullptr))))
+            m_relay.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
+        stay_quick(m_notify.printing());
         const std::string kept = m_notify.kept().dump(-1, ' ', false, json::error_handler_t::replace);
         if (kept != m_notify_kept) {
             m_notify_kept = kept;

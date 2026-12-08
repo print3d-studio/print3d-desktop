@@ -14,7 +14,15 @@
  * P3DHub.setLink({...}) when the connection changes, and
  * P3DHub.handle(method, path, bodyText) for each /api request from a screen.
  */
-(function (root) {
+(function (global, make) {
+  make(global);
+  // One more, for a printer that is not the one on screen (bridge.js): its own state, nothing shared.
+  global.P3DHubFor = function (env, model) {
+    var own = { __p3dEnv: env, P3D_MODELS: global.P3D_MODELS, P3DBridge: { info: function () { return { model: model }; } } };
+    make(own);
+    return own.P3DHub;
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
   // What the filament unit on the printer is called in alerts: its own name once the printer has said which it is.
   var boxName = "AMS";
@@ -42,8 +50,8 @@
   var library = null;
   function saveLibrary() {
     var shared = {}, k;
-    for (k in library) if (k !== "slots" && k !== "snap") shared[k] = library[k];
-    saveJSON("slots", { slots: library.slots, snap: library.snap });
+    for (k in library) if (k !== "slots" && k !== "snap" && k !== "pending") shared[k] = library[k];
+    saveJSON("slots", { slots: library.slots, snap: library.snap, pending: library.pending || null });   // what the print running now takes is this printer's too
     saveJSON("library", shared);
   }
   var stats = null;
@@ -57,6 +65,7 @@
     var mine = loadJSON("slots", null);
     library.slots = (mine && mine.slots) || {};
     library.snap = (mine && mine.snap) || {};
+    library.pending = mine && "pending" in mine ? mine.pending : library.pending || null;
     if (!Array.isArray(library.items)) library.items = [];
     if (!library.slots || typeof library.slots !== "object") library.slots = {};
     if (!library.snap || typeof library.snap !== "object") library.snap = {};
@@ -1207,4 +1216,4 @@
 
   loadAll();
   root.P3DHub = { k2Report: k2Report, k2Rtc: function () { return k2Rtc; }, k2Local: function () { return k2Me; }, onMessage: onMessage, setLink: setLink, handle: handle, state: normalize, hello: hello, reload: loadAll };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+});

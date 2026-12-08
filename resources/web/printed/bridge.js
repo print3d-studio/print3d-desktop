@@ -173,6 +173,45 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
     setTimeout(function () { document.addEventListener("mousedown", awayMenu, true); }, 0);
   }
 
+  // ---- the other printers: followed without being on screen ----------------------------
+  // Only the page the app asks for cards gets these. Each has a hub of its own; nothing is ever sent to the printer from here.
+  var others = {}, OWN = { settings: 1, stats: 1, alerts: 1, slots: 1 };
+  function other(m) {
+    var o = others[m.id];
+    if (m.gone) { delete others[m.id]; return; }
+    if (m.store && !o && window.P3DHubFor) {
+      o = others[m.id] = { id: m.id, model: m.model, store: m.store, hub: null };
+      o.hub = window.P3DHubFor({
+        load: function (key) { var from = OWN[key] ? o.store : store; return Object.prototype.hasOwnProperty.call(from, key) ? from[key] : null; },
+        save: function (key, text) {
+          if (OWN[key]) { o.store[key] = text; post("printed_other_save", { id: o.id, key: key, value: text }); return; }
+          // The filament library is shared: what this printer used comes off the same spools.
+          store[key] = text; mine(key, text); post("printed_save", { key: key, value: text });
+          if (hub()) hub().reload();
+        },
+        publish: function () { return false; },
+        now: function () { return Date.now() / 1000; }
+      }, m.model);
+    }
+    if (!o) return;
+    if (m.state) o.hub.setLink({ connected: m.state === "connected", configured: true, error: "" });
+    if (m.text) o.hub.onMessage(m.text);
+  }
+  function nameOf(name, model) { return name && name !== "My Printer" && name !== "My printer" ? name : MODEL_NAMES[model] || "My Printer"; }
+  // What every printer is doing, for the phone's lock screen card: the one on screen first.
+  function cards() {
+    var ask = function (h) { try { return JSON.parse(h.handle("GET", "/api/card", "").body); } catch (e) { return { on: false }; } };
+    var called = {};
+    try { called = JSON.parse(store.settings || "{}"); } catch (e) {}
+    var out = [{ id: info.id || "", name: nameOf(called.name, info.model), model: info.model, live: true, card: ask(hub()) }];
+    Object.keys(others).forEach(function (id) {
+      var o = others[id], s = {};
+      try { s = JSON.parse(o.store.settings || "{}"); } catch (e) {}
+      if (id !== info.id) out.push({ id: id, name: nameOf(s.name, o.model), model: o.model, live: false, card: ask(o.hub) });
+    });
+    return out;
+  }
+
   // What this page saved lately, per key, so its own echoes can be told apart from other pages' saves.
   var saved = {};
   function mine(key, text) { var l = saved[key] || (saved[key] = []); l.push(text); if (l.length > 12) l.shift(); }
@@ -185,13 +224,14 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
       else if (m.type === "prefs") { prefs = m.prefs || {}; changed(); }
       else if (m.type === "link") { if (m.link) link = m.link; if (m.info) info = m.info; tellHub(m.reset); changed(); }
       else if (m.type === "report") { if (ready && hub()) hub().onMessage(m.text); }
+      else if (m.type === "other") { if (ready) other(m); }
       else if (m.type === "action") { if (typeof window.P3DAction === "function") window.P3DAction(m.name); }
       else if (m.type === "store") {
         // Another page saved something (an alert cleared, a spool added): take it too.
         // The app also sends this page's own saves back to it, and they can arrive late: during
         // several quick saves (Add What Is Loaded adds a spool per slot) an echo of an earlier one
         // would roll the library back and the next spool would overwrite the last. Echoes are skipped.
-        if (ready && m.key && store[m.key] !== m.value && !isMine(m.key, m.value)) { store[m.key] = m.value; if (hub()) hub().reload(); changed(); }
+        if (ready && m.key && store[m.key] !== m.value && !isMine(m.key, m.value)) { store[m.key] = m.value; if (hub()) hub().reload(); if (!OWN[m.key]) Object.keys(others).forEach(function (id) { others[id].hub.reload(); }); changed(); }
       }
       else if (m.type === "easy") { if (typeof window.P3DEasy === "function") window.P3DEasy(m); }
       else if (m.type === "camera") { if (typeof window.P3DCamera === "function") window.P3DCamera(m); }
@@ -201,6 +241,7 @@ window.P3D_CREALITY = function (k) { return (window.P3D_MODELS[k] || {}).maker =
         // The app's local API asking what a page would ask (PrintedApi.cpp).
         var st = 503, body = '{"error":"PRINT3D is still starting."}';
         if (ready && hub() && m.path === "/desk/plan") { try { st = 200; body = JSON.stringify({ spools: plan(JSON.parse(m.body || "[]")) }); } catch (e) { st = 400; body = '{"error":"bad request"}'; } }
+        else if (ready && hub() && m.path === "/desk/cards") { st = 200; body = JSON.stringify({ cards: cards() }); }
         else if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"PRINT3D could not answer."}'; } }
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }

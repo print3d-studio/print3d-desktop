@@ -96,7 +96,7 @@ private:
     std::shared_ptr<wxTimer> m_hourly; // asks the relay again while the app stays open
     bool           m_started{false};
 
-    PrintedNotify            m_notify;
+    PrintedNotifyAll         m_notify;
     std::string              m_notify_kept;
     std::shared_ptr<wxTimer> m_notify_timer;
 
