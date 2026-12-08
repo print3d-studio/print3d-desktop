@@ -233,6 +233,19 @@ window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b =
     return out;
   }
 
+  // What the prints running now take and cost, whichever printer is on screen here: a phone at home talks to the printer
+  // itself, and the printer does not know.
+  function uses() {
+    var out = [], add = function (h, model) {
+      var s = {};
+      try { s = JSON.parse(h.handle("GET", "/api/state", "").body); } catch (e) {}
+      if (s.use && s.job && ["RUNNING", "PAUSE", "PREPARE", "SLICING"].indexOf(s.state) >= 0) out.push({ model: model, job: s.job, use: s.use });
+    };
+    add(hub(), info.model);
+    Object.keys(others).forEach(function (id) { if (id !== info.id) add(others[id].hub, others[id].model); });
+    return out;
+  }
+
   // What this page saved lately, per key, so its own echoes can be told apart from other pages' saves.
   var saved = {};
   function mine(key, text) { var l = saved[key] || (saved[key] = []); l.push(text); if (l.length > 12) l.shift(); }
@@ -263,6 +276,7 @@ window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b =
         var st = 503, body = '{"error":"PRINT3D is still starting."}';
         if (ready && hub() && m.path === "/desk/plan") { try { st = 200; body = JSON.stringify({ spools: plan(JSON.parse(m.body || "[]")) }); } catch (e) { st = 400; body = '{"error":"bad request"}'; } }
         else if (ready && hub() && m.path === "/desk/cards") { st = 200; body = JSON.stringify({ cards: cards() }); }
+        else if (ready && hub() && m.path === "/desk/uses") { st = 200; body = JSON.stringify({ uses: uses() }); }
         else if (ready && hub()) { try { var h = hub().handle(m.method, m.path, m.body || ""); st = h.status; body = h.body; } catch (e) { st = 500; body = '{"error":"PRINT3D could not answer."}'; } }
         post("printed_api_reply", { id: m.id, status: st, body: body });
       }

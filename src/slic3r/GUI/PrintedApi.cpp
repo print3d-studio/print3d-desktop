@@ -1065,7 +1065,7 @@ std::string PrintedApi::phone_ask(const std::string& what, const std::string& ar
     if (!a.is_object())
         a = json::object();
     if (what == "api") {
-        static const std::set<std::string> gets  = {"/api/state", "/api/settings", "/api/library", "/api/alerts", "/api/alerts/ignored", "/api/stats", "/api/jobs", "/api/filament"};
+        static const std::set<std::string> gets  = {"/api/state", "/api/settings", "/api/library", "/api/alerts", "/api/alerts/ignored", "/api/stats", "/api/jobs", "/api/filament", "/desk/uses"};
         static const std::set<std::string> posts = {"/api/control", "/api/light", "/api/speed", "/api/move", "/api/library", "/api/alerts", "/api/settings", "/api/filament"};
         const std::string method = a.value("method", std::string("GET"));
         std::string       path   = a.value("path", std::string());
