@@ -286,13 +286,18 @@ AboutDialog::AboutDialog()
     main_sizer->Add(button_portions, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, FromDIP(18));
     main_sizer->AddSpacer(FromDIP(26));
 
+    std::vector<wxColour> words;
+    for (wxStaticText* t : lines)
+        words.push_back(t->GetForegroundColour());
     wxGetApp().UpdateDlgDarkUI(this);
-    // The app's dark pass paints its own greys: put the sheet's colour back on what sits on it.
+    // The app's own pass swaps colours: put the sheet's colour and the words' back.
     SetBackgroundColour(sheet);
     m_logo->SetBackgroundColour(sheet);
     m_html->SetBackgroundColour(sheet);
-    for (wxStaticText* t : lines)
-        t->SetBackgroundColour(sheet);
+    for (size_t i = 0; i < lines.size(); ++i) {
+        lines[i]->SetBackgroundColour(sheet);
+        lines[i]->SetForegroundColour(words[i]);
+    }
 
     SetSizerAndFit(main_sizer);
     CenterOnParent();
