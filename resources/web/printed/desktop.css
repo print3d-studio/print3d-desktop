@@ -25,7 +25,7 @@ html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relat
 /* While printing, the Printing Now block takes about 130px: the drawing gives that up, so the fans row stays in view. */
 html body.p3-busy section[aria-label="Printer view"]>div[style*="position: relative"]>svg{height:max(140px,calc(100dvh - 412px))!important}
 /* the toolhead in Temperature reads at a glance */
-html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!important;max-height:none!important;aspect-ratio:232/364}
+html body #thead>svg{width:clamp(116px,18vh,150px)!important;height:auto!important;max-height:none!important;aspect-ratio:232/364}
 /* Print is as tall as its buttons; Move takes what is left, with its pad in the middle */
 .g12>.c3>section[aria-label="Print controls"]{flex:0 0 auto!important}
 .g12>.c3>section[aria-label="Move"]{flex:1 1 auto!important}
@@ -42,8 +42,6 @@ html body #thead>svg{width:clamp(108px,16vh,128px)!important;height:auto!importa
 #p3-cam-full{position:absolute;right:12px;bottom:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.5);color:#F4F5F5;display:grid;place-items:center;cursor:pointer;padding:0}
 #p3-cam.full{position:fixed;inset:12px;width:auto;margin:0;z-index:150;aspect-ratio:auto;background:#050607}
 
-/* one-nozzle printers: the single head is drawn larger */
-#thead>svg#th-one{width:clamp(130px,21vh,176px)!important}
 
 /* the header of the printer card: the state is shown below with the progress, so it is not repeated here; nothing wraps */
 #pstate{display:none!important}

@@ -360,3 +360,7 @@ html[data-theme="light"] img[src="x1e.svg"]{content:url(../guide/printed/x1e-lig
 html[data-theme="light"] img[src="x2d.svg"]{content:url(../guide/printed/x2d-light.svg)}
 html[data-theme="light"] img[src="sd.svg"]{content:url(../guide/printed/sd-light.svg)}
 html[data-theme="light"] img[src="usb.svg"]{content:url(../guide/printed/usb-light.svg)}
+/* The filament box's clear lid, drawn in white lines for black. */
+html[data-theme="light"] .amslid:not(.cap){stroke:rgba(52,56,64,.50)}
+html[data-theme="light"] polygon.amslid:not(.cap){fill:rgba(54,58,66,.13)}
+html[data-theme="light"] .amslid[stroke="none"]{stroke:none}
