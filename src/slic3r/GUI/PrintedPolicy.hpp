@@ -13,7 +13,7 @@ inline constexpr bool printed_upstream_extras = false;
 // asks whether a newer one is out: latest.json (PrintedUpdater.hpp), on printed's site or, if it is
 // not there, with the newest release on GitHub. Nothing about the user or the computer is sent.
 // EVERY release needs a higher number here: copies already out compare theirs with it.
-inline constexpr const char* printed_version      = "0.2.1";
+inline constexpr const char* printed_version      = "0.2.2";
 // The date of the Terms and Privacy Policy people agree to. A later date makes everybody agree again, once. Change it only
 // together with the published pages and the phone app's (Agreement.terms in DashboardPage.swift, web/legal).
 inline constexpr const char* printed_terms        = "2026-12-08";
