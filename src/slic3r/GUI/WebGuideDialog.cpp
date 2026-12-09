@@ -343,7 +343,7 @@ wxString GuideFrame::SetStartPage(GuidePage startpage, bool load)
         SetTitle(SLIC3R_APP_FULL_NAME);
         TargetUrl = guide_url + "?target=printed&mode=agree";
         if (!wxGetApp().app_config->get("printed_agreed").empty())
-            TargetUrl += "&updated=1"; // agreed before, to older Terms
+            TargetUrl += "-again"; // agreed before, to older Terms. The loading page (guide/0/load.js) hands on the mode and nothing else.
     } else if (startpage == BBL_REGION) {
         SetTitle(_L("Setup Wizard"));
         TargetUrl = guide_url + "?target=11";

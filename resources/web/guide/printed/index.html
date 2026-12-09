@@ -330,10 +330,10 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   // Print Responsibly: the box must be ticked; agreeing is recorded on this computer (when and
   // which Terms: printed_terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for
   // people set up before it existed; the window closes once they agree.
-  // &updated=1: they agreed before, to older Terms.
+  // mode=agree-again: they agreed before, to older Terms.
   var agreeOnly = /[?&]mode=agree\b/.test(location.search);
   if (agreeOnly) { document.body.classList.add("agreeonly"); show("sagree"); }
-  if (agreeOnly && /[?&]updated=1\b/.test(location.search))
+  if (/[?&]mode=agree-again\b/.test(location.search))
     document.getElementById("agreeld").textContent = "We've updated our Terms and Privacy Policy. Take a look, then agree again.";
   // Both boxes (Terms, Privacy) must be ticked before I Understand & Continue works.
   function allTicked() { return document.querySelectorAll("#sagree .okbox:not(.on)").length === 0; }
