@@ -28,6 +28,9 @@ body{background-image:radial-gradient(520px 380px at 50% -8%,var(--gl-w-070),tra
 .pl{font-size:12.5px;color:var(--mu);margin-top:3px}
 .nums{display:flex;gap:22px;margin-top:12px}
 .nums .v{font-family:Michroma,sans-serif;font-size:16px;margin-top:7px;white-space:nowrap}
+/* a long plate name ("Cool Plate SuperTack") wraps inside the card instead of running off it */
+#n-bed-box{min-width:0;flex:1 1 0}
+#n-bed{white-space:normal;line-height:1.35;text-wrap:balance}
 /* the printer */
 .prn{display:flex;align-items:center;gap:14px}
 .prn .dr{width:52px;height:52px;border-radius:14px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
