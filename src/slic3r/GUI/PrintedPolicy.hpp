@@ -16,7 +16,7 @@ inline constexpr bool printed_upstream_extras = false;
 inline constexpr const char* printed_version      = "0.2.0";
 // The date of the Terms and Privacy Policy people agree to. A later date makes everybody agree again, once. Change it only
 // together with the published pages and the phone app's (Agreement.terms in DashboardPage.swift, web/legal).
-inline constexpr const char* printed_terms        = "2026-12-06";
+inline constexpr const char* printed_terms        = "2026-12-08";
 inline constexpr const char* printed_update_url   = "https://print3d.studio/desktop/latest.json";
 inline constexpr const char* printed_update_url_2 = "https://github.com/print3d-studio/print3d-desktop/releases/latest/download/latest.json";
 
