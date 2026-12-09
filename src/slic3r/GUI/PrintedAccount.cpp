@@ -374,6 +374,19 @@ void PrintedAccount::device_remove(const std::string& id)
     });
 }
 
+void PrintedAccount::device_rename(const std::string& id, const std::string& name)
+{
+    if (!m_signed_in || id.empty() || name.empty())
+        return;
+    call("POST", "/v1/devices/rename", {{"id", id}, {"name", name}}, [this](unsigned status, const json& body) {
+        if (status == 200 && body.contains("devices") && body["devices"].is_array()) {
+            m_devices = body["devices"];
+            changed();
+        } else
+            changed(status == 0 ? "PRINT3D could not reach its service. The name was not changed." : said(body, "The name could not be changed. Try again."));
+    });
+}
+
 void PrintedAccount::delete_account()
 {
     if (!m_signed_in)

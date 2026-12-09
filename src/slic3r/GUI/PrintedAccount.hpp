@@ -65,6 +65,8 @@ public:
     void pair_done();
     void devices();
     void device_remove(const std::string& id);
+    // device_rename() names a device for the owner (every phone pairs as "iPhone").
+    void device_rename(const std::string& id, const std::string& name);
     // Deletes the account at the relay (a live plan is cancelled at once, no refund) and signs
     // this computer out.
     void delete_account();

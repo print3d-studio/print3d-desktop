@@ -103,6 +103,11 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .phones{width:100%;display:flex;flex-direction:column;gap:6px}
 .phones .ph{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:var(--sunk);font-size:13px}
 .phones .ph span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phones .ph .who{flex:1;min-width:0}
+.phones .ph .who b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phones .ph .who i{display:block;font-style:normal;font-size:11.5px;color:var(--mu);margin-top:2px}
+.phones .ph .acts{flex:none;display:flex;gap:12px;align-items:center}
+.phones .ph input.pn{width:100%;height:30px;border-radius:9px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font:inherit;font-size:13px;padding:0 9px;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text}
 .modal .sheet .row2{display:flex;gap:10px;align-self:stretch}.modal .sheet .row2 .btn{flex:1;justify-content:center;height:40px}
 .del{font-size:12px;color:var(--tx-ff8f84);cursor:pointer;text-align:center;margin-top:2px}.del.sure{color:var(--tx-ff6b5e);font-weight:600}
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg-030405-620);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -251,7 +256,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
         <div class="row"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
         <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
-        <div class="row"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
+        <div class="row"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn hide" id="acct-phones-btn" data-act="phones-manage">Manage</div><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
         <div role="button" tabindex="0" class="del" id="acct-del" data-act="acct-delete">Delete Account</div>
         <div class="d hide" id="acct-msg" style="text-align:center;font-size:12px;color:var(--tx-ffb4ac);text-wrap:balance"></div>
       </div>
@@ -311,6 +316,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   <div class="d hide" id="pair-left" style="font-size:12px;color:var(--dim, var(--tx-6f767b));text-align:center"></div>
   <div class="phones" id="pair-list"></div>
   <div class="row2" id="pair-ask"><div role="button" tabindex="0" class="btn" data-act="pair-close">Not Now</div><div role="button" tabindex="0" class="btn green" data-act="pair-show">Show Code</div></div>
+  <div class="row2 hide" id="pair-mng"><div role="button" tabindex="0" class="btn" id="pair-more" data-act="pair-show">Pair Another</div><div role="button" tabindex="0" class="btn green" data-act="pair-close">Done</div></div>
   <div role="button" tabindex="0" class="btn hide" id="pair-done" data-act="pair-close" style="height:40px;padding:0 26px">Done</div>
 </div></div>
 <div class="modal hide" id="si-modal"><div class="glass sheet" id="si-slot"><h2>SIGN IN</h2></div></div>
@@ -499,6 +505,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   }
   // ---- the PRINT3D phone app: pairing by QR code, the account's phones, deleting the account ----
   // pairing: "" (closed) | "ask" (asked once, right after Pro starts) | "code" (the QR is up)
+  //   | "done" (a phone just signed in: name it) | "manage" (the account's phones: rename, remove)
+  // Every phone pairs as "iPhone" (iOS keeps a phone's own name from apps), so each one is named here.
+  var phEdit = "", phDraft = "", pairBefore = [], rmSure = "", rmUntil = 0;
   var pairing = "", pairPhones = -1, pairTick = null, delSure = false, wasPro = null; var askedDev = false;
   // Other computers on this account (a lost one, an old one): signed out together, in two presses.
   var othSure = 0;
@@ -517,6 +526,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("acct-phones").textContent = !ac.signed_in ? "\u2013" : ph.length ? ph.map(function(d){ return d.name || "iPhone"; }).join(", ") : "Not paired. Watch and control your printer from anywhere.";
     $("acct-pair").classList.toggle("off", !ac.signed_in || locked());
     $("acct-pair").textContent = ph.length ? "Pair Another" : "Pair Phone";
+    $("acct-phones-btn").classList.toggle("hide", !ac.signed_in || !ph.length);
     $("acct-del").classList.toggle("hide", !ac.signed_in);
     $("acct-del").classList.toggle("sure", delSure);
     $("acct-del").textContent = delSure ? "Delete For Good? Pro ends now, with no refund." : "Delete Account";
@@ -526,16 +536,23 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     m.classList.toggle("hide", !pairing);
     if (!pairing) return;
     // A phone that signs in while the code is up: the code has done its job.
-    if (pairing === "code" && pairPhones >= 0 && ph.length > pairPhones) { pairing = "done"; P3DBridge.post("printed_account_pair_done", {}); }
+    if (pairing === "code" && pairPhones >= 0 && ph.length > pairPhones) {
+      pairing = "done"; P3DBridge.post("printed_account_pair_done", {});
+      var fresh = ph.filter(function(d){ return pairBefore.indexOf(d.id) < 0; }).pop();
+      if (fresh) { phEdit = fresh.id; phDraft = fresh.name || "iPhone"; }
+    }
     var code = pairing === "code" && ac.pair && ac.pair.url;
-    $("pair-t").textContent = pairing === "ask" ? "ARE YOU PAIRING YOUR PHONE?" : pairing === "done" ? "PHONE PAIRED" : "PAIR YOUR PHONE";
+    $("pair-t").textContent = pairing === "ask" ? "ARE YOU PAIRING YOUR PHONE?" : pairing === "done" ? "PHONE PAIRED" : pairing === "manage" ? "YOUR PHONES" : "PAIR YOUR PHONE";
     $("pair-d").textContent = pairing === "ask" ? "Watch and control your printer from anywhere with the PRINT3D app on your iPhone." :
-      pairing === "done" ? "Your phone is signed in. Keep PRINT3D open on this computer to reach your printer from anywhere." :
+      pairing === "done" ? "Your phone is signed in. Give it a name so you know which phone is which." :
+      pairing === "manage" ? (ph.length ? "Name each phone so you know which is which. Remove signs a phone out." : "No phones are paired.") :
       "Open PRINT3D on your iPhone, tap Pair With Computer and point the camera at this code.";
     if (pairing === "code" && !code && bad) $("pair-d").textContent = bad;
     $("pair-d").style.color = pairing === "code" && !code && bad ? "var(--tx-ffb4ac)" : "";
     $("pair-ask").classList.toggle("hide", pairing !== "ask");
-    $("pair-done").classList.toggle("hide", pairing === "ask");
+    $("pair-done").classList.toggle("hide", pairing === "ask" || pairing === "manage");
+    $("pair-mng").classList.toggle("hide", pairing !== "manage");
+    $("pair-more").classList.toggle("off", locked());
     $("pair-qr").classList.toggle("hide", !code);
     if (code && $("pair-qr").getAttribute("data-u") !== code) {
       var q = qrcode(0, "M"); q.addData(code); q.make();
@@ -545,12 +562,42 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var left = code ? Math.max(0, Math.round((ac.pair.expires * 1000 - Date.now()) / 1000)) : 0;
     $("pair-left").classList.toggle("hide", !code);
     $("pair-left").textContent = left > 0 ? "Works once, for " + Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) + " more." : "This code has run out. Press Done and pair again.";
-    $("pair-list").innerHTML = pairing === "ask" ? "" : ph.map(function(d){
-      return '<div class="ph"><span>' + esc(d.name || "iPhone") + '</span><div role="button" tabindex="0" class="lnk" style="color:var(--tx-ff8f84)" data-act="phone-remove" data-id="' + esc(d.id) + '">Remove</div></div>'; }).join("");
+    // The list is drawn again every few seconds: a name being typed is kept, and so is the cursor.
+    var typing = $("pn"), at = typing && document.activeElement === typing ? typing.selectionStart : -1;
+    if (typing) phDraft = typing.value;
+    if (phEdit && !ph.some(function(d){ return d.id === phEdit; })) phEdit = "";
+    var shown = pairing === "done" ? ph.filter(function(d){ return pairBefore.indexOf(d.id) < 0; }) : ph;
+    $("pair-list").innerHTML = pairing === "ask" ? "" : shown.map(phoneRow).join("");
+    if (phEdit && $("pn")) { $("pn").value = phDraft; if (at >= 0 || pairing === "done") { $("pn").focus(); if (at >= 0) $("pn").setSelectionRange(at, at); } }
+  }
+  function dayOf(t){ return t ? new Date(t * 1000).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : ""; }
+  function phoneRow(d){
+    var name = d.name || "iPhone", ago = d.seen ? Date.now() / 1000 - d.seen : 1e9;
+    var sub = ago < 180 ? "Active Now" : "Last Seen " + dayOf(d.seen);
+    if (d.created) sub = "Paired " + dayOf(d.created) + " \u00b7 " + sub;
+    if (d.id === phEdit)
+      return '<div class="ph"><div class="who"><input class="pn" id="pn" maxlength="40" placeholder="Phone Name" aria-label="Phone name"></div><div class="acts">' +
+        '<div role="button" tabindex="0" class="lnk" data-act="phone-name-save" data-id="' + esc(d.id) + '">Save</div></div></div>';
+    return '<div class="ph"><div class="who"><b>' + esc(name) + '</b><i>' + esc(sub) + '</i></div><div class="acts">' +
+      '<div role="button" tabindex="0" class="lnk" data-act="phone-name" data-id="' + esc(d.id) + '">Rename</div>' +
+      '<div role="button" tabindex="0" class="lnk" style="color:var(--tx-ff8f84)" data-act="phone-remove" data-id="' + esc(d.id) + '">' + (rmSure === d.id && Date.now() < rmUntil ? "Press Again To Remove" : "Remove") + '</div></div></div>';
+  }
+  function phoneSave(){
+    var box = $("pn"); if (!phEdit) return;
+    var name = (box ? box.value : phDraft).replace(/\s+/g, " ").trim().slice(0, 40), was = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "";
+    if (name && name !== was) P3DBridge.post("printed_account_device_rename", {id: phEdit, name: name});
+    phEdit = ""; phDraft = "";
+  }
+  function phonesManage(){
+    pairing = "manage"; phEdit = ""; P3DBridge.post("printed_account_devices", {});
+    clearInterval(pairTick);
+    pairTick = setInterval(function(){ if (!pairing) { clearInterval(pairTick); return; } P3DBridge.post("printed_account_devices", {}); showAi(); }, 3000);
+    showAi();
   }
   function pairOpen(show){
     var ac = acctNow();
-    pairing = show ? "code" : "ask"; pairPhones = phonesOf(ac).length;
+    pairing = show ? "code" : "ask"; pairPhones = phonesOf(ac).length; phEdit = "";
+    pairBefore = phonesOf(ac).map(function(d){ return d.id; });
     if (show) P3DBridge.post("printed_account_pair", {});
     P3DBridge.post("printed_account_devices", {});
     clearInterval(pairTick);
@@ -558,7 +605,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     pairTick = setInterval(function(){ if (!pairing) { clearInterval(pairTick); return; } P3DBridge.post("printed_account_devices", {}); showAi(); }, 3000);
     showAi();
   }
-  function pairClose(){ if (pairing === "code") P3DBridge.post("printed_account_pair_done", {}); pairing = ""; clearInterval(pairTick); showAi(); }
+  function pairClose(){ phoneSave(); if (pairing === "code") P3DBridge.post("printed_account_pair_done", {}); pairing = ""; clearInterval(pairTick); showAi(); }
   // Right after PRINT3D Pro starts on this computer, ask once.
   function maybeAskPair(ac){
     var pro = !locked() && !!ac.signed_in;
@@ -682,10 +729,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "pair-close") pairClose();
     else if (act === "update") { if (!a.classList.contains("off")) P3DBridge.post("printed_update", { "do": (P3DBridge.update() || {}).version ? "show" : "check" }); }
     else if (act === "contact") P3DBridge.post("printed_contact", {});
+    else if (act === "phones-manage") { if (!a.classList.contains("off")) phonesManage(); }
+    else if (act === "phone-name") { phoneSave(); phEdit = a.getAttribute("data-id"); phDraft = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "iPhone"; showAi(); if ($("pn")) { $("pn").focus(); $("pn").select(); } }
+    else if (act === "phone-name-save") { phoneSave(); showAi(); }
     else if (act === "phone-remove") {
       // Two presses: Remove sits right next to Done, and one stray click signs the phone out.
-      if (!a.dataset.sure) { a.dataset.sure = "1"; a.textContent = "Press again to remove"; setTimeout(function(){ if (a.isConnected) { delete a.dataset.sure; a.textContent = "Remove"; } }, 4000); }
-      else P3DBridge.post("printed_account_device_remove", {id: a.getAttribute("data-id")});
+      // The list is drawn again every few seconds, so the first press is kept here, not on the button.
+      var rid = a.getAttribute("data-id");
+      if (rmSure !== rid || Date.now() >= rmUntil) { rmSure = rid; rmUntil = Date.now() + 4000; setTimeout(showAi, 4100); showAi(); }
+      else { rmSure = ""; P3DBridge.post("printed_account_device_remove", {id: rid}); }
     }
     else if (act === "others-remove") {
       if (Date.now() < othSure) { othSure = 0; othersOf(acctNow()).forEach(function(d){ P3DBridge.post("printed_account_device_remove", {id: d.id}); }); }
@@ -705,7 +757,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "about") P3DBridge.post("printed_open_about");
     else if (act === "gopro") openSection("pro");
   });
-  document.addEventListener("keydown", function(e){ if (e.key === "Enter" && e.target && e.target.id === "si-e") { document.querySelector('[data-act="si-send"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "si-c") { document.querySelector('[data-act="si-go"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "nm") { $("acct-name-btn").click(); return; }
+  document.addEventListener("keydown", function(e){ if (e.key === "Enter" && e.target && e.target.id === "si-e") { document.querySelector('[data-act="si-send"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "si-c") { document.querySelector('[data-act="si-go"]').click(); return; } if (e.key === "Enter" && e.target && e.target.id === "nm") { $("acct-name-btn").click(); return; } if (e.key === "Enter" && e.target && e.target.id === "pn") { phoneSave(); showAi(); return; }
     if ((mode === "rename" || mode === "totals") && e.key === "Enter") { var b = document.querySelector('[data-act="' + mode + '-save"]'); if (b) b.click(); } else if (e.key === "Escape" && mode) done(); });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   function showUpdate(){

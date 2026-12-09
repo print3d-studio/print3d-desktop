@@ -1008,6 +1008,8 @@ void PrintedHub::on_message(const std::string& text)
             account.devices();
         else if (what == "device_remove")
             account.device_remove(text_of(data, "id").substr(0, 12));
+        else if (what == "device_rename")
+            account.device_rename(text_of(data, "id").substr(0, 12), text_of(data, "name").substr(0, 40));
         else if (what == "delete")
             account.delete_account();
         else if (what == "link_copy") {
