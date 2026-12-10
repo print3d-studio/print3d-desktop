@@ -15,9 +15,17 @@ namespace Slic3r {
 std::string printed_window_jpeg(void* main_window)
 {
     std::string out;
-    // The front ordinary window that belongs to this app, if one is on screen.
-    const int  me    = static_cast<int>(getpid());
+    // The main window itself. Before Dec 10 this took the front window of this app instead, and
+    // with a small window open (a panel, a queue) the AI was shown a blank white picture.
     CGWindowID found = kCGNullWindowID;
+    if (main_window != nullptr) {
+        const long number = ((long (*)(id, SEL)) objc_msgSend)(static_cast<id>(main_window), sel_registerName("windowNumber"));
+        if (number > 0)
+            found = static_cast<CGWindowID>(number);
+    }
+    // No main window known: the front ordinary window that belongs to this app, if one is on screen.
+    const int me = static_cast<int>(getpid());
+    if (found == kCGNullWindowID)
     if (CFArrayRef windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID)) {
         for (CFIndex i = 0; i < CFArrayGetCount(windows) && found == kCGNullWindowID; ++i) {
             auto info = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(windows, i));
@@ -37,12 +45,6 @@ std::string printed_window_jpeg(void* main_window)
             found = static_cast<CGWindowID>(number);
         }
         CFRelease(windows);
-    }
-    // printed is on another desktop or behind a full-screen app: picture the main window itself.
-    if (found == kCGNullWindowID && main_window != nullptr) {
-        const long number = ((long (*)(id, SEL)) objc_msgSend)(static_cast<id>(main_window), sel_registerName("windowNumber"));
-        if (number > 0)
-            found = static_cast<CGWindowID>(number);
     }
     if (found == kCGNullWindowID)
         return out;
