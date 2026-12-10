@@ -523,3 +523,9 @@ void Notebook::Init()
     SetBackgroundStyle(wxBG_STYLE_TRANSPARENT);
 #endif
 }
+
+// printed: temporary startup trace for the first Windows build.
+void p3d_notebook_trace(const char* what, int n)
+{
+    BOOST_LOG_TRIVIAL(warning) << what << (n >= 0 ? " " + std::to_string(n) : std::string());
+}

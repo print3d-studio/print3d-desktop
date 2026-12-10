@@ -1,6 +1,9 @@
 #ifndef slic3r_Notebook_hpp_
 #define slic3r_Notebook_hpp_
 
+// printed: temporary startup trace for the first Windows build (defined in Notebook.cpp).
+void p3d_notebook_trace(const char* what, int n);
+
 //#ifdef _WIN32
 
 #include <cstddef>
@@ -218,14 +221,14 @@ public:
                     bool bSelect = false,
                     const wxBitmap& bmp = wxNullBitmap)
     {
-        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage base, page " << n;
+        p3d_notebook_trace("printed startup: Notebook::InsertPage base, page ", int(n));
         if (!wxBookCtrlBase::InsertPage(n, page, text, bSelect))
             return false;
-        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage buttons";
+        p3d_notebook_trace("printed startup: Notebook::InsertPage buttons", -1);
 
         m_pageNames.insert(m_pageNames.begin() + n, id);
         GetBtnsListCtrl()->InsertPage(n, text, bSelect, bmp_name, bmp);
-        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage select";
+        p3d_notebook_trace("printed startup: Notebook::InsertPage select", -1);
 
         // wxBookCtrlBase::InsertPage() only inserts into the page list and sizes the new
         // page to the current page's rect — it never touches visibility, and a freshly
@@ -234,9 +237,9 @@ public:
         if (!DoSetSelectionAfterInsertion(n, bSelect))
             page->Hide();
 
-        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage hidden tabs";
+        p3d_notebook_trace("printed startup: Notebook::InsertPage hidden tabs", -1);
         UpdateHiddenTabs();
-        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage done";
+        p3d_notebook_trace("printed startup: Notebook::InsertPage done", -1);
         return true;
     }
 
