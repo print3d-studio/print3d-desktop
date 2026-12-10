@@ -418,6 +418,22 @@ wxDEFINE_EVENT(EVT_SYNC_CLOUD_PRESET,     SimpleEvent);
 
 MainFrame::~MainFrame() = default;
 
+// printed: startup checkpoints for the first Windows build (it closes while the window is made).
+#define P3D_STEP() BOOST_LOG_TRIVIAL(warning) << "printed startup: MainFrame.cpp line " << __LINE__
+static void p3d_terminate()
+{
+    try {
+        if (std::exception_ptr e = std::current_exception())
+            std::rethrow_exception(e);
+        BOOST_LOG_TRIVIAL(error) << "printed: std::terminate with no exception";
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: std::terminate: " << e.what();
+    } catch (...) {
+        BOOST_LOG_TRIVIAL(error) << "printed: std::terminate: unknown exception";
+    }
+    std::abort();
+}
+
 MainFrame::MainFrame() :
 DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_STYLE, "mainframe")
     , m_plugin_pages(std::make_unique<PluginPages>())
@@ -428,19 +444,26 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     , m_idle([] { return wxGetApp().input_idle_ms(); })
     , m_diff_dialog(std::make_unique<Lazy<DiffPresetDialog>>("compare_presets", 100, [this] { return make_diff_dialog(); }))
 {
+    std::set_terminate(p3d_terminate);
+    BOOST_LOG_TRIVIAL(warning) << "printed startup: MainFrame body";
 #ifdef __WXOSX__
     set_miniaturizable(GetHandle());
 #endif
 
 #ifdef __WXGTK__
+    P3D_STEP();
     m_gdkDecor = 0;
 
+    P3D_STEP();
     m_edge_bottom = new ResizeEdgePanel(this, ResizeEdgePanel::Bottom);
+    P3D_STEP();
     m_edge_left   = new ResizeEdgePanel(this, ResizeEdgePanel::Left);
+    P3D_STEP();
     m_edge_right  = new ResizeEdgePanel(this, ResizeEdgePanel::Right);
 #endif
 
 #ifdef __WXMSW__
+    P3D_STEP();
     if (HWND hWnd = GetHandle(); hWnd != nullptr) {
         LONG_PTR style = GetWindowLongPtr(hWnd, GWL_STYLE);
         if ((style & WS_CAPTION) != 0) {
@@ -451,37 +474,53 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     }
 #endif
 
+    P3D_STEP();
     if (!wxGetApp().app_config->has("user_mode")) {
         wxGetApp().app_config->set("user_mode", "simple");
         wxGetApp().app_config->set_bool("developer_mode", false);
         wxGetApp().app_config->save();
     }
 
+    P3D_STEP();
     wxGetApp().app_config->set_bool("internal_developer_mode", false);
 
+    P3D_STEP();
     wxString max_recent_count_str = wxGetApp().app_config->get("max_recent_count");
+    P3D_STEP();
     long max_recent_count = 18;
+    P3D_STEP();
     if (max_recent_count_str.ToLong(&max_recent_count))
         set_max_recent_count((int)max_recent_count);
 
     //reset log level
+    P3D_STEP();
     auto loglevel = wxGetApp().app_config->get("log_severity_level");
+    P3D_STEP();
     Slic3r::set_logging_level(Slic3r::level_string_to_boost(loglevel));
 
     // BBS
+    P3D_STEP();
     m_recent_projects.SetMenuPathStyle(wxFH_PATH_SHOW_ALWAYS);
+    P3D_STEP();
     MarkdownTip::Recreate(this);
 
     // Fonts were created by the DPIFrame constructor for the monitor, on which the window opened.
+    P3D_STEP();
     wxGetApp().update_fonts(this);
 
 #ifndef __APPLE__
+    P3D_STEP();
     m_topbar         = new BBLTopbar(this);
 #else
+    P3D_STEP();
     auto panel_topbar = new wxPanel(this, wxID_ANY);
+    P3D_STEP();
     panel_topbar->SetBackgroundColour(wxColour(38, 46, 48));
+    P3D_STEP();
     auto sizer_tobar = new wxBoxSizer(wxVERTICAL);
+    P3D_STEP();
     panel_topbar->SetSizer(sizer_tobar);
+    P3D_STEP();
     panel_topbar->Layout();
 #endif
 
@@ -519,6 +558,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
 
 #ifdef __APPLE__
     // Initialize the docker task bar icon.
+    P3D_STEP();
     switch (wxGetApp().get_app_mode()) {
     default:
     case GUI_App::EAppMode::Editor:
@@ -531,10 +571,13 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
 #endif // __APPLE__
 
     // Load the icon either from the exe, or from the ico file.
+    P3D_STEP();
     SetIcon(main_frame_icon(wxGetApp().get_app_mode()));
 
     // initialize tabpanel and menubar
+    P3D_STEP();
     init_tabpanel();
+    P3D_STEP();
     if (wxGetApp().is_gcode_viewer())
         init_menubar_as_gcodeviewer();
     else
@@ -543,14 +586,23 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     // BBS
 #if 0
     // This is needed on Windows to fake the CTRL+# of the window menu when using the numpad
+    P3D_STEP();
     wxAcceleratorEntry entries[6];
+    P3D_STEP();
     entries[0].Set(wxACCEL_CTRL, WXK_NUMPAD1, wxID_HIGHEST + 1);
+    P3D_STEP();
     entries[1].Set(wxACCEL_CTRL, WXK_NUMPAD2, wxID_HIGHEST + 2);
+    P3D_STEP();
     entries[2].Set(wxACCEL_CTRL, WXK_NUMPAD3, wxID_HIGHEST + 3);
+    P3D_STEP();
     entries[3].Set(wxACCEL_CTRL, WXK_NUMPAD4, wxID_HIGHEST + 4);
+    P3D_STEP();
     entries[4].Set(wxACCEL_CTRL, WXK_NUMPAD5, wxID_HIGHEST + 5);
+    P3D_STEP();
     entries[5].Set(wxACCEL_CTRL, WXK_NUMPAD6, wxID_HIGHEST + 6);
+    P3D_STEP();
     wxAcceleratorTable accel(6, entries);
+    P3D_STEP();
     SetAcceleratorTable(accel);
 #endif // _WIN32
 
@@ -601,6 +653,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     //Bind(wxEVT_MENU, [this](wxCommandEvent&) { m_plater->copy_selection_to_clipboard(); }, wxID_HIGHEST + wxID_COPY);
     //Bind(wxEVT_MENU, [this](wxCommandEvent&) { m_plater->paste_from_clipboard(); }, wxID_HIGHEST + wxID_PASTE);
     //Bind(wxEVT_MENU, [this](wxCommandEvent&) { m_plater->cut_selection_to_clipboard(); }, wxID_HIGHEST + wxID_CUT);
+    P3D_STEP();
     Bind(wxEVT_SIZE, [this](wxSizeEvent&) {
             BOOST_LOG_TRIVIAL(trace) << "mainframe: size changed, is maximized = " << this->IsMaximized();
 #ifndef __APPLE__
@@ -624,10 +677,12 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     });
 
     //BBS
+    P3D_STEP();
     Bind(EVT_SELECT_TAB, [this](wxCommandEvent& evt) {
         m_tabpanel->SelectPageByName(evt.GetString());
     });
 
+    P3D_STEP();
     Bind(EVT_SYNC_CLOUD_PRESET, &MainFrame::on_select_default_preset, this);
 
 //    Bind(wxEVT_MENU,
@@ -647,12 +702,16 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     // set default tooltip timer in msec
     // SetAutoPop supposedly accepts long integers but some bug doesn't allow for larger values
     // (SetAutoPop is not available on GTK.)
+    P3D_STEP();
     wxToolTip::SetAutoPop(32767);
 
+    P3D_STEP();
     m_loaded = true;
 
     // initialize layout
+    P3D_STEP();
     m_main_sizer = new wxBoxSizer(wxVERTICAL);
+    P3D_STEP();
     wxSizer* sizer = new wxBoxSizer(wxVERTICAL);
 #ifndef __APPLE__
      sizer->Add(m_topbar, 0, wxEXPAND);
@@ -661,16 +720,21 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
 #endif // __WINDOWS__
 
 
+    P3D_STEP();
     sizer->Add(m_main_sizer, 1, wxEXPAND);
+    P3D_STEP();
     SetSizerAndFit(sizer);
     // initialize layout from config
+    P3D_STEP();
     update_layout();
+    P3D_STEP();
     sizer->SetSizeHints(this);
 
     #ifdef __WXMSW__
     // SetMaximize causes the window to overlap the taskbar, due to the fact this window has wxMAXIMIZE_BOX off
     // https://forums.wxwidgets.org/viewtopic.php?t=50634
     // Fix it here
+    P3D_STEP();
     this->Bind(wxEVT_MAXIMIZE, [this](auto &e) {
         wxDisplay display(this);
         auto      size = display.GetClientArea().GetSize();
@@ -690,18 +754,25 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
  
 
     // BBS
+    P3D_STEP();
     Fit();
 
+    P3D_STEP();
     const wxSize min_size = wxGetApp().get_min_size(); //wxSize(76*wxGetApp().em_unit(), 49*wxGetApp().em_unit());
 
+    P3D_STEP();
     SetMinSize(min_size/*wxSize(760, 490)*/);
+    P3D_STEP();
     SetSize(wxSize(FromDIP(1200), FromDIP(800)));
 
+    P3D_STEP();
     Layout();
 
+    P3D_STEP();
     update_title();
 
     // declare events
+    P3D_STEP();
     Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& event) {
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__<< ": mainframe received close_widow event";
         if (event.CanVeto() && m_plater->get_view3D_canvas3D()->get_gizmos_manager().is_in_editing_mode(true)) {
@@ -770,6 +841,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
 
     //FIXME it seems this method is not called on application start-up, at least not on Windows. Why?
     // The same applies to wxEVT_CREATE, it is not being called on startup on Windows.
+    P3D_STEP();
     Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& event) {
         if (m_plater != nullptr && event.GetActive())
             m_plater->on_activate();
@@ -781,6 +853,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
 // So, redraw explicitly canvas, when application is moved
 //FIXME maybe this is useful for __WXGTK3__ as well?
 #if __APPLE__
+    P3D_STEP();
     Bind(wxEVT_MOVE, [](wxMoveEvent& event) {
         wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
         wxGetApp().plater()->get_current_canvas3D()->request_extra_frame();
@@ -788,6 +861,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     });
 #endif
 
+    P3D_STEP();
     update_ui_from_settings();    // FIXME (?)
 
     if (m_plater != nullptr) {
@@ -818,6 +892,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             Slic3r::run_backup_ui_tasks();
             });
 ;    }
+    P3D_STEP();
     this->Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &evt) {
 #ifdef __APPLE__
         if (evt.CmdDown() && (evt.GetKeyCode() == 'H')) {
@@ -840,6 +915,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             evt.Skip();
     });
 
+    P3D_STEP();
     Bind(wxEVT_SHOW, [](wxShowEvent &evt) {
         DeviceManager *manger = wxGetApp().getDeviceManager();
         if (manger) {
@@ -848,10 +924,13 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     });
 
 #ifdef _MSW_DARK_MODE
+    P3D_STEP();
     wxGetApp().UpdateDarkUIWin(this);
 #endif // _MSW_DARK_MODE
 
+    P3D_STEP();
     wxGetApp().persist_window_geometry(this, true);
+    P3D_STEP();
     wxGetApp().persist_window_geometry(&m_settings_dialog, true);
 }
 
@@ -1534,19 +1613,26 @@ void MainFrame::init_tabpanel() {
     // Windows 10 with multiple high resolution displays connected.
     // BBS
     wxBoxSizer *side_tools = create_side_tools();
+    P3D_STEP();
     m_tabpanel = new Notebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, side_tools,
                               wxNB_TOP | wxTAB_TRAVERSAL | wxNB_NOPAGETHEME);
+    P3D_STEP();
     m_tabpanel->SetBackgroundColour(*wxWHITE);
 
 #ifndef __WXOSX__ // Don't call SetFont under OSX to avoid name cutting in ObjectList
+    P3D_STEP();
     m_tabpanel->SetFont(Slic3r::GUI::wxGetApp().normal_font());
 #endif
+    P3D_STEP();
     m_tabpanel->Hide();
+    P3D_STEP();
     m_settings_dialog.set_tabpanel(m_tabpanel);
 
 #ifdef __WXMSW__
+    P3D_STEP();
     m_tabpanel->Bind(wxEVT_BOOKCTRL_PAGE_CHANGED, [this](wxBookCtrlEvent& e) {
 #else
+    P3D_STEP();
     m_tabpanel->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this](wxBookCtrlEvent& e) {
 #endif
         // A page's own book (the Calibration page's Tabbook) emits the same event, and it propagates
@@ -1624,6 +1710,7 @@ void MainFrame::init_tabpanel() {
             panel->SetFocus();
     });
 
+    P3D_STEP();
     if (wxGetApp().is_editor()) {
         m_home_page = new LazyPage<WebViewPanel>(m_tabpanel, TAB_ID_HOME, 10);
         m_lazy_pages.push_back(m_home_page);
@@ -1636,10 +1723,14 @@ void MainFrame::init_tabpanel() {
         m_param_panel = new ParamsPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBK_LEFT | wxTAB_TRAVERSAL);
     }
 
+    P3D_STEP();
     m_plater = new Plater(this, this);
+    P3D_STEP();
     m_plater->SetBackgroundColour(*wxWHITE);
+    P3D_STEP();
     m_plater->Hide();
 
+    P3D_STEP();
     wxGetApp().plater_ = m_plater;
 
 #ifdef SLIC3R_CAD
@@ -1647,6 +1738,7 @@ void MainFrame::init_tabpanel() {
     // created, so the tab does not appear at all (the preference takes effect on the next
     // start, like the other feature toggles). Nor in the G-code viewer, which has no Design tab to put
     // it in — and no business opening a control socket onto one.
+    P3D_STEP();
     if (wxGetApp().is_enable_cad_feature() && wxGetApp().is_editor()) {
         // Experimental and heavy enough that building it unasked would cost more than it saves.
         m_design_page = new LazyPage<DesignPanel>(this, TAB_ID_DESIGN, -1);
@@ -1655,20 +1747,27 @@ void MainFrame::init_tabpanel() {
     }
 #endif
 
+    P3D_STEP();
     create_preset_tabs();
 
         //BBS add pages
+    P3D_STEP();
     m_monitor_page = new LazyPage<MonitorPanel>(m_tabpanel, TAB_ID_MONITOR, 20);
+    P3D_STEP();
     m_lazy_pages.push_back(m_monitor_page);
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_MONITOR, m_monitor_page, _L("Printer"), "p3d_tab_printer");
 
+    P3D_STEP();
     m_printer_view_page = new LazyPage<PrinterWebView>(m_tabpanel, TAB_ID_MONITOR_WEB, 50, [this](wxWindow* parent) {
         auto* view = new PrinterWebView(parent);
         if (!m_printer_url.empty())
             view->load_url(m_printer_url, m_printer_api_key);
         return view;
     });
+    P3D_STEP();
     m_lazy_pages.push_back(m_printer_view_page);
+    P3D_STEP();
     Bind(EVT_LOAD_PRINTER_URL, [this](LoadPrinterViewEvent &evt) {
         //select_tab(MainFrame::tpMonitor);
         m_printer_url     = evt.GetString();
@@ -1677,44 +1776,62 @@ void MainFrame::init_tabpanel() {
             view->load_url(m_printer_url, m_printer_api_key);
     });
 
+    P3D_STEP();
     m_multi_machine_page = new LazyPage<MultiMachinePage>(m_tabpanel, TAB_ID_MULTI_DEVICE, 40);
+    P3D_STEP();
     m_lazy_pages.push_back(m_multi_machine_page);
+    P3D_STEP();
     if (wxGetApp().is_enable_multi_machine()) {
         // TODO: change the bitmap
         m_tabpanel->AddPage(TAB_ID_MULTI_DEVICE, m_multi_machine_page, _L("Multi-device"), "tab_multi_active");
     }
 
+    P3D_STEP();
     m_project_page = new LazyPage<ProjectPanel>(m_tabpanel, TAB_ID_PROJECT, 60);
+    P3D_STEP();
     m_lazy_pages.push_back(m_project_page);
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_PROJECT, m_project_page, _L("Project"), "tab_auxiliary_active");
 
     // show_device() removes this tab for printers without the Bambu device tab, and the page
     // then never builds its panel.
+    P3D_STEP();
     m_calibration_page = new LazyPage<CalibrationPanel>(m_tabpanel, TAB_ID_CALIBRATION, 30);
+    P3D_STEP();
     m_lazy_pages.push_back(m_calibration_page);
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_CALIBRATION, m_calibration_page, _L("Calibration"), "tab_calibration_active");
 
     // printed: the Printer tab is printed's own page (the phone's Printer screen on printed's
     // own connection). Orca's device pages stay in the book, without tabs, for the code that
     // still selects them by id.
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_PRINTED_PRINTER, new PrintedWebPage(m_tabpanel, "printer.html"), _L("Printer"), "p3d_tab_printer");
 
     // printed: the Filament tab, the spool library (the phone app's library data, laid out
     // for the desktop).
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_FILAMENT, new PrintedWebPage(m_tabpanel, "filament.html"), _L("Filament"), "p3d_tab_filament");
 
     // printed: Settings is a page of its own with no tab; the gear opens it.
+    P3D_STEP();
     m_tabpanel->AddPage(TAB_ID_PRINTED_SETTINGS, new PrintedWebPage(m_tabpanel, "settings.html"), _L("Settings"), "");
+    P3D_STEP();
     if (Button* gear = m_tabpanel->GetBtnsListCtrl()->GetGearButton())
         gear->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { select_tab(wxString(TAB_ID_PRINTED_SETTINGS)); });
 
     // printed: the local API an AI app's connector talks to.
+    P3D_STEP();
     PrintedApi::get().start();
+    P3D_STEP();
     PrintedAccount::get().on_change([] { PrintedHub::get().account_changed(PrintedAccount::get().note()); });
+    P3D_STEP();
     PrintedAccount::get().start();
 
     // printed: what its pages ask of the app.
+    P3D_STEP();
     m_tabpanel->SetShowPreviewTab(PrintedHub::get().pref("preview_tab"));
+    P3D_STEP();
     PrintedHub::get().set_app_handler([this](const std::string& command, const nlohmann::json& data) {
         if (command == "printed_open_tab") {
             const std::string id  = data.value("id", std::string());
@@ -1747,8 +1864,10 @@ void MainFrame::init_tabpanel() {
 
     // Plugin pages are appended after the built-in tabs; their ids are namespaced
     // (plugin.<plugin_key>.<name>) so they can't collide with the built-in TAB_ID_* constants.
+    P3D_STEP();
     m_plugin_pages->initialize(m_tabpanel);
 
+    P3D_STEP();
     if (m_plater) {
         // load initial config
         auto full_config = wxGetApp().preset_bundle->full_config();
