@@ -1,0 +1,30 @@
+name: PRINT3D Windows
+
+# printed: builds the Windows x64 app on its own, started by hand, so a Windows test build
+# doesn't also rebuild macOS, Linux and Flatpak (build_all.yml gates those on PRINTED_ALL_PLATFORMS).
+on:
+  workflow_dispatch:
+    inputs:
+      build-deps-only:
+        description: 'Only build dependencies (bypasses caching)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: printed-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_windows:
+    name: Build Windows x64
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: windows-latest
+      arch: x64
+      compiler: clang
+      build-deps-only: ${{ inputs.build-deps-only || false }}
+    secrets: inherit
