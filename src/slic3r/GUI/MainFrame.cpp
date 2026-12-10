@@ -173,6 +173,8 @@
 #include <wx/display.h>
 #include <wx/window.h>
 #include <wx/wupdlock.h>
+#include <boost/log/trivial.hpp>
+#define P3D_STEP2() BOOST_LOG_TRIVIAL(warning) << "printed startup: " << __FILE__ << " line " << __LINE__
 
 
 using json = nlohmann::json;
@@ -1713,13 +1715,17 @@ void MainFrame::init_tabpanel() {
     P3D_STEP();
     if (wxGetApp().is_editor()) {
         m_home_page = new LazyPage<WebViewPanel>(m_tabpanel, TAB_ID_HOME, 10);
+        P3D_STEP2();
         m_lazy_pages.push_back(m_home_page);
+        P3D_STEP2();
         Bind(EVT_LOAD_URL, [this](wxCommandEvent &evt) {
             wxString url = evt.GetString();
             select_tab(TAB_ID_HOME);
             WebViewPanel::ensure()->load_url(url);
         });
+        P3D_STEP2();
         m_tabpanel->AddPage(TAB_ID_HOME, m_home_page, _L("Home"), "p3d_tab_home");
+        P3D_STEP2();
         m_param_panel = new ParamsPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBK_LEFT | wxTAB_TRAVERSAL);
     }
 

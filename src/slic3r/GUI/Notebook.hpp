@@ -218,11 +218,14 @@ public:
                     bool bSelect = false,
                     const wxBitmap& bmp = wxNullBitmap)
     {
+        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage base, page " << n;
         if (!wxBookCtrlBase::InsertPage(n, page, text, bSelect))
             return false;
+        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage buttons";
 
         m_pageNames.insert(m_pageNames.begin() + n, id);
         GetBtnsListCtrl()->InsertPage(n, text, bSelect, bmp_name, bmp);
+        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage select";
 
         // wxBookCtrlBase::InsertPage() only inserts into the page list and sizes the new
         // page to the current page's rect — it never touches visibility, and a freshly
@@ -231,7 +234,9 @@ public:
         if (!DoSetSelectionAfterInsertion(n, bSelect))
             page->Hide();
 
+        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage hidden tabs";
         UpdateHiddenTabs();
+        BOOST_LOG_TRIVIAL(warning) << "printed startup: Notebook::InsertPage done";
         return true;
     }
 

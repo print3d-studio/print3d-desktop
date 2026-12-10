@@ -39,6 +39,8 @@
 #include <boost/format.hpp>
 #include <wx/wupdlock.h>
 #include <vector>
+#include <boost/log/trivial.hpp>
+#define P3D_STEP2() BOOST_LOG_TRIVIAL(warning) << "printed startup: " << __FILE__ << " line " << __LINE__
 
 
 namespace Slic3r {
@@ -252,26 +254,39 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
     : wxPanel( parent, id, pos, size, style, name )
 {
     // BBS: new layout
+    P3D_STEP2();
     SetBackgroundColour(*wxWHITE);
 #if __WXOSX__
+    P3D_STEP2();
     m_top_sizer = new wxBoxSizer(wxHORIZONTAL);
+    P3D_STEP2();
     m_top_sizer->SetSizeHints(this);
+    P3D_STEP2();
     this->SetSizer(m_top_sizer);
 
     // Create additional panel to Fit() it from OnActivate()
     // It's needed for tooltip showing on OSX
+    P3D_STEP2();
     m_tmp_panel = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBK_LEFT | wxTAB_TRAVERSAL);
+    P3D_STEP2();
     auto  sizer = new wxBoxSizer(wxHORIZONTAL);
+    P3D_STEP2();
     m_tmp_panel->SetSizer(sizer);
+    P3D_STEP2();
     m_tmp_panel->Layout();
 
 #else
+    P3D_STEP2();
     ParamsPanel*panel = this;
+    P3D_STEP2();
     m_top_sizer = new wxBoxSizer(wxHORIZONTAL);
+    P3D_STEP2();
     m_top_sizer->SetSizeHints(panel);
+    P3D_STEP2();
     panel->SetSizer(m_top_sizer);
 #endif //__WXOSX__
 
+    P3D_STEP2();
     if (dynamic_cast<Notebook*>(parent)) {
         // BBS: new layout
         m_top_panel = new StaticBox(this, wxID_ANY, wxDefaultPosition);
@@ -332,14 +347,18 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
 
     // Initialize the page.
 #if __WXOSX__
+    P3D_STEP2();
     auto page_parent = m_tmp_panel;
 #else
+    P3D_STEP2();
     auto page_parent = this;
 #endif
 
     // BBS: fix scroll to tip view
+    P3D_STEP2();
     class PageScrolledWindow : public wxScrolledWindow
     {
+    P3D_STEP2();
     public:
         PageScrolledWindow(wxWindow *parent)
             : wxScrolledWindow(parent,
@@ -408,14 +427,20 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
         }
     };
 
+    P3D_STEP2();
     m_page_view = new PageScrolledWindow(page_parent);
+    P3D_STEP2();
     m_page_view->SetBackgroundColour(*wxWHITE);
+    P3D_STEP2();
     m_page_sizer = new wxBoxSizer(wxVERTICAL);
 
+    P3D_STEP2();
     m_page_view->SetSizer(m_page_sizer);
+    P3D_STEP2();
     m_page_view->SetScrollbars(1, FromDIP(20), 1, 2);
     //m_page_view->SetScrollRate( 5, 5 );
 
+    P3D_STEP2();
     if (m_mode_region)
         m_mode_region->Bind(wxEVT_TOGGLEBUTTON, &ParamsPanel::OnToggled, this);
     //Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { wxGetApp().plater()->search(false); }, wxID_FIND);
