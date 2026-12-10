@@ -10,6 +10,7 @@
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 
+#include "libslic3r/Format/ProjectStrategy.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/GCode/ThumbnailData.hpp"
 #include "libslic3r/Model.hpp"
@@ -456,6 +457,68 @@ void printed_send_again(const std::string& path)
     job.erase("picks_soft");
     job["thumb"] = job.value("history_thumb", std::string());
     open_send_window(job, file);
+}
+
+void printed_name_untitled_project(Plater* plater, const fs::path& file)
+{
+    if (plater != nullptr && plater->get_project_name() == _L("Untitled") && !file.stem().empty())
+        plater->set_project_name(from_u8(file.stem().string()));
+}
+
+namespace {
+fs::path last_plate_file() { return fs::path(data_dir()) / "printed" / "last-plate.3mf"; }
+fs::path last_plate_note() { return fs::path(data_dir()) / "printed" / "last-plate.json"; }
+} // namespace
+
+void printed_keep_last_plate(Plater* plater)
+{
+    boost::system::error_code ec;
+    const fs::path file = last_plate_file();
+    fs::remove(file, ec);
+    fs::remove(last_plate_note(), ec);
+    if (plater == nullptr || plater->model().objects.empty() || plater->only_gcode_mode() || plater->using_exported_file())
+        return;
+    fs::create_directories(file.parent_path(), ec);
+    try {
+        // Silence: written aside, so the project is not taken to be saved as this file.
+        if (plater->export_3mf(file, SaveStrategy::Silence | SaveStrategy::Zip64) < 0) {
+            fs::remove(file, ec);
+            return;
+        }
+        boost::nowide::ofstream note(last_plate_note().string(), std::ios::trunc);
+        note << nlohmann::json{{"name", into_u8(plater->get_project_name())}}.dump();
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: could not keep the plate: " << e.what();
+        fs::remove(file, ec);
+    }
+}
+
+bool printed_restore_last_plate(Plater* plater)
+{
+    boost::system::error_code ec;
+    const fs::path file = last_plate_file();
+    if (plater == nullptr || !plater->model().objects.empty() || !fs::is_regular_file(file, ec))
+        return false;
+    std::string name;
+    {
+        boost::nowide::ifstream note(last_plate_note().string());
+        const nlohmann::json    kept = nlohmann::json::parse(note, nullptr, false);
+        if (kept.is_object())
+            name = kept.value("name", std::string());
+    }
+    std::vector<size_t> added;
+    try {
+        added = plater->load_files({file}, LoadStrategy::LoadModel);
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "printed: could not bring the plate back: " << e.what();
+    }
+    // Once only: a plate that will not load must not be tried at every start.
+    fs::remove(file, ec);
+    fs::remove(last_plate_note(), ec);
+    if (added.empty())
+        return false;
+    plater->set_project_name(name.empty() ? _L("Untitled") : from_u8(name));
+    return true;
 }
 
 } // namespace GUI

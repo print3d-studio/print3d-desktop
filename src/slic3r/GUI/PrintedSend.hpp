@@ -1,5 +1,6 @@
 #pragma once
 
+#include <boost/filesystem/path.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -12,6 +13,15 @@ class Plater;
 // name, the plate's number, the printer and build plate it is set up for, whether it is
 // sliced, and if so the time, grams and filaments. Call on the GUI thread.
 nlohmann::json printed_plate_json(Plater* plater);
+
+// A model put on an Untitled plate names the project after its file, as opening one from the
+// menu does, so the window and a later save use the same name the plate goes by. GUI thread.
+void printed_name_untitled_project(Plater* plater, const boost::filesystem::path& file);
+
+// The plate PRINT3D closed with comes back at the next start: its models where they stood, and
+// the project's name (the settings are kept anyway). Keep with nullptr to forget it. GUI thread.
+void printed_keep_last_plate(Plater* plater);
+bool printed_restore_last_plate(Plater* plater);
 
 // An already sliced file is open and it was sliced for another model than the user's printer. It can be looked at but not
 // printed. Read from the file itself, so it stays right whatever Prepare is set to. Call on the GUI thread.

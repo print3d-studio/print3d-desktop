@@ -299,6 +299,7 @@
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 #include "PrintedSend.hpp"
+#include "GUI_Init.hpp"
 #include "PlateSettingsDialog.hpp"
 #include "DailyTips.hpp"
 #include "CreatePresetsDialog.hpp"
@@ -8449,6 +8450,10 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
                 // Skips the preset reload; trigger_restore_project()'s callers load the presets first.
                 this->q->new_project(skip_confirm, true, wxString(), false);
             }
+            // PRINT3D: the plate the app closed with, unless PRINT3D was started to open a file.
+            const GUI_InitParams* params = wxGetApp().init_params;
+            if (params == nullptr || params->input_files.empty())
+                printed_restore_last_plate(this->q);
         });
         //wxPostEvent(this->q, wxCommandEvent{EVT_RESTORE_PROJECT});
     }
@@ -18949,6 +18954,11 @@ void Plater::refresh_belt_view()
 wxString Plater::get_project_name()
 {
     return p->get_project_name();
+}
+
+void Plater::set_project_name(const wxString& name)
+{
+    p->set_project_name(name);
 }
 
 void Plater::update_all_plate_thumbnails(bool force_update)

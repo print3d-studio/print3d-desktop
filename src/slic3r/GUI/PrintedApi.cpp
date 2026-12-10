@@ -344,8 +344,9 @@ json tool_list()
         "The printers, filament types and print qualities that can be chosen in PRINT3D right now, by name. Read this before "
         "printed_set_printer, printed_set_filament or printed_set_quality.");
     add("printed_open_model", "POST", "/v1/open",
-        "Opens a 3D model file that is on this computer in PRINT3D and puts it on the plate. Takes the full path of an STL, 3MF, STEP or "
-        "OBJ file. For a model you designed yourself, use printed_make_model instead: it needs no file.",
+        "Opens a 3D model file that is on this computer in PRINT3D and puts it on the plate. Takes the full path of an STL, 3MF, STEP, "
+        "OBJ, GLB, glTF or FBX file (GLB is what most AI model makers export: open it as it is, no need to convert it). A GLB "
+        "with colours makes PRINT3D ask the user how to map them; have them answer in PRINT3D. For a model you designed yourself, use printed_make_model instead: it needs no file.",
         {{"path", described("string", "Full path of the model file on this computer.")}}, json::array({"path"}));
     add("printed_make_model", "POST", "/v1/model",
         "Puts a 3D model you designed onto the plate, with no file needed: give the model itself as text, in OBJ format (lines of "
@@ -619,8 +620,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         const std::string ext = boost::algorithm::to_lower_copy(file.extension().string());
         if (given.empty() || !file.is_absolute())
             return fail(400, "Give the full path of the model file.");
-        if (ext != ".stl" && ext != ".3mf" && ext != ".step" && ext != ".stp" && ext != ".obj")
-            return fail(400, "PRINT3D opens STL, 3MF, STEP and OBJ files.");
+        static const std::set<std::string> opens{".stl", ".3mf", ".step", ".stp", ".obj", ".glb", ".gltf", ".fbx"};
+        if (opens.count(ext) == 0)
+            return fail(400, "PRINT3D opens STL, 3MF, STEP, OBJ, GLB, glTF and FBX files.");
         if (!fs::is_regular_file(file, ec))
             return fail(404, "There is no file at " + given + ".");
         // A file with questions to ask (an older project, a part outside the plate) holds this open.
@@ -632,6 +634,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
             if (added.empty())
                 return fail(422, "PRINT3D could not read that file as a 3D model.");
+            printed_name_untitled_project(p, file);
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
         }, out, 90);
         return ok ? out : fail(503, "PRINT3D is asking the user something about that file. Have them answer it in PRINT3D.");
@@ -678,6 +681,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
             if (added.empty())
                 return fail(422, "PRINT3D could not read that as a 3D model. Check the format: every 'f' line must name corners that exist.");
+            printed_name_untitled_project(p, file);
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)},
                                 {"message", "The model is on the plate. Look at it with printed_look before slicing."}});
         }, out, 90);
@@ -693,13 +697,24 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                 return fail(409, "There is nothing on the plate to slice. Open a model first.");
             if (p->is_background_process_slicing())
                 return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Already slicing. Check the status until the plate is sliced."}});
-            wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            // As the Slice button does (MainFrame, m_slice_btn): leave any open tool, then slice and
+            // show the sliced view, so the bar knows which view is showing. From another page the
+            // plate is opened first; already on it, the view changes once only.
+            const wxString page = wxGetApp().mainframe->m_tabpanel->GetSelectedPageName();
+            if (page != TAB_ID_PREPARE && page != TAB_ID_PREVIEW)
+                wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            p->exit_gizmo();
             p->update(true, true);
             wxPostEvent(p, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
-            // As the Slice button does: the bar must know the sliced view is showing, or its
-            // Prepare tab cannot lead back to the model.
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREVIEW));
-            return answer(200, {{"ok", true}, {"slicing", true}, {"message", "Slicing has started. Check the status until the plate is sliced."}});
+            std::string message = "Slicing has started. Check the status until the plate is sliced.";
+            // Draft layers are easy to slice a detailed model at without noticing (Ben, Dec 9).
+            const DynamicPrintConfig cfg   = wxGetApp().preset_bundle->full_config();
+            const auto*              layer = cfg.option<ConfigOptionFloat>("layer_height");
+            if (layer != nullptr && layer->value >= 0.24 - 1e-6)
+                message += " The quality is a draft one (" + wxGetApp().preset_bundle->prints.get_selected_preset_name() +
+                           "): quick, with visible layers. If the model has fine detail, tell the user and offer a finer quality.";
+            return answer(200, {{"ok", true}, {"slicing", true}, {"message", message}});
         }, out, 20);
         return ok ? out : fail(503, BUSY);
     }

@@ -722,8 +722,10 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             return wxGetApp().check_and_save_current_preset_changes(_L("Closing application"), _L("Closing Application while some presets are modified."));
         };
 
+        // PRINT3D: whether the user is asked now about saving, so a "No" from them is not undone.
+        const bool asked = event.CanVeto() && m_plater->is_project_dirty() && wxGetApp().app_config->get("save_project_choise").empty();
         // BBS: close save project
-        int result;
+        int result = wxID_NO;
         if (event.CanVeto() && ((result = m_plater->close_with_confirm(check)) == wxID_CANCEL)) {
             event.Veto();
             BOOST_LOG_TRIVIAL(info) << __FUNCTION__<< "cancelled by close_with_confirm selection";
@@ -733,6 +735,8 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             event.Veto();
             return;
         }
+        // PRINT3D: the plate comes back at the next start, unless the user just chose not to save it.
+        printed_keep_last_plate(asked && result == wxID_NO ? nullptr : m_plater);
 
     #if 0 // BBS
         //if (m_plater != nullptr) {
