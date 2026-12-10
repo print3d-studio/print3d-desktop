@@ -1119,9 +1119,9 @@ std::string PrintedApi::phone_ask(const std::string& what, const std::string& ar
             img.SetOption(wxIMAGE_OPTION_QUALITY, 70);
             wxMemoryOutputStream o;
             if (img.SaveFile(o, wxBITMAP_TYPE_JPEG)) {
-                std::string small(o.GetSize(), '\0');
-                o.CopyTo(small.data(), small.size());
-                jpeg = std::move(small);
+                std::string shrunk(o.GetSize(), '\0');
+                o.CopyTo(shrunk.data(), shrunk.size());
+                jpeg = std::move(shrunk);
             }
         }
         return out(true, json{{"jpeg_base64", wxBase64Encode(jpeg.data(), jpeg.size()).utf8_string()}, {"n", f.number}});
