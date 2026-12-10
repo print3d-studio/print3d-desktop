@@ -358,7 +358,6 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
     P3D_STEP2();
     class PageScrolledWindow : public wxScrolledWindow
     {
-    P3D_STEP2();
     public:
         PageScrolledWindow(wxWindow *parent)
             : wxScrolledWindow(parent,
