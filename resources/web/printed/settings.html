@@ -507,7 +507,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   // pairing: "" (closed) | "ask" (asked once, right after Pro starts) | "code" (the QR is up)
   //   | "done" (a phone just signed in: name it) | "manage" (the account's phones: rename, remove)
   // Every phone pairs as "iPhone" (iOS keeps a phone's own name from apps), so each one is named here.
-  var phEdit = "", phDraft = "", pairBefore = [], rmSure = "", rmUntil = 0;
+  var phEdit = "", phDraft = "", pairBefore = [], rmSure = "", rmUntil = 0, pairList = null;
   var pairing = "", pairPhones = -1, pairTick = null, delSure = false, wasPro = null; var askedDev = false;
   // Other computers on this account (a lost one, an old one): signed out together, in two presses.
   var othSure = 0;
@@ -562,13 +562,18 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var left = code ? Math.max(0, Math.round((ac.pair.expires * 1000 - Date.now()) / 1000)) : 0;
     $("pair-left").classList.toggle("hide", !code);
     $("pair-left").textContent = left > 0 ? "Works once, for " + Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) + " more." : "This code has run out. Press Done and pair again.";
-    // The list is drawn again every few seconds: a name being typed is kept, and so is the cursor.
-    var typing = $("pn"), at = typing && document.activeElement === typing ? typing.selectionStart : -1;
-    if (typing) phDraft = typing.value;
+    // The app sends the account many times a second while this window is up. The list is only drawn again when
+    // what it shows has changed: drawing it anew under the pointer swallowed clicks on Save and threw away the
+    // name being typed (Ben, Dec 9). The name box gets its text when it is made; typing keeps phDraft current.
     if (phEdit && !ph.some(function(d){ return d.id === phEdit; })) phEdit = "";
     var shown = pairing === "done" ? ph.filter(function(d){ return pairBefore.indexOf(d.id) < 0; }) : ph;
-    $("pair-list").innerHTML = pairing === "ask" ? "" : shown.map(phoneRow).join("");
-    if (phEdit && $("pn")) { $("pn").value = phDraft; if (at >= 0 || pairing === "done") { $("pn").focus(); if (at >= 0) $("pn").setSelectionRange(at, at); } }
+    var html = pairing === "ask" ? "" : shown.map(phoneRow).join("");
+    if (html !== pairList) {
+      var had = !!$("pn");
+      pairList = html;
+      $("pair-list").innerHTML = html.replace("%PNV%", esc(phDraft));
+      if ($("pn") && !had) { $("pn").focus(); $("pn").select(); }
+    }
   }
   function dayOf(t){ return t ? new Date(t * 1000).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : ""; }
   function phoneRow(d){
@@ -576,7 +581,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var sub = ago < 180 ? "Active Now" : "Last Seen " + dayOf(d.seen);
     if (d.created) sub = "Paired " + dayOf(d.created) + " \u00b7 " + sub;
     if (d.id === phEdit)
-      return '<div class="ph"><div class="who"><input class="pn" id="pn" maxlength="40" placeholder="Phone Name" aria-label="Phone name"></div><div class="acts">' +
+      return '<div class="ph"><div class="who"><input class="pn" id="pn" maxlength="40" placeholder="Phone Name" aria-label="Phone name" value="%PNV%"></div><div class="acts">' +
         '<div role="button" tabindex="0" class="lnk" data-act="phone-name-save" data-id="' + esc(d.id) + '">Save</div></div></div>';
     return '<div class="ph"><div class="who"><b>' + esc(name) + '</b><i>' + esc(sub) + '</i></div><div class="acts">' +
       '<div role="button" tabindex="0" class="lnk" data-act="phone-name" data-id="' + esc(d.id) + '">Rename</div>' +
@@ -584,7 +589,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   }
   function phoneSave(){
     var box = $("pn"); if (!phEdit) return;
-    var name = (box ? box.value : phDraft).replace(/\s+/g, " ").trim().slice(0, 40), was = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "";
+    var name = (box && box.value ? box.value : phDraft).replace(/\s+/g, " ").trim().slice(0, 40), was = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "";
     if (name && name !== was) P3DBridge.post("printed_account_device_rename", {id: phEdit, name: name});
     phEdit = ""; phDraft = "";
   }
@@ -605,7 +610,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     pairTick = setInterval(function(){ if (!pairing) { clearInterval(pairTick); return; } P3DBridge.post("printed_account_devices", {}); showAi(); }, 3000);
     showAi();
   }
-  function pairClose(){ phoneSave(); if (pairing === "code") P3DBridge.post("printed_account_pair_done", {}); pairing = ""; clearInterval(pairTick); showAi(); }
+  function pairClose(){ phoneSave(); if (pairing === "code") P3DBridge.post("printed_account_pair_done", {}); pairing = ""; pairList = null; clearInterval(pairTick); showAi(); }
+  document.addEventListener("input", function(e){ if (e.target && e.target.id === "pn") phDraft = e.target.value; });
   // Right after PRINT3D Pro starts on this computer, ask once.
   function maybeAskPair(ac){
     var pro = !locked() && !!ac.signed_in;
@@ -730,7 +736,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "update") { if (!a.classList.contains("off")) P3DBridge.post("printed_update", { "do": (P3DBridge.update() || {}).version ? "show" : "check" }); }
     else if (act === "contact") P3DBridge.post("printed_contact", {});
     else if (act === "phones-manage") { if (!a.classList.contains("off")) phonesManage(); }
-    else if (act === "phone-name") { phoneSave(); phEdit = a.getAttribute("data-id"); phDraft = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "iPhone"; showAi(); if ($("pn")) { $("pn").focus(); $("pn").select(); } }
+    else if (act === "phone-name") { phoneSave(); phEdit = a.getAttribute("data-id"); phDraft = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "iPhone"; showAi(); }
     else if (act === "phone-name-save") { phoneSave(); showAi(); }
     else if (act === "phone-remove") {
       // Two presses: Remove sits right next to Done, and one stray click signs the phone out.
