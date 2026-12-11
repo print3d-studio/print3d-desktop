@@ -28,8 +28,6 @@
 #include <wx/gdicmn.h>
 #include <wx/sizer.h>
 #include <wx/window.h>
-#include <boost/log/trivial.hpp>
-#define P3D_STEP2() BOOST_LOG_TRIVIAL(warning) << "printed startup: " << __FILE__ << " line " << __LINE__
 
 wxDEFINE_EVENT(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED, wxCommandEvent);
 
@@ -319,34 +317,23 @@ bool ButtonsListCtrl::IsPageHidden(size_t n) const
 
 bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /* = false*/, const std::string &bmp_name /* = ""*/, const wxBitmap &bmp /* = wxNullBitmap */)
 {
-    P3D_STEP2();
     Button * btn = new Button();
 #ifdef __WXOSX__
-    P3D_STEP2();
     btn->SetBackgroundStyle(wxBG_STYLE_TRANSPARENT); // else the end tabs' square corners poke out of the bubble's round ends (only allowed before Create)
 #endif
     btn->Create(this, text, bmp_name, wxNO_BORDER, 17);
-    P3D_STEP2();
     btn->SetCornerRadius(FromDIP(P3D_TAB_HEIGHT / 2));
-    P3D_STEP2();
     btn->SetBorderWidth(1);
-    P3D_STEP2();
     btn->SetBackgroundColour(p3d(P3D_BUBBLE_BG));
-    P3D_STEP2();
     btn->SetFont(Label::Body_13);
-    P3D_STEP2();
     btn->SetPaddingSize(FromDIP(wxSize(16, 0)));
 
-    P3D_STEP2();
     if (bmp_name.empty() && bmp.IsOk())
         btn->SetIcon(bmp);
 
-    P3D_STEP2();
     btn->SetIconSpacing(FromDIP(7));
-    P3D_STEP2();
     btn->SetMinSize(wxSize(-1, FromDIP(P3D_TAB_HEIGHT)));
 
-    P3D_STEP2();
     btn->Bind(wxEVT_BUTTON, [this, btn](wxCommandEvent& event) {
         if (auto it = std::find(m_pageButtons.begin(), m_pageButtons.end(), btn); it != m_pageButtons.end()) {
             auto sel = it - m_pageButtons.begin();
@@ -358,30 +345,20 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
             wxPostEvent(this->GetParent(), evt);
         }
     });
-    P3D_STEP2();
     m_pageButtons.insert(m_pageButtons.begin() + n, btn);
-    P3D_STEP2();
     m_pageLabels.insert(m_pageLabels.begin() + n, text); // ORCA
     m_pageIcons.insert(m_pageIcons.begin() + n, bmp_name);
     // Indices stored in m_pageShownAs point at pages; keep them right across the insertion.
-    P3D_STEP2();
     for (int& shown_as : m_pageShownAs)
         if (shown_as >= static_cast<int>(n))
             ++shown_as;
-    P3D_STEP2();
     m_pageShownAs.insert(m_pageShownAs.begin() + n, -1);
-    P3D_STEP2();
     if (m_selection >= static_cast<int>(n))
         ++m_selection;
-    P3D_STEP2();
     m_buttons_sizer->Insert(n, btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, m_btn_margin / 2);
-    P3D_STEP2();
     m_buttons_sizer->SetCols(m_buttons_sizer->GetCols() + 1);
-    P3D_STEP2();
     StyleTab(n, false);
-    P3D_STEP2();
     UpdateLayout();
-    P3D_STEP2();
     return true;
 }
 
@@ -522,10 +499,4 @@ void Notebook::Init()
 #ifndef __WXGTK__
     SetBackgroundStyle(wxBG_STYLE_TRANSPARENT);
 #endif
-}
-
-// printed: temporary startup trace for the first Windows build.
-void p3d_notebook_trace(const char* what, int n)
-{
-    BOOST_LOG_TRIVIAL(warning) << what << (n >= 0 ? " " + std::to_string(n) : std::string());
 }

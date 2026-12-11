@@ -1,9 +1,6 @@
 #ifndef slic3r_Notebook_hpp_
 #define slic3r_Notebook_hpp_
 
-// printed: temporary startup trace for the first Windows build (defined in Notebook.cpp).
-void p3d_notebook_trace(const char* what, int n);
-
 //#ifdef _WIN32
 
 #include <cstddef>
@@ -221,14 +218,11 @@ public:
                     bool bSelect = false,
                     const wxBitmap& bmp = wxNullBitmap)
     {
-        p3d_notebook_trace("printed startup: Notebook::InsertPage base, page ", int(n));
         if (!wxBookCtrlBase::InsertPage(n, page, text, bSelect))
             return false;
-        p3d_notebook_trace("printed startup: Notebook::InsertPage buttons", -1);
 
         m_pageNames.insert(m_pageNames.begin() + n, id);
         GetBtnsListCtrl()->InsertPage(n, text, bSelect, bmp_name, bmp);
-        p3d_notebook_trace("printed startup: Notebook::InsertPage select", -1);
 
         // wxBookCtrlBase::InsertPage() only inserts into the page list and sizes the new
         // page to the current page's rect — it never touches visibility, and a freshly
@@ -237,9 +231,7 @@ public:
         if (!DoSetSelectionAfterInsertion(n, bSelect))
             page->Hide();
 
-        p3d_notebook_trace("printed startup: Notebook::InsertPage hidden tabs", -1);
         UpdateHiddenTabs();
-        p3d_notebook_trace("printed startup: Notebook::InsertPage done", -1);
         return true;
     }
 
