@@ -3526,7 +3526,10 @@ bool GUI_App::on_init_inner()
 
     // Orca: use wxWeakRef to provent wild pointer.
     wxWeakRef<SplashScreen> scrn = nullptr;
-    if (app_config->get("show_splash_screen") == "true") {
+    // printed: opened by the Windows installer, whose own PRINT3D window stays up until the main
+    // window shows; a second loading window on top of it would be one window too many.
+    const bool from_installer = wxGetEnv("P3D_FROM_INSTALLER", nullptr);
+    if (app_config->get("show_splash_screen") == "true" && !from_installer) {
         // Detect position (display) to show the splash screen
         // Now this position is equal to the mainframe position
         wxPoint splashscreen_pos = wxDefaultPosition;

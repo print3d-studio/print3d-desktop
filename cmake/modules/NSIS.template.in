@@ -53,11 +53,12 @@ Section
 
   ; The splash: a small PowerShell window that stays up until the flag file is gone.
   File "/oname=$PLUGINSDIR\splash.png" "${P3D_FILES}\splash.png"
+  File "/oname=$PLUGINSDIR\splash-open.png" "${P3D_FILES}\splash-open.png"
   File "/oname=$PLUGINSDIR\splash.ps1" "${P3D_FILES}\splash.ps1"
   File "/oname=$PLUGINSDIR\print3d.ico" "${P3D_ICON}"
   FileOpen $0 "$PLUGINSDIR\installing" w
   FileClose $0
-  ExecShell "" "powershell.exe" '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\splash.ps1" -Image "$PLUGINSDIR\splash.png" -Flag "$PLUGINSDIR\installing" -Icon "$PLUGINSDIR\print3d.ico"' SW_HIDE
+  ExecShell "" "powershell.exe" '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\splash.ps1" -Image "$PLUGINSDIR\splash.png" -Image2 "$PLUGINSDIR\splash-open.png" -Flag "$PLUGINSDIR\installing" -Icon "$PLUGINSDIR\print3d.ico"' SW_HIDE
 
   ; A copy of PRINT3D that is open in this folder is asked to close, then made to.
   IfFileExists "$INSTDIR\PRINT3D.exe" 0 copy_files
@@ -105,6 +106,8 @@ Section
   ; Open PRINT3D. The splash stays up until PRINT3D's window shows (splash.ps1).
   SetOutPath "$INSTDIR"
   ; Shown normally: a plain Exec passed on the installer's own start-up state and PRINT3D opened minimized.
+  ; P3D_FROM_INSTALLER: PRINT3D skips its own loading window, so the splash is the only one shown.
+  System::Call 'Kernel32::SetEnvironmentVariable(t "P3D_FROM_INSTALLER", t "1")'
   ExecShell "open" "$INSTDIR\PRINT3D.exe" "" SW_SHOWNORMAL
   Delete "$PLUGINSDIR\installing"
   Sleep 300

@@ -1,7 +1,7 @@
 # PRINT3D installer splash: a borderless dark window with the PRINT3D mark and a moving bar,
 # shown while the installer copies files. Once the installer deletes the flag file it stays up
 # until PRINT3D's window is showing (at most 90 s more; 10 minutes in all). The installer runs it hidden; if it fails, the install still runs.
-param([string]$Image, [string]$Flag, [string]$Icon)
+param([string]$Image, [string]$Image2, [string]$Flag, [string]$Icon)
 
 Add-Type -IgnoreWarnings -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
 using System;
@@ -15,7 +15,8 @@ public class P3DSplash : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
-    readonly Image img;
+    Image img;
+    readonly Image img2;
     readonly float s;
     readonly DateTime start = DateTime.Now;
     readonly Timer timer = new Timer();
@@ -34,14 +35,15 @@ public class P3DSplash : Form {
     void Done() { timer.Stop(); Close(); }
     RectangleF track;
 
-    public static void Run(string image, string flag, string icon) {
+    public static void Run(string image, string image2, string flag, string icon) {
         try { SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles();
-        Application.Run(new P3DSplash(image, flag, icon));
+        Application.Run(new P3DSplash(image, image2, flag, icon));
     }
 
-    P3DSplash(string image, string flag, string icon) {
+    P3DSplash(string image, string image2, string flag, string icon) {
         img = new Bitmap(new MemoryStream(File.ReadAllBytes(image)));  // not locked, so the installer can clean up
+        try { if (File.Exists(image2)) img2 = new Bitmap(new MemoryStream(File.ReadAllBytes(image2))); } catch { }
         using (Graphics g = CreateGraphics()) s = g.DpiX / 96f;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -58,7 +60,8 @@ public class P3DSplash : Form {
             if ((DateTime.Now - start).TotalMinutes > 10) { Done(); return; }
             if (File.Exists(flag)) return;
             // Installed: stay up until PRINT3D's own window is on screen (at most 90 s more).
-            if (released == DateTime.MinValue) released = DateTime.Now;
+            // Files are in: "Opening PRINT3D" while it starts (it shows no loading window of its own).
+            if (released == DateTime.MinValue) { released = DateTime.Now; if (img2 != null) { img = img2; Invalidate(); } }
             if ((DateTime.Now - lastLook).TotalMilliseconds < 250) return;
             lastLook = DateTime.Now;
             if (AppShowing() || (DateTime.Now - released).TotalSeconds > 90) Done();
@@ -107,4 +110,4 @@ public class P3DSplash : Form {
 }
 "@
 
-[P3DSplash]::Run($Image, $Flag, $Icon)
+[P3DSplash]::Run($Image, $Image2, $Flag, $Icon)
