@@ -1,5 +1,4 @@
 #include "CloudProvider.hpp"
-#include "PrintedHeapCheck.hpp"
 #include "ExportPresetBundleDialog.hpp"
 #include "ICloudServiceAgent.hpp"
 #include "IPrinterAgent.hpp"
@@ -3289,7 +3288,6 @@ void GUI_App::init_plugin_gui_wiring()
 bool GUI_App::on_init_inner()
 {
     wxLog::SetActiveTarget(new wxBoostLog());
-    printed_heap_check("start of init");
 
 #ifdef __APPLE__
     // Override wxWidgets' kAEGetURL handler so orcaslicer:// deep links keep
@@ -3827,9 +3825,7 @@ bool GUI_App::on_init_inner()
             // If there are substitutions in system profiles, then a "reconfigure" event shall be triggered, which will force
             // installation of a compatible system preset, thus nullifying the system preset substitutions.
             if (scrn) { scrn->SetText(_L("Loading printer & filament profiles") + dots, 30); wxYield(); }
-            printed_heap_check("before presets");
             init_params->preset_substitutions = preset_bundle->load_presets(*app_config, ForwardCompatibilitySubstitutionRule::EnableSystemSilent);
-            printed_heap_check("after presets");
         }
         catch (const std::exception& ex) {
             show_error(nullptr, ex.what());
@@ -3859,7 +3855,6 @@ bool GUI_App::on_init_inner()
         scrn->SetText(scrn_txt, 70);
         wxYield();
     }
-    printed_heap_check("before the main window");
     BOOST_LOG_TRIVIAL(info) << "create the main window";
     mainframe = new MainFrame();
     // The first render can happen as soon as the frame is shown, before the queued

@@ -1,5 +1,4 @@
 #include "MainFrame.hpp"
-#include "PrintedHeapCheck.hpp"
 #include "PrintedPolicy.hpp"
 #include "slic3r/plugin/host/PluginPages.hpp"
 
@@ -535,7 +534,6 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     SetIcon(main_frame_icon(wxGetApp().get_app_mode()));
 
     // initialize tabpanel and menubar
-    printed_heap_check("before init_tabpanel");
     init_tabpanel();
     if (wxGetApp().is_gcode_viewer())
         init_menubar_as_gcodeviewer();
@@ -1640,7 +1638,6 @@ void MainFrame::init_tabpanel() {
             WebViewPanel::ensure()->load_url(url);
         });
         m_tabpanel->AddPage(TAB_ID_HOME, m_home_page, _L("Home"), "p3d_tab_home");
-        printed_heap_check("before ParamsPanel");
         m_param_panel = new ParamsPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBK_LEFT | wxTAB_TRAVERSAL);
     }
 
