@@ -1,0 +1,123 @@
+; PRINT3D Windows installer. CPack configures this file in place of its stock NSIS template
+; (CPack looks for NSIS.template.in on CMAKE_MODULE_PATH first).
+;
+; It has no pages at all: no Welcome, license, folder or Finish screen, and no admin prompt.
+; Double-click it and the PRINT3D splash shows while files are copied for the current user to
+; %LOCALAPPDATA%\Programs\PRINT3D; then PRINT3D opens. Settings and the Windows uninstall list
+; can remove it again, silently. LICENSE.txt ships inside the install folder.
+
+Unicode true
+
+!define INST_DIR "@CPACK_TEMPORARY_DIRECTORY@"
+!define P3D_FILES "@CPACK_P3D_INSTALLER_FILES@"
+!define P3D_ICON "@CPACK_P3D_ICON@"
+!define VERSION "@CPACK_PACKAGE_VERSION@"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINT3D"
+
+; CI signing hooks, when configured (see CMakeLists.txt).
+@CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS@
+
+!include "FileFunc.nsh"
+
+Name "PRINT3D"
+Caption "PRINT3D"
+OutFile "@CPACK_TOPLEVEL_DIRECTORY@/@CPACK_OUTPUT_FILE_NAME@"
+Icon "${P3D_ICON}"
+UninstallIcon "${P3D_ICON}"
+RequestExecutionLevel user
+InstallDir "$LOCALAPPDATA\Programs\PRINT3D"
+SilentInstall silent
+SilentUnInstall silent
+ManifestDPIAware true
+SetCompressor /SOLID lzma
+SetCompressorDictSize 64
+
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "PRINT3D"
+VIAddVersionKey "CompanyName" "PRINT3D"
+VIAddVersionKey "FileDescription" "PRINT3D"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "PRINT3D"
+
+; Always the per-user folder, even if someone passes /D=.
+Function .onInit
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\PRINT3D"
+FunctionEnd
+
+Section
+  SetShellVarContext current
+  InitPluginsDir
+
+  ; The splash: a small PowerShell window that stays up until the flag file is gone.
+  File "/oname=$PLUGINSDIR\splash.png" "${P3D_FILES}/splash.png"
+  File "/oname=$PLUGINSDIR\splash.ps1" "${P3D_FILES}/splash.ps1"
+  File "/oname=$PLUGINSDIR\print3d.ico" "${P3D_ICON}"
+  FileOpen $0 "$PLUGINSDIR\installing" w
+  FileClose $0
+  ExecShell "" "powershell.exe" '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\splash.ps1" -Image "$PLUGINSDIR\splash.png" -Flag "$PLUGINSDIR\installing" -Icon "$PLUGINSDIR\print3d.ico"' SW_HIDE
+
+  ; A copy of PRINT3D that is open in this folder is asked to close, then made to.
+  IfFileExists "$INSTDIR\PRINT3D.exe" 0 copy_files
+  ClearErrors
+  Delete "$INSTDIR\PRINT3D.exe"
+  IfErrors 0 copy_files
+  nsExec::Exec 'taskkill /IM PRINT3D.exe'
+  Pop $0
+  StrCpy $1 0
+  wait_close:
+    Sleep 500
+    ClearErrors
+    Delete "$INSTDIR\PRINT3D.exe"
+    IfErrors 0 copy_files
+    IntOp $1 $1 + 1
+    IntCmp $1 40 0 wait_close
+  nsExec::Exec 'taskkill /F /IM PRINT3D.exe'
+  Pop $0
+  Sleep 1500
+
+  copy_files:
+  ; A clean folder each time, so no file from an older version is left behind.
+  RMDir /r "$INSTDIR"
+  SetOutPath "$INSTDIR"
+  File /r "${INST_DIR}\*.*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+
+  CreateShortCut "$SMPROGRAMS\PRINT3D.lnk" "$INSTDIR\PRINT3D.exe" "" "$INSTDIR\PRINT3D.exe" 0
+  CreateShortCut "$DESKTOP\PRINT3D.lnk" "$INSTDIR\PRINT3D.exe" "" "$INSTDIR\PRINT3D.exe" 0
+
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "PRINT3D"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "PRINT3D"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\PRINT3D.exe"
+  WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "@CPACK_PACKAGE_HOMEPAGE_URL@"
+  WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" $0
+
+  ; Open PRINT3D, then let the splash go once it is on its way.
+  SetOutPath "$INSTDIR"
+  Exec '"$INSTDIR\PRINT3D.exe"'
+  Sleep 2000
+  Delete "$PLUGINSDIR\installing"
+  Sleep 300
+SectionEnd
+
+Section "Uninstall"
+  SetShellVarContext current
+  nsExec::Exec 'taskkill /F /IM PRINT3D.exe'
+  Pop $0
+  Sleep 500
+  Delete "$SMPROGRAMS\PRINT3D.lnk"
+  Delete "$DESKTOP\PRINT3D.lnk"
+  ; Only ever remove a folder named PRINT3D.
+  StrCpy $0 "$INSTDIR" "" -7
+  StrCmp $0 "PRINT3D" 0 +2
+  RMDir /r "$INSTDIR"
+  DeleteRegKey HKCU "${UNINST_KEY}"
+SectionEnd

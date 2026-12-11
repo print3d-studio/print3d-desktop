@@ -1,0 +1,91 @@
+# PRINT3D installer splash: a borderless dark window with the PRINT3D mark and a moving bar,
+# shown while the installer copies files. It closes once the installer deletes the flag file
+# (or after 10 minutes). The installer runs it hidden; if it fails, the install still runs.
+param([string]$Image, [string]$Flag, [string]$Icon)
+
+Add-Type -IgnoreWarnings -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+public class P3DSplash : Form {
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    readonly Image img;
+    readonly float s;
+    readonly DateTime start = DateTime.Now;
+    readonly Timer timer = new Timer();
+    RectangleF track;
+
+    public static void Run(string image, string flag, string icon) {
+        try { SetProcessDPIAware(); } catch { }
+        Application.EnableVisualStyles();
+        Application.Run(new P3DSplash(image, flag, icon));
+    }
+
+    P3DSplash(string image, string flag, string icon) {
+        img = new Bitmap(new MemoryStream(File.ReadAllBytes(image)));  // not locked, so the installer can clean up
+        using (Graphics g = CreateGraphics()) s = g.DpiX / 96f;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size((int)(520 * s), (int)(320 * s));
+        BackColor = Color.FromArgb(13, 15, 17);
+        Text = "PRINT3D";
+        TopMost = true;
+        DoubleBuffered = true;
+        try { if (File.Exists(icon)) Icon = new Icon(icon); } catch { }
+        track = new RectangleF(200 * s, 274 * s, 120 * s, 4 * s);
+        timer.Interval = 16;
+        timer.Tick += delegate {
+            if (!File.Exists(flag) || (DateTime.Now - start).TotalMinutes > 10) { timer.Stop(); Close(); return; }
+            Invalidate(Rectangle.Inflate(Rectangle.Round(track), 2, 2));
+        };
+        timer.Start();
+    }
+
+    // A soft shadow, and rounded corners on Windows 11.
+    protected override CreateParams CreateParams {
+        get { CreateParams cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; }
+    }
+
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
+    }
+
+    static GraphicsPath Pill(RectangleF r) {
+        GraphicsPath p = new GraphicsPath();
+        float d = r.Height;
+        p.AddArc(r.X, r.Y, d, d, 90, 180);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 180);
+        p.CloseFigure();
+        return p;
+    }
+
+    protected override void OnPaint(PaintEventArgs e) {
+        Graphics g = e.Graphics;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.DrawImage(img, 0, 0, ClientSize.Width, ClientSize.Height);
+        using (GraphicsPath p = Pill(track)) {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 44, 48))) g.FillPath(b, p);
+            double t = (DateTime.Now - start).TotalSeconds % 1.4 / 1.4;
+            float ease = (float)(t * t * (3 - 2 * t));
+            float seg = 44 * s;
+            float x = track.X - seg + (track.Width + seg) * ease;
+            g.SetClip(p);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(91, 227, 138)))
+            using (GraphicsPath q = Pill(new RectangleF(x, track.Y, seg, track.Height)))
+                g.FillPath(b, q);
+            g.ResetClip();
+        }
+    }
+}
+"@
+
+[P3DSplash]::Run($Image, $Flag, $Icon)
