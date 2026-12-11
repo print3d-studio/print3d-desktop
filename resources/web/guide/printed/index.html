@@ -70,6 +70,8 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 .okbox+.okbox{margin-top:0!important}
 #sagree .okbox{margin:0;width:100%}#sagree .rules{padding:16px 0 6px;border-top:1px solid var(--hl)}
 .tile{position:relative}
+#s3 .need,#scre .need{width:auto;align-items:flex-start;margin-left:auto;margin-right:auto}#s3 .need span,#scre .need span{white-space:nowrap}
+#s3 .warn,#scre .warn{margin:8px 0 6px;max-width:520px}#s3 .warn p,#scre .warn p{text-wrap:pretty}
 .more{font-size:14px;color:var(--tx-ff9a4d);margin:2px 0}.tiles.makers{grid-template-columns:1fr 1fr;width:460px;gap:14px}.tiles.makers .tile{padding:20px 16px 18px;gap:12px}.tiles.makers .tile img{width:128px;height:128px}.tiles.makers .tile b{font-size:16px}
 .tiles.three{grid-template-columns:repeat(3,1fr);width:540px}.tiles.three .tile{padding-top:34px}.tiles.three .tile img{width:104px;height:104px}
 .tile em{position:absolute;top:10px;right:10px;font-style:normal;font-family:Michroma;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-f5b759);border:1px solid var(--bd-f5b759-450);border-radius:999px;padding:3px 7px 3px 8px}
@@ -172,7 +174,39 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     <img class="usb" id="stoimg" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
     <div class="ld" id="stold">Plug a USB drive into the port on the front of your printer and leave it there.</div>
     <div class="warn"><b>Why It Is Needed</b><p>PRINT3D sends each print to your printer over Wi-Fi, and the printer saves it to that <span class="sto">drive</span> before it starts.</p><p>Without a <span class="sto">drive</span>, prints from your computer will not send.</p><p id="sdnote" hidden>Your A1, P1 or X1 printer uses a microSD card in its card slot instead.</p></div>
-    <div class="go" data-finish="1"><span id="stogo">It's Plugged In</span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="go" data-go="s3"><span id="stogo">It's Plugged In</span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<div class="stage" id="s3">
+  <div class="back" data-go="susb"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"></div>
+  <div class="box">
+    <div class="stag"></div>
+    <div class="hero">CONNECT YOUR PRINTER</div>
+    <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
+    <div class="need">
+      <div><b>1</b><span>Keep the printer's <strong>Network</strong> screen open.</span></div>
+      <div><b>2</b><span>Type in the <strong>access code</strong> shown there.</span></div>
+    </div>
+    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
+    <div class="go" data-finish="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+  </div>
+</div>
+
+<div class="stage" id="scre">
+  <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="bars"></div>
+  <div class="box">
+    <div class="stag"></div>
+    <div class="hero">CONNECT YOUR PRINTER</div>
+    <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
+    <div class="need">
+      <div><b>1</b><span>Turn the printer <strong>on</strong>.</span></div>
+      <div><b>2</b><span>Join it to your Wi-Fi on its <strong>Network</strong> screen.</span></div>
+    </div>
+    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
+    <div class="go" data-finish="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
@@ -181,9 +215,9 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 // messages Orca's own wizard pages use, so nothing native had to change:
 //   save_userguide_models  the chosen printer models (their default filaments are picked natively)
 //   user_guide_finish      write the profile and close
-// Setup ends at the last step for the printer's maker (Bambu Lab: the USB drive; Creality: the
-// model) and opens the Printer page's own connect screen (printed_connect), which finds the
-// printer and takes the access code. Setup has no connect step of its own.
+// Setup ends at Connect Your Printer: its button closes setup and opens the Printer page's own
+// connect screen (printed_connect), which finds the printer and takes the access code. You're
+// All Set comes after the printer is connected (desktop.js).
 (function(){
   function send(cmd, extra){
     var m = {sequence_id: Math.round(Date.now()/1000), command: cmd};
@@ -196,7 +230,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 
   // Each maker has its own steps; the bars and the step number follow the one picked.
   var maker = "";
-  var FLOW = {bambu: ["sagree","smaker","s2","sset","susb"], creality: ["sagree","smaker","s2"]};
+  var FLOW = {bambu: ["sagree","smaker","s2","sset","susb","s3"], creality: ["sagree","smaker","s2","scre"]};
   function steps(id){
     var f = FLOW[maker || "bambu"], at = f.indexOf(id), st = document.getElementById(id), bars = "";
     for (var i = -1; i < f.length; i++) bars += i <= at ? '<i class="on"></i>' : "<i></i>";
@@ -238,8 +272,8 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   }
   function refresh(){ document.getElementById("cont").classList.toggle("off", chosen().length === 0); }
 
-  // The last step closes setup and opens the Printer page's connect screen, where the printer is
-  // found and its access code typed: setup has no connect step of its own.
+  // Connect Printer closes setup and opens the Printer page's connect screen, where the printer is
+  // found and its access code typed.
   function finish(){
     var sel = chosen(), data = {};
     for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
@@ -259,9 +293,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
       var sd = models.some(function(m){ return /A1|P1|X1/.test(m); });
       document.getElementById("sdnote").hidden = !sd;
       storage(sd);
-      // A Creality needs nothing set on the printer first: straight on to connecting it.
-      if (maker === "creality") { finish(); return; }
-      show("sset"); return;
+      show(maker === "creality" ? "scre" : "sset"); return;
     }
     if (e.target.closest("[data-finish]")) { finish(); return; }
   });

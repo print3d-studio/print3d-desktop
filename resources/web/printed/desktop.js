@@ -430,6 +430,8 @@
     '#p3-connect .warn{width:100%;text-align:center;text-wrap:balance;border-radius:16px;border:1px solid var(--bd-ff9a4d-450);background:var(--bg-ff9a4d-070);padding:10px 14px;font-size:12.5px;color:var(--tx-ffd2b0);line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .err{width:100%;text-align:left;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-ff6b5e-080);padding:10px 14px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.45;box-sizing:border-box}' +
     '#p3-connect .go{height:50px;padding:0 30px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a);cursor:pointer;font-family:Inter,sans-serif}' +
+    '#p3-done{display:none;width:100%}#p3-connect.alldone #p3-done{display:flex;flex-direction:column;align-items:center;gap:18px}#p3-connect.alldone .box>*:not(.hero):not(#p3-done){display:none!important}' +
+    '#p3-done .pic img{width:200px;height:200px}' +
     '#p3-feed{display:none;width:100%}#p3-connect.feeding #p3-feed{display:flex;flex-direction:column;align-items:center;gap:20px}#p3-connect.feeding .box>*:not(.hero):not(#p3-feed){display:none!important}' +
     '#p3-feed .fl{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%}#p3-feed .tile{width:186px;box-sizing:border-box;flex-direction:column;gap:8px;padding:16px 10px 12px}#p3-feed .four .tile{width:141px}#p3-feed .tile svg{width:auto!important;max-width:100%;height:112px!important}#p3-feed .tile:hover{border-color:var(--bd-w-300)}' +
     '#p3-feed .tile small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--tx-a3a9ad)}' +
@@ -465,11 +467,8 @@
     feeding = true; feedTouched = false;
     var art = window.P3D_BOXART || {}, f = g("p3-feed");
     ov.classList.add("feeding");
-    // Connected: say so first, then the one question left (what feeds it), when there is a choice.
-    var nm = ((window.P3D_MODELS[model] || {}).name || "printer").toUpperCase();
-    ov.querySelector(".hero").textContent = "PRINTER CONNECTED";
-    g("p3-feedq").textContent = can.length > 1 ? "What feeds your " + nm + "?" : "Your " + nm + " is ready";
-    f.querySelector(".fl").style.display = can.length > 1 ? "" : "none";
+    ov.classList.remove("alldone");
+    ov.querySelector(".hero").textContent = "WHAT FEEDS YOUR " + (window.P3D_MODELS[model] || {}).name.toUpperCase() + "?";
     f.querySelector(".fl").classList.toggle("four", can.length === 4);
     f.querySelector(".fl").innerHTML = can.map(function (b) { var n = window.P3D_BOXNAMES[b]; return '<div role="button" tabindex="0" class="tile" data-box="' + b + '">' + (art[b] || "") + "<span>" + n[0] + "<small>" + n[1] + "</small></span></div>"; }).join("");
     feedPick(can[0]);
@@ -482,11 +481,26 @@
       if (b !== "none" && can.indexOf(b) >= 0 && b !== feedOn) feedPick(b);
     }, 500);
   }
-  // Tell the app which printer it is, then load the page again so it draws that printer. The
-  // pause lets the message reach the app before the page goes away.
+  // Straight after connecting: You're All Set, with the printer, before anything else is asked.
+  var allSetSeen = false;
+  function allSet() {
+    feeding = true; allSetSeen = true;
+    var m = window.P3D_MODELS[model] || {};
+    ov.classList.remove("feeding"); ov.classList.add("alldone");
+    ov.querySelector(".hero").textContent = "YOU'RE ALL SET";
+    // The same picture setup's last page used to show (guide/printed), dark or light.
+    var light = document.documentElement.getAttribute("data-theme") === "light";
+    g("p3-donepic").innerHTML = model ? '<img alt="" src="../guide/printed/' + model + (light ? "-light" : "") + '.svg">' : "";
+    g("p3-donet").textContent = "Your " + (m.name || "printer") + " is connected.";
+    ov.style.display = "flex"; looking(false);
+  }
+  // After Connect: You're All Set, then What Feeds It (when there is a choice). Then tell the app
+  // which printer it is and load the page again so it draws that printer; the pause lets the
+  // message reach the app before the page goes away.
   function finish() {
     var can = window.P3D_BOXES(model);
-    if (!feedBox) { feed(can); return; }
+    if (!allSetSeen) { allSet(); return; }
+    if (can.length > 1 && !feedBox) { feed(can); return; }
     feeding = false; clearInterval(feedTimer);
     var b = feedBox || can[0];
     try { localStorage.setItem("p3d-box-" + model, b === "one" ? "none" : b); } catch (e) {}
@@ -522,7 +536,8 @@
       '<div class="net" id="p3-net">The printer and this computer must be on the same network. Guest, office and apartment Wi-Fi often keeps devices apart.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
-      '<div id="p3-feed"><div class="pick" id="p3-feedq"></div><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
+      '<div id="p3-done"><div class="pic" id="p3-donepic"></div><div class="ld" id="p3-donet"></div><button class="go" id="p3-donego">Continue</button></div>' +
+      '<div id="p3-feed"><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-other">Choose Another Maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
@@ -531,7 +546,8 @@
       if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
       var bx = e.target.closest("[data-box]");
       if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
-      if (e.target.closest("#p3-feedgo")) { feedBox = feedOn || window.P3D_BOXES(model)[0]; finish(); return; }
+      if (e.target.closest("#p3-feedgo")) { feedBox = feedOn; finish(); return; }
+      if (e.target.closest("#p3-donego")) { feeding = false; finish(); return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
