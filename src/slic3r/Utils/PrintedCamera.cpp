@@ -404,7 +404,7 @@ private:
                     return;
                 }
             }
-            if (!self->m_pictures && !self->m_k2 && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
+            if (!self->m_pictures && !self->m_k2 && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(self->m_keep_alive_every)) {
                 self->m_last_keep_alive = now;
                 self->request("GET_PARAMETER", self->url(), "");
             }
@@ -699,6 +699,13 @@ private:
                 if (lower(line).rfind("session:", 0) == 0) {
                     std::string  v    = line.substr(8);
                     const size_t semi = v.find(';');
+                    // "timeout=N": the camera ends a session it has not heard from in N seconds. Keep it alive at half that.
+                    const size_t t = lower(v).find("timeout=");
+                    if (t != std::string::npos) {
+                        const int secs = std::atoi(v.c_str() + t + 8);
+                        if (secs > 0)
+                            m_keep_alive_every = std::max(4, std::min(25, secs / 2));
+                    }
                     if (semi != std::string::npos)
                         v.erase(semi);
                     v.erase(0, v.find_first_not_of(" \t"));
@@ -1080,7 +1087,7 @@ private:
                 {
                     std::lock_guard<std::mutex> lock(m_enc_mutex);
                     m_enc_line.push_back(copy);
-                    while (m_enc_line.size() > 2) { // behind: drop the oldest, a late picture only adds delay
+                    while (m_enc_line.size() > 4) { // behind: drop the oldest, a late picture only adds delay
                         av_frame_free(&m_enc_line.front());
                         m_enc_line.pop_front();
                         ++m_stat_skipped;
@@ -1174,7 +1181,8 @@ private:
     bool              m_tried_auth{false}, m_stranger{false}, m_saw_keyframe{false};
     bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
-    Clock::time_point m_streaming_at{}, m_last_picture{}; // for the stalled-camera check in watch()
+    Clock::time_point m_streaming_at{}, m_last_picture{};
+    int               m_keep_alive_every{25}; // seconds between keep-alives, from the camera's session timeout // for the stalled-camera check in watch()
     uint32_t          m_stamp{0}; // RTP time of the packet being read
     bool              m_k2{false}, m_pacing{false}; // a K2's camera (PrintedK2Video)
     int               m_seq{-1};
