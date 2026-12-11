@@ -31,15 +31,11 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,var(--gl-w-075),t
 .tile img{width:74px;height:74px}.tile b{font-size:14px}
 .tile.soon{cursor:default;justify-content:center;border-style:dashed;background:transparent;gap:4px}.tile.soon b{color:var(--tx-c9cdd0);font-size:13.5px}.tile.soon span{font-family:Michroma;font-size:8.5px;letter-spacing:.14em;color:var(--tx-ff9a4d);text-transform:uppercase}
 .tile.on{border-color:var(--bd-5be38a-750);background:var(--bg-5be38a-070)}
-.done{display:flex;gap:10px;justify-content:center}.done img{width:200px;height:200px}
-.done.two img{width:160px;height:160px}.done.many{flex-wrap:wrap;max-width:560px}.done.many img{width:110px;height:110px}
 .need{margin:18px auto 0;max-width:470px;text-align:left;display:flex;flex-direction:column;gap:10px}
 .need>div{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tx-d0d4d7)}
 .need b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--bg-5be38a-140);color:var(--tx-5be38a);display:grid;place-items:center;font-size:12.5px;font-weight:600}
 .need strong{color:var(--tx-f2f3f4);font-weight:600}
 .fine{margin-top:14px;font-size:12.5px;color:var(--tx-8b9197)}
-.pair{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:18px}
-.pair .go{margin-top:0}
 .alt{height:48px;padding:0 22px;border-radius:999px;display:inline-flex;align-items:center;font-size:15px;font-weight:600;color:var(--tx-d0d4d7);background:var(--bg-w-060);border:1px solid var(--bd-w-140);cursor:pointer}
 .alt:hover{border-color:var(--bd-w-300)}
 .bars i{width:34px}
@@ -50,8 +46,6 @@ body{background-image:radial-gradient(1100px 640px at 50% -12%,var(--gl-w-075),t
 img.usb{width:220px;height:auto;margin:0 0 -2px}
 #sset .box,#susb .box{gap:20px}
 #sset .warn,#susb .warn{margin:6px 0 10px}
-#s3 .need{width:auto;align-items:flex-start;margin-left:auto;margin-right:auto}
-#s3 .need span{white-space:nowrap}
 .ld{text-wrap:balance}
 .welcome{gap:0}
 .wlogo{width:300px;height:auto;margin-bottom:12px}
@@ -80,7 +74,6 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 .tiles.three{grid-template-columns:repeat(3,1fr);width:540px}.tiles.three .tile{padding-top:34px}.tiles.three .tile img{width:104px;height:104px}
 .tile em{position:absolute;top:10px;right:10px;font-style:normal;font-family:Michroma;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-f5b759);border:1px solid var(--bd-f5b759-450);border-radius:999px;padding:3px 7px 3px 8px}
 [data-for]{display:none!important}body.bambu .tiles[data-for=bambu]{display:flex!important;flex-wrap:wrap;justify-content:center}.tiles[data-for] .tile{width:152px;padding-top:22px}.tiles[data-for] .tile em{top:8px;right:8px;font-size:7px;padding:2px 6px}body.creality .tiles[data-for=creality]{display:flex!important;flex-wrap:wrap;justify-content:center}.fine.tellus{margin-top:0}.tiles[data-for] .tile{padding-top:16px}
-#scre .need{width:auto}#scre .need span{white-space:nowrap}#s3 .warn,#scre .warn{margin:8px 0 6px}#s3 .pair{margin-top:0}#s3 .warn p,#scre .warn p{text-wrap:balance}
 </style>
 </head>
 <body>
@@ -179,51 +172,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     <img class="usb" id="stoimg" src="usb.svg" alt="A USB drive going into the USB port on the front of the printer">
     <div class="ld" id="stold">Plug a USB drive into the port on the front of your printer and leave it there.</div>
     <div class="warn"><b>Why It Is Needed</b><p>PRINT3D sends each print to your printer over Wi-Fi, and the printer saves it to that <span class="sto">drive</span> before it starts.</p><p>Without a <span class="sto">drive</span>, prints from your computer will not send.</p><p id="sdnote" hidden>Your A1, P1 or X1 printer uses a microSD card in its card slot instead.</p></div>
-    <div class="go" data-go="s3"><span id="stogo">It's Plugged In</span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
-  </div>
-</div>
-
-<div class="stage" id="s3">
-  <div class="back" data-go="susb"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"></div>
-  <div class="box">
-    <div class="stag"></div>
-    <div class="hero">CONNECT YOUR PRINTER</div>
-    <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
-    <div class="need">
-      <div><b>1</b><span>Keep the printer's <strong>Network</strong> screen open.</span></div>
-      <div><b>2</b><span>Type in the <strong>access code</strong> shown there.</span></div>
-    </div>
-    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
-    <div class="pair"><div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div></div>
-  </div>
-</div>
-
-<div class="stage" id="scre">
-  <div class="back" data-go="s2"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"></div>
-  <div class="box">
-    <div class="stag"></div>
-    <div class="hero">CONNECT YOUR PRINTER</div>
-    <div class="ld">PRINT3D finds your printer on your home Wi-Fi by itself.</div>
-    <div class="need">
-      <div><b>1</b><span>Turn the printer <strong>on</strong>.</span></div>
-      <div><b>2</b><span>Join it to your Wi-Fi on its <strong>Network</strong> screen.</span></div>
-    </div>
-    <div class="warn"><b>Same Network</b><p>Your printer and computer need to be on the same network, and it has to let devices see each other.</p><p>Guest, office and apartment building Wi-Fi often blocks this. Your own router works best.</p></div>
-    <div class="go" data-pick="connect" data-val="1">Connect Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
-  </div>
-</div>
-
-<div class="stage" id="s5">
-  <div class="back" id="doneback" data-go="s3"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
-  <div class="bars"></div>
-  <div class="box">
-    <div class="stag"></div>
-    <div class="hero">YOU'RE ALL SET</div>
-    <div class="done" id="done"></div>
-    <div class="ld" id="donetext"></div>
-    <div class="go" id="finish">Open PRINT3D<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="go" data-finish="1"><span id="stogo">It's Plugged In</span><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
   </div>
 </div>
 
@@ -232,13 +181,10 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
 // messages Orca's own wizard pages use, so nothing native had to change:
 //   save_userguide_models  the chosen printer models (their default filaments are picked natively)
 //   user_guide_finish      write the profile and close
-// Connect Your Printer and Bring Your AI are choices made here and carried out right after the
-// wizard closes (user_guide_finish carries printed_connect / printed_ai): the Printer page's own
-// connect screen finds the printer and takes the access code, and printed adds itself to Claude.
+// Setup ends at the last step for the printer's maker (Bambu Lab: the USB drive; Creality: the
+// model) and opens the Printer page's own connect screen (printed_connect), which finds the
+// printer and takes the access code. Setup has no connect step of its own.
 (function(){
-  var SHORT = {"Bambu Lab A1 mini":"A1 mini", "Bambu Lab A1":"A1", "Bambu Lab P1P":"P1P", "Bambu Lab P1S":"P1S", "Bambu Lab P2S":"P2S", "Bambu Lab X1 Carbon":"X1C", "Bambu Lab X1E":"X1E", "Bambu Lab H2S":"H2S", "Bambu Lab H2D":"H2D", "Bambu Lab H2C":"H2C", "Bambu Lab X2D":"X2D", "Creality K2":"K2", "Creality K1C":"K1C", "Creality K1 Max":"K1 Max", "Creality K1 SE":"K1 SE", "Creality Ender-3 V3":"Ender-3 V3", "Creality Ender-3 V3 KE":"Ender-3 V3 KE", "Creality Ender-3 V3 Plus":"Ender-3 V3 Plus"};
-  var IMG   = {"Bambu Lab A1 mini":"a1mini.svg", "Bambu Lab A1":"a1.svg", "Bambu Lab P1P":"p1p.svg", "Bambu Lab P1S":"p1s.svg", "Bambu Lab P2S":"p2s.svg", "Bambu Lab X1 Carbon":"x1c.svg", "Bambu Lab X1E":"x1e.svg", "Bambu Lab H2S":"h2s.svg", "Bambu Lab H2D":"h2d.svg", "Bambu Lab H2C":"h2c.svg", "Bambu Lab X2D":"x2d.svg", "Creality K2":"k2.svg", "Creality K1C":"k1c.svg", "Creality K1 Max":"k1max.svg", "Creality K1 SE":"k1se.svg", "Creality Ender-3 V3":"ender-3v3.svg", "Creality Ender-3 V3 KE":"ender-3v3ke.svg", "Creality Ender-3 V3 Plus":"ender-3v3plus.svg"};
-
   function send(cmd, extra){
     var m = {sequence_id: Math.round(Date.now()/1000), command: cmd};
     for (var k in (extra||{})) m[k] = extra[k];
@@ -248,10 +194,9 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   // Native replies arrive here; this flow needs none of them.
   window.HandleStudio = function(){};
 
-  var after = {connect: false, ai: false};
   // Each maker has its own steps; the bars and the step number follow the one picked.
   var maker = "";
-  var FLOW = {bambu: ["sagree","smaker","s2","sset","susb","s3","s5"], creality: ["sagree","smaker","s2","scre","s5"]};
+  var FLOW = {bambu: ["sagree","smaker","s2","sset","susb"], creality: ["sagree","smaker","s2"]};
   function steps(id){
     var f = FLOW[maker || "bambu"], at = f.indexOf(id), st = document.getElementById(id), bars = "";
     for (var i = -1; i < f.length; i++) bars += i <= at ? '<i class="on"></i>' : "<i></i>";
@@ -279,7 +224,6 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     maker = m; document.body.classList.toggle("bambu", m === "bambu"); document.body.classList.toggle("creality", m === "creality");
     var t = document.querySelectorAll("[data-maker]"); for (var j = 0; j < t.length; j++) t[j].classList.toggle("on", t[j].getAttribute("data-maker") === m);
     document.getElementById("makergo").classList.remove("off");
-    document.getElementById("doneback").setAttribute("data-go", m === "creality" ? "scre" : "s3");
     steps("smaker"); refresh();
   }
   function show(id){
@@ -294,40 +238,32 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   }
   function refresh(){ document.getElementById("cont").classList.toggle("off", chosen().length === 0); }
 
+  // The last step closes setup and opens the Printer page's connect screen, where the printer is
+  // found and its access code typed: setup has no connect step of its own.
+  function finish(){
+    var sel = chosen(), data = {};
+    for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
+    send("save_userguide_models", {data: data});
+    send("user_guide_finish", {data: {action: "finish", printed_connect: true, printed_ai: false, printed_ai_other: false}});
+  }
   document.addEventListener("click", function(e){
     var mk = e.target.closest("[data-maker]");
     if (mk) { pickMaker(mk.getAttribute("data-maker")); return; }
     if (e.target.closest("#makergo")) { if (maker) show("s2"); return; }
     var tile = e.target.closest(".tile:not(.soon)");
     if (tile) { tile.classList.toggle("on"); refresh(); return; }
-    var pk = e.target.closest("[data-pick]");
-    if (pk) {
-      after[pk.getAttribute("data-pick")] = pk.getAttribute("data-val") === "1";
-      if (pk.getAttribute("data-pick") === "ai") after.other = pk.getAttribute("data-val") === "other";
-      var t = document.getElementById("donetext").getAttribute("data-base") || "";
-      document.getElementById("donetext").textContent = t + (after.connect ? " Next, PRINT3D opens the Printer page so you can connect it." : " Connect your printer any time on the Printer page.");
-      show("s5"); return;
-    }
     var go = e.target.closest("[data-go]");
     if (go) { show(go.getAttribute("data-go")); return; }
     if (e.target.closest("#cont")) {
       var models = chosen(); if (!models.length) return;
-      var names = [], imgs = "";
-      for (var i = 0; i < models.length; i++) { names.push(SHORT[models[i]]); imgs += '<img src="' + IMG[models[i]] + '" alt="">'; }
-      var done = document.getElementById("done");
-      done.innerHTML = imgs; done.classList.toggle("two", models.length === 2); done.classList.toggle("many", models.length > 2);
-      document.getElementById("donetext").setAttribute("data-base", "PRINT3D is set up for your " + (names.length > 1 ? names.slice(0,-1).join(", ") + " and " + names[names.length-1] : names[0]) + ".");
       var sd = models.some(function(m){ return /A1|P1|X1/.test(m); });
       document.getElementById("sdnote").hidden = !sd;
       storage(sd);
-      show(maker === "creality" ? "scre" : "sset"); return;
+      // A Creality needs nothing set on the printer first: straight on to connecting it.
+      if (maker === "creality") { finish(); return; }
+      show("sset"); return;
     }
-    if (e.target.closest("#finish")) {
-      var sel = chosen(), data = {};
-      for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
-      send("save_userguide_models", {data: data});
-      send("user_guide_finish", {data: {action: "finish", printed_connect: after.connect, printed_ai: after.ai, printed_ai_other: !!after.other}});
-    }
+    if (e.target.closest("[data-finish]")) { finish(); return; }
   });
   // Print Responsibly: the box must be ticked; agreeing is recorded on this computer (when and
   // which Terms: printed_terms) through GuideFrame's "printed_agree". ?mode=agree shows only this step, for

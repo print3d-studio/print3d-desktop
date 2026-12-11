@@ -465,7 +465,11 @@
     feeding = true; feedTouched = false;
     var art = window.P3D_BOXART || {}, f = g("p3-feed");
     ov.classList.add("feeding");
-    ov.querySelector(".hero").textContent = "WHAT FEEDS YOUR " + (window.P3D_MODELS[model] || {}).name.toUpperCase() + "?";
+    // Connected: say so first, then the one question left (what feeds it), when there is a choice.
+    var nm = ((window.P3D_MODELS[model] || {}).name || "printer").toUpperCase();
+    ov.querySelector(".hero").textContent = "PRINTER CONNECTED";
+    g("p3-feedq").textContent = can.length > 1 ? "What feeds your " + nm + "?" : "Your " + nm + " is ready";
+    f.querySelector(".fl").style.display = can.length > 1 ? "" : "none";
     f.querySelector(".fl").classList.toggle("four", can.length === 4);
     f.querySelector(".fl").innerHTML = can.map(function (b) { var n = window.P3D_BOXNAMES[b]; return '<div role="button" tabindex="0" class="tile" data-box="' + b + '">' + (art[b] || "") + "<span>" + n[0] + "<small>" + n[1] + "</small></span></div>"; }).join("");
     feedPick(can[0]);
@@ -482,7 +486,7 @@
   // pause lets the message reach the app before the page goes away.
   function finish() {
     var can = window.P3D_BOXES(model);
-    if (can.length > 1 && !feedBox) { feed(can); return; }
+    if (!feedBox) { feed(can); return; }
     feeding = false; clearInterval(feedTimer);
     var b = feedBox || can[0];
     try { localStorage.setItem("p3d-box-" + model, b === "one" ? "none" : b); } catch (e) {}
@@ -518,7 +522,7 @@
       '<div class="net" id="p3-net">The printer and this computer must be on the same network. Guest, office and apartment Wi-Fi often keeps devices apart.</div>' +
       '<div class="err" id="p3-err" style="display:none"></div>' +
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
-      '<div id="p3-feed"><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
+      '<div id="p3-feed"><div class="pick" id="p3-feedq"></div><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-other">Choose Another Maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
@@ -527,7 +531,7 @@
       if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
       var bx = e.target.closest("[data-box]");
       if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
-      if (e.target.closest("#p3-feedgo")) { feedBox = feedOn; finish(); return; }
+      if (e.target.closest("#p3-feedgo")) { feedBox = feedOn || window.P3D_BOXES(model)[0]; finish(); return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
