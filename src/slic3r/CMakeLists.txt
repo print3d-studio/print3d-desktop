@@ -806,6 +806,8 @@ set(SLIC3R_GUI_SOURCES
     Utils/PrintedK2Video.cpp
     Utils/PrintedK2Video.hpp
     Utils/PrintedCamera.cpp
+    GUI/PrintedHeapCheck.cpp
+    GUI/PrintedHeapCheck.hpp
     Utils/PrintedKeychain.cpp
     Utils/PrintedKeychain.hpp
     Utils/PrintedCamera.hpp
