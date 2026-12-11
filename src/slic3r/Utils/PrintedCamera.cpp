@@ -13,12 +13,14 @@
 #include <boost/asio/steady_timer.hpp>
 #include <boost/asio/write.hpp>
 #include <boost/system/error_code.hpp>
+#include <boost/log/trivial.hpp>
 
 #include <openssl/evp.h>
 #include <openssl/x509.h>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -912,18 +914,21 @@ private:
     VTDecompressionSessionRef   m_decoder{nullptr};
 #else
     // Windows and Linux: FFmpeg decodes the H.264 (the Mac uses VideoToolbox above), wxWidgets makes the JPEG.
+    // The camera's own thread reads and decodes every picture; a second thread makes the JPEGs, always from the
+    // newest decoded picture, so a slow JPEG never holds up the reading (a camera that is not read in time drops
+    // the connection, and the video stutters).
     void close_decoder()
     {
-        if (m_sws != nullptr) {
-            sws_freeContext(m_sws);
-            m_sws = nullptr;
-        }
         if (m_frame != nullptr)
             av_frame_free(&m_frame);
         if (m_packet != nullptr)
             av_packet_free(&m_packet);
         if (m_codec != nullptr)
             avcodec_free_context(&m_codec);
+        std::lock_guard<std::mutex> lock(m_enc_mutex);
+        if (m_enc_next != nullptr)
+            av_frame_unref(m_enc_next);
+        m_enc_has = false;
     }
 
     bool open_decoder()
@@ -931,7 +936,7 @@ private:
         const AVCodec* h264 = avcodec_find_decoder(AV_CODEC_ID_H264);
         if (h264 == nullptr)
             return false;
-        m_codec  = avcodec_alloc_context3(h264);
+        m_codec = avcodec_alloc_context3(h264);
         if (m_codec != nullptr) {
             m_codec->flags |= AV_CODEC_FLAG_LOW_DELAY; // each picture out as soon as it is decoded, none held back
             m_codec->thread_count = 2;
@@ -943,15 +948,50 @@ private:
             close_decoder();
             return false;
         }
+        if (!m_enc_started) {
+            m_enc_started = true;
+            m_enc_next    = av_frame_alloc();
+            // Never joined: like the camera itself, it lives as long as the app.
+            std::thread([self = shared_from_this()] { self->encode_loop(); }).detach();
+        }
         return true;
     }
 
-    void encode(const AVFrame* f)
+    void encode_loop()
+    {
+        AVFrame* f = av_frame_alloc();
+        if (f == nullptr)
+            return;
+        for (;;) {
+            bool k2 = false;
+            {
+                std::unique_lock<std::mutex> lock(m_enc_mutex);
+                m_enc_wake.wait(lock, [this] { return m_enc_has; });
+                av_frame_unref(f);
+                av_frame_move_ref(f, m_enc_next);
+                m_enc_has = false;
+                k2        = m_enc_k2;
+            }
+            const auto  t0   = Clock::now();
+            std::string jpeg = to_jpeg(f);
+            av_frame_unref(f);
+            if (jpeg.empty())
+                continue;
+            m_stat_encode_us += std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count();
+            ++m_stat_shown;
+            if (k2) // the line of pictures belongs to the camera's own thread
+                asio::post(m_io, [self = shared_from_this(), jpeg = std::move(jpeg)]() mutable { self->pace(std::move(jpeg)); });
+            else
+                publish(std::move(jpeg));
+        }
+    }
+
+    std::string to_jpeg(const AVFrame* f)
     {
         // No wider than 1280, like the Mac: quicker to make and to show.
         int w = f->width, h = f->height;
         if (w <= 0 || h <= 0)
-            return;
+            return {};
         if (w > 1280) {
             h = static_cast<int>(static_cast<double>(h) * 1280.0 / w) & ~1;
             w = 1280;
@@ -959,26 +999,23 @@ private:
         m_sws = sws_getCachedContext(m_sws, f->width, f->height, static_cast<AVPixelFormat>(f->format), w, h, AV_PIX_FMT_RGB24, SWS_BILINEAR,
                                      nullptr, nullptr, nullptr);
         if (m_sws == nullptr)
-            return;
-        wxImage img(w, h, false);
-        uint8_t* dst[4]      = {img.GetData(), nullptr, nullptr, nullptr};
-        int      stride[4]   = {w * 3, 0, 0, 0};
+            return {};
+        wxImage  img(w, h, false);
+        uint8_t* dst[4]    = {img.GetData(), nullptr, nullptr, nullptr};
+        int      stride[4] = {w * 3, 0, 0, 0};
         if (sws_scale(m_sws, f->data, f->linesize, 0, f->height, dst, stride) != h)
-            return;
+            return {};
         img.SetOption(wxIMAGE_OPTION_QUALITY, 60);
         wxMemoryOutputStream out;
         if (!img.SaveFile(out, wxBITMAP_TYPE_JPEG))
-            return;
+            return {};
         std::string jpeg(static_cast<size_t>(out.GetLength()), '\0');
         out.CopyTo(jpeg.data(), jpeg.size());
-        if (m_k2)
-            pace(std::move(jpeg));
-        else
-            publish(std::move(jpeg));
+        return jpeg;
     }
 
-    // One whole picture has arrived: decode it (every one, each builds on the last) and turn
-    // about fifteen a second into JPEGs.
+    // One whole picture has arrived: decode it (every one, each builds on the last) and hand
+    // about fifteen a second to the JPEG thread.
     void picture()
     {
         if (m_unit.empty())
@@ -1011,32 +1048,64 @@ private:
             put(n);
         stream.resize(stream.size() + AV_INPUT_BUFFER_PADDING_SIZE, 0);
 
+        const auto t0 = Clock::now();
         av_packet_unref(m_packet);
         m_packet->data = stream.data();
         m_packet->size = static_cast<int>(stream.size() - AV_INPUT_BUFFER_PADDING_SIZE);
-        if (avcodec_send_packet(m_codec, m_packet) < 0) { // the decoder lost its place; it starts again at the next full picture
-            m_packet->data = nullptr;
-            m_packet->size = 0;
+        const int sent = avcodec_send_packet(m_codec, m_packet);
+        m_packet->data = nullptr;
+        m_packet->size = 0;
+        if (sent < 0) { // the decoder lost its place; it starts again at the next full picture
             close_decoder();
             return;
         }
-        m_packet->data = nullptr;
-        m_packet->size = 0;
         while (avcodec_receive_frame(m_codec, m_frame) == 0) {
+            ++m_stat_in;
             const auto now    = Clock::now();
             const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(60); // a K2 sends about fifteen a second, in clumps
             if (wanted) {
                 m_last_encode = now;
-                encode(m_frame);
+                {
+                    std::lock_guard<std::mutex> lock(m_enc_mutex);
+                    if (m_enc_has)
+                        ++m_stat_skipped; // the JPEG thread had not taken the last one yet
+                    av_frame_unref(m_enc_next);
+                    av_frame_move_ref(m_enc_next, m_frame);
+                    m_enc_has = true;
+                    m_enc_k2  = m_k2;
+                }
+                m_enc_wake.notify_one();
             }
             av_frame_unref(m_frame);
         }
+        m_stat_decode_ms += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+        // How the video keeps up, every ten seconds while it runs.
+        if (now_minus(m_stat_since) >= 10.0) {
+            const double secs = now_minus(m_stat_since);
+            const int    in = m_stat_in, shown = m_stat_shown;
+            BOOST_LOG_TRIVIAL(info) << "printed camera: " << int(in / secs) << " decoded/s, " << int(shown / secs) << " shown/s, decode "
+                                    << (in > 0 ? int(m_stat_decode_ms / in) : 0) << " ms, picture " << (shown > 0 ? int(m_stat_encode_us / 1000 / shown) : 0)
+                                    << " ms, skipped " << int(m_stat_skipped);
+            m_stat_since = Clock::now();
+            m_stat_in = 0; m_stat_shown = 0; m_stat_skipped = 0; m_stat_decode_ms = 0; m_stat_encode_us = 0;
+        }
     }
 
-    AVCodecContext* m_codec{nullptr};
-    AVFrame*        m_frame{nullptr};
-    AVPacket*       m_packet{nullptr};
-    SwsContext*     m_sws{nullptr};
+    static double now_minus(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
+
+    AVCodecContext*         m_codec{nullptr};
+    AVFrame*                m_frame{nullptr};
+    AVPacket*               m_packet{nullptr};
+    SwsContext*             m_sws{nullptr}; // the JPEG thread's own
+    std::mutex              m_enc_mutex;
+    std::condition_variable m_enc_wake;
+    AVFrame*                m_enc_next{nullptr};
+    bool                    m_enc_has{false}, m_enc_k2{false}, m_enc_started{false};
+    Clock::time_point       m_stat_since{Clock::now()};
+    int                     m_stat_in{0}, m_stat_skipped{0};
+    std::atomic<int>        m_stat_shown{0};
+    std::atomic<long long>  m_stat_encode_us{0};
+    double                  m_stat_decode_ms{0};
 #endif
 
     // Hands one whole picture to the phone's live view, if one is watching (see set_video).
