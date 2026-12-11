@@ -529,7 +529,7 @@
       '<div class="hs"><b>3</b><span id="p3-s3"></span></div>' +
       '<div class="found" id="p3-found"></div>' +
       '<div class="hs" id="p3-s4"><b>4</b>Enter Your Access Code</div>' +
-      '<div class="row" id="p3-row"><label id="p3-hl">Printer Address<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="10.0.0.25"></label>' +
+      '<div class="row" id="p3-row"><label id="p3-hl">Printer Address, Dots Included<input id="p3-host" autocomplete="off" spellcheck="false" placeholder="192.168.1.50"></label>' +
       '<label id="p3-cl">Access Code<input id="p3-code" type="password" autocomplete="off" spellcheck="false"></label></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-alt"></div>' +
       '<div class="warn" id="p3-warn">LAN Only Mode disables Bambu\'s own app and cloud for this printer. PRINT3D works on your home network in its place.</div>' +
@@ -613,7 +613,7 @@
     g("p3-alt").textContent = manual ? (ours().length ? "Pick It From The List Instead" : "") : "Type The Address Instead";
     g("p3-s1").textContent = isK2() ? "Turn the printer on and join it to your Wi-Fi" : "Go to Settings, then Network, then toggle on LAN Only Mode";
     g("p3-s2").textContent = isK2() ? (manual ? "On the printer's screen, open Settings, then Network, to see its address" : "You'll see your printer pop up below") : "Toggle on Developer Mode";
-    g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
+    g("p3-s3").textContent = isK2() ? "Type that address below, with its dots" : manual ? "Type the address (with its dots) and access code shown on your printer's screen" : "You'll see your printer pop up below";
     g("p3-s3").parentNode.style.display = isK2() && !manual ? "none" : "";
     g("p3-s4").style.display = manual || isK2() ? "none" : "";
     g("p3-cl").style.display = isK2() ? "none" : "";
@@ -622,11 +622,13 @@
     var back = ((window.P3DBridge.info() || {}).others || []).slice(-1)[0];
     g("p3-back").textContent = back && !busy ? "Cancel And Go Back To " + (back.name || "My Printer") : "";
     var host = manual ? g("p3-host").value.trim() : (c ? c.host : ""), code = g("p3-code").value.trim();
-    var ok = pickOnly ? !!model : (model && host && (isK2() || code.length >= 6) && !busy);
+    // An address typed in must have its dots (192.168.1.50): without them it is not an address.
+    var dots = !manual || /^[^.\s]+(\.[^.\s]+)+$/.test(host);
+    var ok = pickOnly ? !!model : (model && host && dots && (isK2() || code.length >= 6) && !busy);
     g("p3-go").classList.toggle("off", !ok);
     if (pickOnly) { g("p3-msg").textContent = ""; return; }
     // Say what is still missing, so a greyed-out button is never a puzzle.
-    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (ours().length ? "Pick your printer above." : "")) : !model ? "Pick which printer it is." : "Type the access code.");
+    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address, dots included." : (ours().length ? "Pick your printer above." : "")) : !dots ? "Type the address with its dots, like 192.168.1.50." : !model ? "Pick which printer it is." : "Type the access code.");
   }
   function error(text) { var e = g("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {
