@@ -353,7 +353,10 @@ private:
         if (gap < 500)
             m_every += (gap - m_every) * 0.04;
         m_waiting.push_back(std::move(jpeg));
-        while (m_waiting.size() > 6) // far behind: skip ahead
+        // A K2 sends about 15 a second and every one is shown. A Bambu camera sends about 30, in clumps: shown at
+        // that rate the picture stuttered on Windows, while the K2's 15 looked right (Ian, Dec 11). The Mac shows
+        // a Bambu camera at about 15. So a Bambu camera is shown at an even 20 at most and the line stays short.
+        while (m_waiting.size() > (m_k2 ? 6u : 3u)) // far behind: skip ahead
             m_waiting.pop_front();
         if (!m_pacing) {
             m_pacing = true;
@@ -372,6 +375,12 @@ private:
             }
             self->publish(std::move(self->m_waiting.front()));
             self->m_waiting.pop_front();
+            if (!self->m_k2) { // a Bambu camera: an even 20 a second at most, always the newest picture (see pace)
+                while (self->m_waiting.size() > 1)
+                    self->m_waiting.pop_front();
+                self->show_next(std::max(50.0, std::min(150.0, self->m_every)) * (self->m_waiting.empty() ? 1.15 : 1.0));
+                return;
+            }
             const size_t left = self->m_waiting.size();
             self->show_next(std::max(15.0, std::min(150.0, self->m_every)) * (left > 3 ? 0.7 : left > 2 ? 0.9 : left == 0 ? 1.15 : 1.0));
         });
