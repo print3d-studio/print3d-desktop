@@ -204,6 +204,7 @@ void PrintedHub::load()
         if (printed_secret_get("printer-access-code", code)) {
             m_data["code"] = code;
             m_stored_code  = code;
+            BOOST_LOG_TRIVIAL(info) << "printed: the access code was read from the password store";
         }
         else {
             m_code_unread = true;

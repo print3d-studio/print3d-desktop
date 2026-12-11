@@ -145,6 +145,10 @@
 #include <boost/lexical_cast.hpp>
 #include <boost/log/sources/record_ostream.hpp>
 #include <boost/log/sources/severity_feature.hpp>
+#include <boost/log/core.hpp>
+#include <boost/log/trivial.hpp>
+#include <exception>
+#include <cstdint>
 #include <boost/log/sources/severity_logger.hpp>
 #include <boost/log/trivial.hpp>
 #include <boost/nowide/convert.hpp>
@@ -2941,8 +2945,52 @@ void GUI_App::init_single_instance_checker(const std::string &name, const std::s
     m_single_instance_checker = std::make_unique<wxSingleInstanceChecker>(boost::nowide::widen(name), boost::nowide::widen(path));
 }
 
+#ifdef _WIN32
+// printed: a line in the log for the crashes Windows ends at once (no crash report is written for those): which
+// fault, in which file and where in it, and for a C++ exception nobody caught, what it said.
+static LONG CALLBACK printed_crash_note(PEXCEPTION_POINTERS info)
+{
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_STACK_OVERFLOW && code != 0xC0000409 /* fast fail */ &&
+        code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_INT_DIVIDE_BY_ZERO)
+        return EXCEPTION_CONTINUE_SEARCH;
+    static LONG once = 0;
+    if (InterlockedExchange(&once, 1) != 0)
+        return EXCEPTION_CONTINUE_SEARCH;
+    const void* at     = info->ExceptionRecord->ExceptionAddress;
+    HMODULE     module = nullptr;
+    char        name[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCSTR>(at), &module))
+        GetModuleFileNameA(module, name, MAX_PATH);
+    BOOST_LOG_TRIVIAL(fatal) << "printed crash: code 0x" << std::hex << code << " in " << name << " +0x"
+                             << (reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)) << std::dec << " thread "
+                             << GetCurrentThreadId();
+    boost::log::core::get()->flush();
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void printed_terminate_note()
+{
+    try {
+        if (std::exception_ptr e = std::current_exception())
+            std::rethrow_exception(e);
+        BOOST_LOG_TRIVIAL(fatal) << "printed crash: std::terminate, no exception, thread " << GetCurrentThreadId();
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(fatal) << "printed crash: uncaught exception: " << e.what() << ", thread " << GetCurrentThreadId();
+    } catch (...) {
+        BOOST_LOG_TRIVIAL(fatal) << "printed crash: uncaught exception of an unknown kind, thread " << GetCurrentThreadId();
+    }
+    boost::log::core::get()->flush();
+    std::abort();
+}
+#endif
+
 bool GUI_App::OnInit()
 {
+#ifdef _WIN32
+    AddVectoredExceptionHandler(1, printed_crash_note);
+    std::set_terminate(printed_terminate_note);
+#endif
     try {
         return on_init_inner();
     } catch (const std::exception& e) {
