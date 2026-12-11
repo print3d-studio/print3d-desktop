@@ -278,7 +278,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     var sel = chosen(), data = {};
     for (var j = 0; j < sel.length; j++) data[sel[j]] = {model: sel[j]};
     send("save_userguide_models", {data: data});
-    send("user_guide_finish", {data: {action: "finish", printed_connect: true, printed_ai: false, printed_ai_other: false}});
+    send("user_guide_finish", {data: {action: "finish", printed_connect: true, printed_ai: false, printed_ai_other: false, printed_model: sel[0] || ""}});
   }
   document.addEventListener("click", function(e){
     var mk = e.target.closest("[data-maker]");

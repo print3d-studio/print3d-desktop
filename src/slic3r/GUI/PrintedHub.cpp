@@ -534,6 +534,13 @@ void PrintedHub::ask_cards(PageAnswer done)
     ask_page("GET", "/desk/cards", "", std::move(done));
 }
 
+void PrintedHub::setup_picked(const std::string& printer_model)
+{
+    if (const PrintedModel* m = printed_model_named(printer_model); m != nullptr)
+        m_setup_model = m->key;
+    prepare_changed();
+}
+
 void PrintedHub::prepare_changed()
 {
     broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
@@ -675,6 +682,9 @@ json PrintedHub::info_json() const
         if (const PrintedModel* m = pm != nullptr ? printed_model_named(pm->value) : nullptr; m != nullptr)
             prepare = m->key;
     }
+    // Setup has just picked one and the slicer is still being set to it.
+    if (prepare.empty())
+        prepare = m_setup_model;
     return {{"prepare_model", prepare},
             {"id", text_of(m_data, "id")},
             {"model", text_of(m_data, "model")},
