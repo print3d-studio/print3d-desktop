@@ -437,6 +437,7 @@ private:
     // try so a dead camera is not hammered.
     void fail(const std::string& message)
     {
+        BOOST_LOG_TRIVIAL(info) << "printed camera: " << message;
         stop(true);
         say(message);
         {
@@ -465,6 +466,7 @@ private:
                 self->fail("The camera connection dropped.");
                 return;
             }
+            self->m_bytes_in += n;
             self->m_buf.insert(self->m_buf.end(), self->m_chunk.begin(), self->m_chunk.begin() + n);
             self->drain();
             if (gen != self->m_generation)
@@ -1085,7 +1087,8 @@ private:
             const int    in = m_stat_in, shown = m_stat_shown;
             BOOST_LOG_TRIVIAL(info) << "printed camera: " << int(in / secs) << " decoded/s, " << int(shown / secs) << " shown/s, decode "
                                     << (in > 0 ? int(m_stat_decode_ms / in) : 0) << " ms, picture " << (shown > 0 ? int(m_stat_encode_us / 1000 / shown) : 0)
-                                    << " ms, skipped " << int(m_stat_skipped);
+                                    << " ms, skipped " << int(m_stat_skipped) << ", " << int(m_bytes_in * 8 / 1000 / secs) << " kbit/s in";
+            m_bytes_in = 0;
             m_stat_since = Clock::now();
             m_stat_in = 0; m_stat_shown = 0; m_stat_skipped = 0; m_stat_decode_ms = 0; m_stat_encode_us = 0;
         }
@@ -1172,6 +1175,7 @@ private:
     std::function<void(std::string, bool)> m_tap;
     Bytes             m_sps, m_pps, m_fragment;
     std::vector<Bytes> m_unit;
+    std::uint64_t      m_bytes_in{0}; // read from the camera since the last note in the log
 
     mutable std::mutex                 m_mutex;
     std::condition_variable            m_changed;
