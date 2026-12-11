@@ -239,7 +239,7 @@ private:
             return;
         }
 
-        m_ssl    = std::make_unique<asio::ssl::context>(asio::ssl::context::tls_client);
+        m_ssl    = std::make_shared<asio::ssl::context>(asio::ssl::context::tls_client);
         m_stream = std::make_shared<Stream>(m_io, *m_ssl);
         m_stream->set_verify_mode(asio::ssl::verify_peer);
         // The printer signs its own certificate, so it is checked against the one remembered
@@ -421,8 +421,27 @@ private:
         m_pace.cancel();
         m_waiting.clear();
         m_pacing = false;
-        if (m_step == Step::Streaming && !m_pictures && !m_k2)
-            request("TEARDOWN", url(), "");
+        // Say goodbye before hanging up. Closing at once (as this did) lost the TEARDOWN, and the printer went on
+        // sending video into the dead connection until its own timeout: after a Wi-Fi hiccup the new connection
+        // shared the camera with that ghost, starved, dropped, left another ghost, and so on (Windows, Dec 11).
+        // The old connection now closes only once the goodbye has gone, or after a second at most.
+        if (m_step == Step::Streaming && !m_pictures && !m_k2 && m_stream && !m_writing) {
+            auto old   = m_stream;
+            auto ctx   = m_ssl;
+            auto text  = std::make_shared<std::string>(rtsp_text("TEARDOWN", url(), ""));
+            auto timer = std::make_shared<asio::steady_timer>(m_io, std::chrono::seconds(1));
+            auto close = [old, ctx, timer] {
+                timer->cancel();
+                boost::system::error_code ec;
+                old->lowest_layer().close(ec);
+            };
+            asio::async_write(*old, asio::buffer(*text), [text, close](const boost::system::error_code&, size_t) { close(); });
+            timer->async_wait([close](const boost::system::error_code& ec) {
+                if (!ec)
+                    close();
+            });
+            m_stream.reset(); // closed by the goodbye above, not below
+        }
         ++m_generation;
         m_watch.cancel();
         m_again.cancel();
@@ -517,6 +536,11 @@ private:
     {
         if (!m_stream)
             return;
+        m_out.push_back(rtsp_text(method, target, extra));
+        write_next();
+    }
+    std::string rtsp_text(const std::string& method, const std::string& target, const std::string& extra)
+    {
         std::string text = method + " " + target + " RTSP/1.0\r\nCSeq: " + std::to_string(++m_cseq) + "\r\nUser-Agent: printed\r\n";
         if (!m_nonce.empty()) {
             const std::string response = md5(md5("bblp:" + m_realm + ":" + m_code) + ":" + m_nonce + ":" + md5(method + ":" + target));
@@ -526,8 +550,7 @@ private:
         if (!m_session.empty())
             text += "Session: " + m_session + "\r\n";
         text += extra + "\r\n";
-        m_out.push_back(std::move(text));
-        write_next();
+        return text;
     }
 
     // ---- the smaller printers (A1, A1 mini, P1): a run of JPEG pictures on port 6000 ----
@@ -1087,7 +1110,7 @@ private:
                 {
                     std::lock_guard<std::mutex> lock(m_enc_mutex);
                     m_enc_line.push_back(copy);
-                    while (m_enc_line.size() > 4) { // behind: drop the oldest, a late picture only adds delay
+                    while (m_enc_line.size() > 8) { // far behind: drop the oldest
                         av_frame_free(&m_enc_line.front());
                         m_enc_line.pop_front();
                         ++m_stat_skipped;
@@ -1165,7 +1188,7 @@ private:
     asio::io_context                                          m_io;
     asio::executor_work_guard<asio::io_context::executor_type> m_work;
     asio::steady_timer                                        m_watch, m_again, m_pace;
-    std::unique_ptr<asio::ssl::context>                       m_ssl;
+    std::shared_ptr<asio::ssl::context>                       m_ssl; // shared: a connection saying goodbye keeps its own
     std::shared_ptr<Stream>                                   m_stream;
     std::shared_ptr<tcp::resolver>                            m_resolver;
     std::array<unsigned char, 65536>                          m_chunk{};
