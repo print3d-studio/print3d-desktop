@@ -1287,12 +1287,20 @@ bool GuideFrame::run()
         // printed: the pages were built before the printer picked in setup was in place: send it
         // now, then open the page setup asked for, so Connect Your Printer starts from that printer.
         PrintedHub::get().prepare_changed();
-        if ((m_printed_connect || m_printed_ai) && app.mainframe != nullptr) {
-            // The printer comes first; without one to connect, Settings > Your AI, where an AI is
-            // connected (the plan is started there).
-            app.mainframe->select_tab(wxString(m_printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
-            if (!m_printed_connect)
-                PrintedHub::get().action("settings_ai");
+        if (m_printed_connect || m_printed_ai) {
+            // After whoever ran setup has finished with it (run_wizard loads the presets again):
+            // the printer once more, then the page. The printer comes first; without one to
+            // connect, Settings > Your AI, where an AI is connected (the plan is started there).
+            const bool connect = m_printed_connect;
+            app.CallAfter([connect] {
+                GUI_App& a = GUI::wxGetApp();
+                if (a.mainframe == nullptr)
+                    return;
+                PrintedHub::get().prepare_changed();
+                a.mainframe->select_tab(wxString(connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
+                if (!connect)
+                    PrintedHub::get().action("settings_ai");
+            });
         }
         this->Close();
         return true;
