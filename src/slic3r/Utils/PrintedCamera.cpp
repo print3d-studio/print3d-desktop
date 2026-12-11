@@ -36,6 +36,14 @@
 #include <CoreVideo/CoreVideo.h>
 #include <ImageIO/ImageIO.h>
 #include <VideoToolbox/VideoToolbox.h>
+#else
+#include <wx/image.h>
+#include <wx/mstream.h>
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavutil/frame.h>
+#include <libswscale/swscale.h>
+}
 #endif
 
 namespace Slic3r {
@@ -900,6 +908,132 @@ private:
         CFRelease(block);
     }
 
+    CMVideoFormatDescriptionRef m_format{nullptr};
+    VTDecompressionSessionRef   m_decoder{nullptr};
+#else
+    // Windows and Linux: FFmpeg decodes the H.264 (the Mac uses VideoToolbox above), wxWidgets makes the JPEG.
+    void close_decoder()
+    {
+        if (m_sws != nullptr) {
+            sws_freeContext(m_sws);
+            m_sws = nullptr;
+        }
+        if (m_frame != nullptr)
+            av_frame_free(&m_frame);
+        if (m_packet != nullptr)
+            av_packet_free(&m_packet);
+        if (m_codec != nullptr)
+            avcodec_free_context(&m_codec);
+    }
+
+    bool open_decoder()
+    {
+        const AVCodec* h264 = avcodec_find_decoder(AV_CODEC_ID_H264);
+        if (h264 == nullptr)
+            return false;
+        m_codec  = avcodec_alloc_context3(h264);
+        m_frame  = av_frame_alloc();
+        m_packet = av_packet_alloc();
+        if (m_codec == nullptr || m_frame == nullptr || m_packet == nullptr || avcodec_open2(m_codec, h264, nullptr) < 0) {
+            close_decoder();
+            return false;
+        }
+        return true;
+    }
+
+    void encode(const AVFrame* f)
+    {
+        // No wider than 1280, like the Mac: quicker to make and to show.
+        int w = f->width, h = f->height;
+        if (w <= 0 || h <= 0)
+            return;
+        if (w > 1280) {
+            h = static_cast<int>(static_cast<double>(h) * 1280.0 / w) & ~1;
+            w = 1280;
+        }
+        m_sws = sws_getCachedContext(m_sws, f->width, f->height, static_cast<AVPixelFormat>(f->format), w, h, AV_PIX_FMT_RGB24, SWS_BILINEAR,
+                                     nullptr, nullptr, nullptr);
+        if (m_sws == nullptr)
+            return;
+        wxImage img(w, h, false);
+        uint8_t* dst[4]      = {img.GetData(), nullptr, nullptr, nullptr};
+        int      stride[4]   = {w * 3, 0, 0, 0};
+        if (sws_scale(m_sws, f->data, f->linesize, 0, f->height, dst, stride) != h)
+            return;
+        img.SetOption(wxIMAGE_OPTION_QUALITY, 60);
+        wxMemoryOutputStream out;
+        if (!img.SaveFile(out, wxBITMAP_TYPE_JPEG))
+            return;
+        std::string jpeg(static_cast<size_t>(out.GetLength()), '\0');
+        out.CopyTo(jpeg.data(), jpeg.size());
+        if (m_k2)
+            pace(std::move(jpeg));
+        else
+            publish(std::move(jpeg));
+    }
+
+    // One whole picture has arrived: decode it (every one, each builds on the last) and turn
+    // about fifteen a second into JPEGs.
+    void picture()
+    {
+        if (m_unit.empty())
+            return;
+        std::vector<Bytes> nals;
+        nals.swap(m_unit);
+        if (m_sps.empty() || m_pps.empty())
+            return;
+        bool has_key = false;
+        for (const Bytes& n : nals)
+            has_key = has_key || (n[0] & 0x1F) == 5;
+        tap(nals, has_key);
+
+        if (m_codec == nullptr) {
+            if (!has_key || !open_decoder())
+                return;
+        }
+        // Annex B: each unit after a start code, the parameter sets in front of a full picture.
+        static const unsigned char start_code[4] = {0, 0, 0, 1};
+        Bytes stream;
+        auto  put = [&](const Bytes& n) {
+            stream.insert(stream.end(), start_code, start_code + 4);
+            stream.insert(stream.end(), n.begin(), n.end());
+        };
+        if (has_key) {
+            put(m_sps);
+            put(m_pps);
+        }
+        for (const Bytes& n : nals)
+            put(n);
+        stream.resize(stream.size() + AV_INPUT_BUFFER_PADDING_SIZE, 0);
+
+        av_packet_unref(m_packet);
+        m_packet->data = stream.data();
+        m_packet->size = static_cast<int>(stream.size() - AV_INPUT_BUFFER_PADDING_SIZE);
+        if (avcodec_send_packet(m_codec, m_packet) < 0) { // the decoder lost its place; it starts again at the next full picture
+            m_packet->data = nullptr;
+            m_packet->size = 0;
+            close_decoder();
+            return;
+        }
+        m_packet->data = nullptr;
+        m_packet->size = 0;
+        while (avcodec_receive_frame(m_codec, m_frame) == 0) {
+            const auto now    = Clock::now();
+            const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(60); // a K2 sends about fifteen a second, in clumps
+            if (wanted) {
+                m_last_encode = now;
+                encode(m_frame);
+            }
+            av_frame_unref(m_frame);
+        }
+    }
+
+    AVCodecContext* m_codec{nullptr};
+    AVFrame*        m_frame{nullptr};
+    AVPacket*       m_packet{nullptr};
+    SwsContext*     m_sws{nullptr};
+#endif
+
     // Hands one whole picture to the phone's live view, if one is watching (see set_video).
     void tap(const std::vector<Bytes>& nals, bool key)
     {
@@ -933,16 +1067,6 @@ private:
         to(std::move(frame), key);
     }
 
-    CMVideoFormatDescriptionRef m_format{nullptr};
-    VTDecompressionSessionRef   m_decoder{nullptr};
-#else
-    void close_decoder() {}
-    void picture()
-    {
-        m_unit.clear();
-        say("Live View is not built for this kind of computer yet.");
-    }
-#endif
 
     asio::io_context                                          m_io;
     asio::executor_work_guard<asio::io_context::executor_type> m_work;
