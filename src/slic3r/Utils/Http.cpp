@@ -951,8 +951,12 @@ bool Http::ca_file_supported()
 
 std::string Http::tls_global_init()
 {
-    if (!CurlGlobalInit::instance)
-        CurlGlobalInit::instance = std::make_unique<CurlGlobalInit>();
+    // printed: once, whichever thread comes first. At start the update check, the account and the printer go online
+    // at the same moment from their own threads; two of them making it together each made one, and the one replaced
+    // was cleaned up (curl_global_cleanup) and freed while the other was in use: a broken heap, now and then (Windows,
+    // Dec 10).
+    static std::once_flag once;
+    std::call_once(once, [] { CurlGlobalInit::instance = std::make_unique<CurlGlobalInit>(); });
 
     return CurlGlobalInit::instance->message;
 }
