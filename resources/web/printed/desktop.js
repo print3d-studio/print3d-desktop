@@ -439,7 +439,7 @@
     '#p3-connect .msg{font-size:13px;color:var(--tx-a3a9ad);min-height:18px}' +
     '#p3-connect.pickonly .ld,#p3-connect.pickonly .hs,#p3-connect.pickonly .row,#p3-connect.pickonly .warn{display:none}' +
     '#p3-connect .row.one{grid-template-columns:1fr}' +
-    '#p3-connect .dotnote{width:100%;text-align:left;font-size:12px;color:var(--tx-a3a9ad);margin-top:-4px}' +
+    '#p3-connect .dotnote{width:100%;text-align:center;font-size:12px;color:var(--tx-a3a9ad);margin-top:-4px}' +
     '#p3-connect .found{display:flex;flex-direction:column;gap:8px;width:100%}' +
     '#p3-connect .fnd{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:8px 14px;background:var(--bg-w-045);border:1px solid var(--bd-w-100);cursor:pointer}' +
     '#p3-connect .fnd svg{width:44px;height:44px;flex-shrink:0}' +
@@ -630,7 +630,7 @@
     g("p3-go").classList.toggle("off", !ok);
     if (pickOnly) { g("p3-msg").textContent = ""; return; }
     // Say what is still missing, so a greyed-out button is never a puzzle.
-    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (ours().length ? "Pick your printer above." : "")) : !dots ? "Please include the dots (.) in the address." : !model ? "Pick which printer it is." : "Type the access code.");
+    if (!busy) g("p3-msg").textContent = ok ? "" : (!host ? (manual ? "Type the printer's address." : (ours().length ? "Pick your printer above." : "")) : !dots ? "" : !model ? "Pick which printer it is." : "Type the access code.");
   }
   function error(text) { var e = g("p3-err"); e.textContent = text || ""; e.style.display = text ? "block" : "none"; }
   function connect() {
