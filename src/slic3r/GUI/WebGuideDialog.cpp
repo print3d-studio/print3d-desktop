@@ -1291,6 +1291,9 @@ bool GuideFrame::run()
         // BBS
         //app.obj_manipul()->update_ui_from_settings();
         BOOST_LOG_TRIVIAL(info) << "GuideFrame applied";
+        // printed: the pages were built (and may have reloaded while this was applied) before the
+        // printer picked in setup was in place: send it now, so Connect Your Printer starts from it.
+        PrintedHub::get().prepare_changed();
         this->Close();
         return true;
     } else if (result == wxID_CANCEL) {

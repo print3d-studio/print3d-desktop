@@ -534,6 +534,11 @@ void PrintedHub::ask_cards(PageAnswer done)
     ask_page("GET", "/desk/cards", "", std::move(done));
 }
 
+void PrintedHub::prepare_changed()
+{
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+}
+
 void PrintedHub::account_changed(const std::string& note)
 {
     const json status = PrintedApi::get().ai_status();

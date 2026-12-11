@@ -60,6 +60,9 @@ public:
     void action(const std::string& name);
     // Dark or light was changed in Settings: the open pages take it at once.
     void theme_changed();
+    // The printer the slicer is set to changed (first-run setup just finished): the pages get the
+    // printer's facts again, so the connect screen starts from the maker picked there.
+    void prepare_changed();
 
     // Messages that ask the app itself for something (open a tab, open Preferences, a changed
     // preference) are handed to this function; the main window sets it.

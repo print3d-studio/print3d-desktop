@@ -545,7 +545,7 @@
     ov.addEventListener("click", function (e) {
       var mk = e.target.closest("[data-maker]");
       if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; lookedSince = Date.now(); if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); error(""); refresh(); return; }
-      if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; error(""); refresh(); } return; }
+      if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; guessed = true; error(""); refresh(); } return; }
       var bx = e.target.closest("[data-box]");
       if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
       if (e.target.closest("#p3-feedgo")) { feedBox = feedOn; finish(); return; }
@@ -591,10 +591,9 @@
     if (feeding) return;
     // Straight after the first-run setup the slicer is already on the printer picked there: start from it.
     var inf = window.P3DBridge.info() || {}, pre = window.P3D_MODELS[inf.prepare_model];
-    if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; }
-    // Only a real printer settles the guess: on Windows this page is built while the slicer is still on
-    // its blank default (prepare_model ""), before the first-run setup has picked one.
-    if (inf.prepare_model) guessed = true;
+    // Guessed once, from a real printer: on Windows this page is built while the slicer is still on its
+    // blank default (prepare_model ""), and the app sends the printer again when setup finishes.
+    if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; guessed = true; }
     if (model && !pickOnly && window.P3D_MODELS[model]) maker = window.P3D_MODELS[model].maker;
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
