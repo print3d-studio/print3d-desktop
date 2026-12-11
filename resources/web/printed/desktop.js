@@ -565,12 +565,17 @@
   // The list of printers heard on the network.
   // A printer already saved is listed, but cannot be added twice.
   function saved(p) { return ((window.P3DBridge.info() || {}).others || []).some(function (o) { return o.host === p.host; }); }
-  function ours() { return found.filter(function (p) { return (p.maker || "bambu") === maker; }); }
+  // Straight after first-run setup the app spends ~15 s getting the slicer ready for the printer
+  // picked there, and can take no typing meanwhile: the screen says it is looking for the printer
+  // until that is done, then shows it, ready for its access code.
+  var wasSettingUp = false;
+  function settingUp() { return !!((window.P3DBridge && window.P3DBridge.info()) || {}).setting_up; }
+  function ours() { return settingUp() ? [] : found.filter(function (p) { return (p.maker || "bambu") === maker; }); }
   function drawFound() {
     var mine = ours(), usable = mine.filter(function (p) { var k = known(p); return (!k || k[0]) && !saved(p); });
     // One printer that works with printed and nothing chosen yet: that is the one.
     if (!picked && !manual && usable.length === 1) { picked = usable[0].serial; var k1 = known(usable[0]); if (k1) model = k1[0]; }
-    var waited = lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
+    var waited = !settingUp() && lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
     var html = mine.map(function (p) {
       var k = known(p), have = saved(p), unsupported = (k && !k[0]) || have, m = k ? k[1] : "";
       var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality Printer" : "Printer");
@@ -583,7 +588,7 @@
     if (!mine.length) html = '<div class="look">' + (waited ? "No printer found yet. Check it is switched on and on this Wi-Fi, or type its address below." : "Looking for printers on your Wi-Fi") + '</div>';
     g("p3-found").innerHTML = html;
     // Nothing heard after a while: offer the address field without being asked.
-    if (!mine.length && waited && !manualByUser) manual = true;
+    if (!mine.length && waited && !manualByUser && !settingUp()) manual = true;
   }
   // A Creality needs no access code and does not announce itself: the app goes and asks (PrintedFinder::ask_creality).
   function isK2() { return maker === "creality"; }
@@ -598,7 +603,7 @@
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
     g("p3-rest").style.display = maker || pickOnly ? "" : "none";
-    g("p3-other").style.display = maker && !pickOnly && !busy ? "" : "none";
+    g("p3-other").style.display = maker && !pickOnly && !busy && !settingUp() ? "" : "none";
     ov.setAttribute("data-maker-on", pickOnly ? "bambu" : maker);
     if (!pickOnly && maker) drawFound();
     var c = chosen(), k = c ? known(c) : null;
@@ -609,14 +614,17 @@
     g("p3-found").style.display = pickOnly || (isK2() && manual && !ours().length) ? "none" : "";
     g("p3-hl").style.display = g("p3-dotnote").style.display = manual ? "" : "none";
     g("p3-row").classList.toggle("one", !manual || isK2());
-    g("p3-row").style.display = isK2() && !manual ? "none" : "";
-    g("p3-alt").style.display = pickOnly ? "none" : "";
+    var busyStart = settingUp();
+    if (wasSettingUp && !busyStart) lookedSince = Date.now();
+    wasSettingUp = busyStart;
+    g("p3-row").style.display = (isK2() && !manual) || busyStart ? "none" : "";
+    g("p3-alt").style.display = pickOnly || busyStart ? "none" : "";
     g("p3-alt").textContent = manual ? (ours().length ? "Pick It From The List Instead" : "") : "Type The Address Instead";
     g("p3-s1").textContent = isK2() ? "Turn the printer on and join it to your Wi-Fi" : "Go to Settings, then Network, then toggle on LAN Only Mode";
     g("p3-s2").textContent = isK2() ? (manual ? "On the printer's screen, open Settings, then Network, to see its address" : "You'll see your printer pop up below") : "Toggle on Developer Mode";
     g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
     g("p3-s3").parentNode.style.display = isK2() && !manual ? "none" : "";
-    g("p3-s4").style.display = manual || isK2() ? "none" : "";
+    g("p3-s4").style.display = manual || isK2() || busyStart ? "none" : "";
     g("p3-cl").style.display = isK2() ? "none" : "";
     g("p3-warn").style.display = isK2() ? "none" : "";
     // Adding another printer: a way back to the one it was just on (put aside last).

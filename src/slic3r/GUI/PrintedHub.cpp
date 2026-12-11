@@ -538,6 +538,13 @@ void PrintedHub::setup_picked(const std::string& printer_model)
 {
     if (const PrintedModel* m = printed_model_named(printer_model); m != nullptr)
         m_setup_model = m->key;
+    m_setup_pending = true;
+    prepare_changed();
+}
+
+void PrintedHub::setup_done()
+{
+    m_setup_pending = false;
     prepare_changed();
 }
 
@@ -686,6 +693,7 @@ json PrintedHub::info_json() const
     if (prepare.empty())
         prepare = m_setup_model;
     return {{"prepare_model", prepare},
+            {"setting_up", m_setup_pending},
             {"id", text_of(m_data, "id")},
             {"model", text_of(m_data, "model")},
             {"ams", m_data.value("ams", true)},

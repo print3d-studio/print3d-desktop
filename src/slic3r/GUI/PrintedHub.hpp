@@ -66,6 +66,8 @@ public:
     // The printer picked in first-run setup ("Bambu Lab X2D"), told to the pages at once: the
     // slicer takes ~15 s to be set to it, and the connect screen should not wait for that.
     void setup_picked(const std::string& printer_model);
+    // The slicer is now set up for it: the connect screen shows the printer and takes its code.
+    void setup_done();
 
     // Messages that ask the app itself for something (open a tab, open Preferences, a changed
     // preference) are handed to this function; the main window sets it.
@@ -164,6 +166,7 @@ private:
     void                           back_to_old_address();
     int                            m_fails{0}, m_unsure{0};
     std::chrono::steady_clock::time_point m_next_look{};
+    bool                           m_setup_pending = false; // first-run setup's choice is still being applied (the app takes no typing)
     std::string                    m_setup_model;  // the printer picked in first-run setup (a model key), until the slicer is set to it
     std::string                    m_moved_from;   // a Creality's old address, until its serial number is confirmed at the new one
     std::vector<std::string>       m_not_there;    // addresses where another Creality of the same model was found

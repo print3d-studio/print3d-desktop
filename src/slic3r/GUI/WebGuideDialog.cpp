@@ -1283,8 +1283,10 @@ bool GuideFrame::run()
     if (result == wxID_OK) {
         bool apply_keeped_changes = false;
         BOOST_LOG_TRIVIAL(info) << "GuideFrame returned ok";
-        if (! this->apply_config(app.app_config, app.preset_bundle, app.preset_updater, apply_keeped_changes))
+        if (! this->apply_config(app.app_config, app.preset_bundle, app.preset_updater, apply_keeped_changes)) {
+            PrintedHub::get().setup_done(); // the connect screen must not wait for good
             return false;
+        }
 
         if (apply_keeped_changes)
             app.apply_keeped_preset_modifications();
@@ -1296,8 +1298,9 @@ bool GuideFrame::run()
         // BBS
         //app.obj_manipul()->update_ui_from_settings();
         BOOST_LOG_TRIVIAL(info) << "GuideFrame applied";
-        // printed: the slicer is now set to the printer picked in setup: the pages get its facts.
-        PrintedHub::get().prepare_changed();
+        // printed: the slicer is now set to the printer picked in setup: the pages get its facts,
+        // and the connect screen shows the printer it found and takes its access code.
+        PrintedHub::get().setup_done();
         this->Close();
         return true;
     } else if (result == wxID_CANCEL) {
