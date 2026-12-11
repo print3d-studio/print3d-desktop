@@ -743,8 +743,9 @@ void AppConfig::set_defaults()
         set_bool("import_names_cleanup_remove", false);
     if (get("import_names_cleanup_replacement").empty())
         set("import_names_cleanup_replacement", "_");
+    // printed: a shape is added at its usual size, with no size window first (Preferences can turn it on).
     if (get("enable_primitive_size_dialog").empty()) {
-        set_bool("enable_primitive_size_dialog", true);
+        set_bool("enable_primitive_size_dialog", false);
     }
 
     if(get("installed_networking").empty()) {

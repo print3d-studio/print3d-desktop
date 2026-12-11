@@ -2719,12 +2719,7 @@ void GUI_App::init_webview_runtime()
     }
 
     BOOST_LOG_TRIVIAL(warning) << "WebView2 runtime not found; prompting user to install.";
-    int nRet = wxMessageBox(_L("PRINT3D requires the Microsoft WebView2 Runtime to operate certain features.\nClick Yes to install it now."),
-                            _L("WebView2 Runtime"), wxYES_NO);
-    if (nRet != wxYES) {
-        BOOST_LOG_TRIVIAL(warning) << "User declined WebView2 runtime installation.";
-        return;
-    }
+    // printed: every printed screen is a web page, so the runtime is installed without asking first.
 
     // The bootstrapper auto-detects the device architecture (x64/x86/ARM64) and
     // installs the matching runtime. The install is synchronous, and because this

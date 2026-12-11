@@ -39,6 +39,9 @@ static const wxColour BackGroundColor = wxColour("#FFFFFF");
 
 static bool should_pop_up()
 {
+    // printed: never. printed sets each plate's filament grouping itself (PrintedEasy.cpp), and this
+    // white hover window over Slice was the engine's own look, not printed's.
+    return false;
     const auto &preset_bundle    = wxGetApp().preset_bundle;
     if (!preset_bundle->is_bbl_vendor()) return false;
     const auto &full_config      = preset_bundle->full_config();

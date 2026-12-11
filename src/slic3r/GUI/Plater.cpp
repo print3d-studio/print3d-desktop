@@ -5994,12 +5994,12 @@ void Sidebar::change_filament(size_t from_id, size_t to_id)
                 }
             }
             if (target_uses_source) {
-                int ret = wxMessageBox(
+                MessageDialog dlg(this,
                     _L("The target mixed filament uses this physical filament as a component. "
                        "Merging will remove this physical filament and may invalidate the mixed filament. Continue?"),
                     _L("Warning"),
                     wxOK | wxCANCEL | wxICON_WARNING);
-                if (ret != wxOK)
+                if (dlg.ShowModal() != wxID_OK)
                     return;
             }
         }

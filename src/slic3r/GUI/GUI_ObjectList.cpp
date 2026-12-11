@@ -3155,7 +3155,7 @@ void ObjectList::split()
     const ConfigOptionStrings* filament_colors = config.option<ConfigOptionStrings>("filament_colour", false);
     const auto filament_cnt = (filament_colors == nullptr) ? size_t(1) : filament_colors->size();
     if (!volume->is_splittable()) {
-        wxMessageBox(_(L("The target object contains only one part and can not be split.")));
+        MessageDialog(wxGetApp().mainframe, _L("The target object contains only one part and can not be split."), wxEmptyString, wxOK | wxICON_WARNING).ShowModal();
         return;
     }
 
