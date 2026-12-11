@@ -314,6 +314,7 @@ private:
                 if (gen != self->m_generation || p.size() < 12)
                     return;
                 self->m_step = Step::Streaming;
+                self->m_bytes_in += p.size();
                 // Nothing is lost on the way, but the printer leaves some out when the Wi-Fi stalls. The picture then waits
                 // for the next full one (they come once a second) instead of breaking up.
                 const int seq = (static_cast<int>(p[2]) << 8) | p[3];
@@ -392,6 +393,17 @@ private:
                 self->fail(std::string("The camera did not answer.") + (self->m_k2 ? "" : LIVEVIEW));
                 return;
             }
+            // Connected but no pictures: the camera has stalled (Wi-Fi, or the printer restarting its camera). Connect
+            // again at once instead of waiting on a connection that may never send another picture.
+            if (self->m_step == Step::Streaming) {
+                if (self->m_streaming_at < self->m_started_at)
+                    self->m_streaming_at = now;
+                const auto since = std::max(self->m_streaming_at, self->m_last_picture);
+                if (now - since > std::chrono::seconds(self->m_k2 ? 8 : 5)) {
+                    self->fail("The camera stopped sending pictures.", true);
+                    return;
+                }
+            }
             if (!self->m_pictures && !self->m_k2 && self->m_step == Step::Streaming && now - self->m_last_keep_alive > std::chrono::seconds(25)) {
                 self->m_last_keep_alive = now;
                 self->request("GET_PARAMETER", self->url(), "");
@@ -434,19 +446,22 @@ private:
     }
 
     // Stops, leaves the reason for whoever is watching, and waits a little before the next
-    // try so a dead camera is not hammered.
-    void fail(const std::string& message)
+    // try so a dead camera is not hammered. A camera that was streaming and dropped (soft) keeps
+    // its last picture up and is tried again after one second: it is usually back at once.
+    void fail(const std::string& message, bool soft = false)
     {
         BOOST_LOG_TRIVIAL(info) << "printed camera: " << message;
         stop(true);
-        say(message);
-        {
+        if (soft)
+            say(CONNECTING);
+        else {
+            say(message);
             std::lock_guard<std::mutex> lock(m_mutex);
             m_jpeg.reset();
         }
         m_step = Step::Resting;
         const int gen = m_generation;
-        m_again.expires_after(std::chrono::seconds(5));
+        m_again.expires_after(std::chrono::seconds(soft ? 1 : 5));
         m_again.async_wait([self = shared_from_this(), gen](const boost::system::error_code& ec) {
             if (!ec && gen == self->m_generation)
                 self->m_step = Step::Idle;
@@ -463,7 +478,7 @@ private:
             if (gen != self->m_generation)
                 return;
             if (ec) {
-                self->fail("The camera connection dropped.");
+                self->fail("The camera connection dropped.", self->m_step == Step::Streaming);
                 return;
             }
             self->m_bytes_in += n;
@@ -770,6 +785,7 @@ private:
 
     void publish(std::string jpeg)
     {
+        m_last_picture = Clock::now();
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             m_jpeg    = std::make_shared<const std::string>(std::move(jpeg));
@@ -1064,7 +1080,7 @@ private:
                 {
                     std::lock_guard<std::mutex> lock(m_enc_mutex);
                     m_enc_line.push_back(copy);
-                    while (m_enc_line.size() > 8) { // far behind: drop the oldest
+                    while (m_enc_line.size() > 2) { // behind: drop the oldest, a late picture only adds delay
                         av_frame_free(&m_enc_line.front());
                         m_enc_line.pop_front();
                         ++m_stat_skipped;
@@ -1158,6 +1174,7 @@ private:
     bool              m_tried_auth{false}, m_stranger{false}, m_saw_keyframe{false};
     bool              m_pictures{false}; // true: JPEG pictures on port 6000; false: RTSP video on port 322
     Clock::time_point m_last_ask{}, m_last_keep_alive{}, m_started_at{}, m_last_encode{};
+    Clock::time_point m_streaming_at{}, m_last_picture{}; // for the stalled-camera check in watch()
     uint32_t          m_stamp{0}; // RTP time of the packet being read
     bool              m_k2{false}, m_pacing{false}; // a K2's camera (PrintedK2Video)
     int               m_seq{-1};
