@@ -362,7 +362,13 @@ private:
             m_waiting.pop_front();
         if (!m_pacing) {
             m_pacing = true;
+#ifdef __APPLE__
             show_next(120);
+#else
+            // After a gap, start again one picture's time later, so a second picture is usually in line by
+            // then: shown at once, every lull in the Wi-Fi left a 120 ms freeze behind it (Ian, Dec 11).
+            show_next(std::max(30.0, std::min(150.0, m_every)));
+#endif
         }
     }
     void show_next(double ms)
@@ -830,6 +836,17 @@ private:
 
     void publish(std::string jpeg)
     {
+        // How evenly pictures are shown: the longest wait between two, and how many waits passed 150 ms
+        // (logged with the camera's other numbers every ten seconds).
+        if (m_last_picture != Clock::time_point{}) {
+            const int gap = int(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - m_last_picture).count());
+            if (gap < 5000) {
+                if (gap > m_stat_gap_max)
+                    m_stat_gap_max = gap;
+                if (gap > 150)
+                    ++m_stat_gap_long;
+            }
+        }
         m_last_picture = Clock::now();
         {
             std::lock_guard<std::mutex> lock(m_mutex);
@@ -1142,7 +1159,8 @@ private:
             const int    in = m_stat_in, shown = m_stat_shown;
             BOOST_LOG_TRIVIAL(info) << "printed camera: " << int(in / secs) << " decoded/s, " << int(shown / secs) << " shown/s, decode "
                                     << (in > 0 ? int(m_stat_decode_ms / in) : 0) << " ms, picture " << (shown > 0 ? int(m_stat_encode_us / 1000 / shown) : 0)
-                                    << " ms, skipped " << int(m_stat_skipped) << ", " << int(m_bytes_in * 8 / 1000 / secs) << " kbit/s in";
+                                    << " ms, skipped " << int(m_stat_skipped) << ", " << int(m_bytes_in * 8 / 1000 / secs) << " kbit/s in, longest wait "
+                                    << m_stat_gap_max.exchange(0) << " ms, " << m_stat_gap_long.exchange(0) << " waits over 150 ms";
             m_bytes_in = 0;
             m_stat_since = Clock::now();
             m_stat_in = 0; m_stat_shown = 0; m_stat_skipped = 0; m_stat_decode_ms = 0; m_stat_encode_us = 0;
@@ -1227,6 +1245,7 @@ private:
     std::shared_ptr<PrintedK2Video> m_k2_video;
     std::deque<std::string> m_waiting; // pictures in line to be shown
     Clock::time_point m_last_in{};
+    std::atomic<int>  m_stat_gap_max{0}, m_stat_gap_long{0}; // between pictures shown (publish)
     double            m_every{67}; // ms between pictures, on average
     std::mutex        m_tap_mutex;
     std::function<void(std::string, bool)> m_tap;
