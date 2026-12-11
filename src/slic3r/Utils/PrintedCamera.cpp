@@ -198,7 +198,9 @@ private:
         Frame f;
         f.number = m_number;
         f.note   = m_note;
-        if (m_jpeg && Clock::now() - m_jpeg_at < std::chrono::seconds(6))
+        // The last picture stays up for 20 s: long enough to cover a camera being reconnected, which then looks
+        // like a short freeze instead of "Connecting To Camera".
+        if (m_jpeg && Clock::now() - m_jpeg_at < std::chrono::seconds(20))
             f.jpeg = m_jpeg;
         return f;
     }
@@ -408,11 +410,11 @@ private:
                 if (self->m_streaming_at < self->m_started_at)
                     self->m_streaming_at = now;
                 const auto since = std::max(self->m_streaming_at, self->m_last_picture);
-                // A K2 can go silent for minutes on a live connection, so it is reconnected after 8 s. A Bambu camera
-                // pauses its video now and then during a print and carries on by itself on the same connection
-                // (Windows, Dec 11: gaps of 4 to 5 s); reconnecting then made it worse, as the printer was still busy
-                // and refused the new connection for a minute. So a Bambu camera gets 30 s, like the Mac, which waits.
-                if (now - since > std::chrono::seconds(self->m_k2 ? 8 : 30)) {
+                // A K2 can go silent for minutes on a live connection: reconnected after 8 s. A Bambu camera also stops
+                // its video now and then on a live connection during a print and does not start it again by itself
+                // (Windows, Dec 11, 2:22am: silent 30 s, then back at full rate 4 s after a reconnect): after 6 s.
+                // The last picture stays up meanwhile (see frame()), so it looks like a short freeze.
+                if (now - since > std::chrono::seconds(self->m_k2 ? 8 : 6)) {
                     self->fail("The camera stopped sending pictures.", true);
                     return;
                 }
