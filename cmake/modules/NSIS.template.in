@@ -104,7 +104,8 @@ Section
 
   ; Open PRINT3D. The splash stays up until PRINT3D's window shows (splash.ps1).
   SetOutPath "$INSTDIR"
-  Exec '"$INSTDIR\PRINT3D.exe"'
+  ; Shown normally: a plain Exec passed on the installer's own start-up state and PRINT3D opened minimized.
+  ExecShell "open" "$INSTDIR\PRINT3D.exe" "" SW_SHOWNORMAL
   Delete "$PLUGINSDIR\installing"
   Sleep 300
 SectionEnd
