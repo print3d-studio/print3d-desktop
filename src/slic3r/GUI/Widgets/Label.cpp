@@ -114,7 +114,11 @@ void Label::initSysFont()
 #endif
     if (load_fonts) {
         const std::string &resource_path = Slic3r::resources_dir();
-        wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Inter.ttf"));
+        // printed: Inter.ttf is a variable font (one file, every weight). Windows draws the app's own controls with
+        // GDI+, which does not support those, and the heap broke while drawing with it (Dec 10). These two are the same
+        // font at fixed weights, made from it with fontTools; the Mac keeps Inter.ttf.
+        wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Inter-Regular.ttf"));
+        wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Inter-Bold.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/Michroma-Regular.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/HarmonyOS_Sans_SC_Bold.ttf"));
         wxFont::AddPrivateFont(wxString::FromUTF8(resource_path + "/fonts/HarmonyOS_Sans_SC_Regular.ttf"));
