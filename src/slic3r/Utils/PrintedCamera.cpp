@@ -928,9 +928,9 @@ private:
         if (m_codec != nullptr)
             avcodec_free_context(&m_codec);
         std::lock_guard<std::mutex> lock(m_enc_mutex);
-        if (m_enc_next != nullptr)
-            av_frame_unref(m_enc_next);
-        m_enc_has = false;
+        for (AVFrame* f : m_enc_line)
+            av_frame_free(&f);
+        m_enc_line.clear();
     }
 
     bool open_decoder()
@@ -952,7 +952,6 @@ private:
         }
         if (!m_enc_started) {
             m_enc_started = true;
-            m_enc_next    = av_frame_alloc();
             // Never joined: like the camera itself, it lives as long as the app.
             std::thread([self = shared_from_this()] { self->encode_loop(); }).detach();
         }
@@ -961,29 +960,23 @@ private:
 
     void encode_loop()
     {
-        AVFrame* f = av_frame_alloc();
-        if (f == nullptr)
-            return;
         for (;;) {
-            bool k2 = false;
+            AVFrame* f = nullptr;
             {
                 std::unique_lock<std::mutex> lock(m_enc_mutex);
-                m_enc_wake.wait(lock, [this] { return m_enc_has; });
-                av_frame_unref(f);
-                av_frame_move_ref(f, m_enc_next);
-                m_enc_has = false;
-                k2        = m_enc_k2;
+                m_enc_wake.wait(lock, [this] { return !m_enc_line.empty(); });
+                f = m_enc_line.front();
+                m_enc_line.pop_front();
             }
             const auto  t0   = Clock::now();
             std::string jpeg = to_jpeg(f);
-            av_frame_unref(f);
+            av_frame_free(&f);
             if (jpeg.empty())
                 continue;
             m_stat_encode_us += std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count();
             ++m_stat_shown;
             // Every camera's pictures go through the short line that sends them on at an even pace: over Wi-Fi they
             // arrive in clumps, and shown as they come they stutter. The line belongs to the camera's own thread.
-            (void) k2;
             asio::post(m_io, [self = shared_from_this(), jpeg = std::move(jpeg)]() mutable { self->pace(std::move(jpeg)); });
         }
     }
@@ -1063,20 +1056,19 @@ private:
         }
         while (avcodec_receive_frame(m_codec, m_frame) == 0) {
             ++m_stat_in;
-            const auto now    = Clock::now();
-            // Up to about thirty a second: a picture takes a few milliseconds here (measured on Windows, Dec 10: 2 ms to
-            // decode, 6 ms to make the JPEG), and fifteen a second looked jerky.
-            const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(28);
-            if (wanted) {
-                m_last_encode = now;
+            // Every picture is shown: one takes a few milliseconds here (measured on Windows, Dec 10: 2 ms to decode,
+            // 6 ms to make the JPEG). They arrive in bursts a few milliseconds apart, so keeping only one every so many
+            // milliseconds showed ten a second of the camera's thirty. The pace line spreads them out again.
+            if (AVFrame* copy = av_frame_alloc()) {
+                av_frame_move_ref(copy, m_frame);
                 {
                     std::lock_guard<std::mutex> lock(m_enc_mutex);
-                    if (m_enc_has)
-                        ++m_stat_skipped; // the JPEG thread had not taken the last one yet
-                    av_frame_unref(m_enc_next);
-                    av_frame_move_ref(m_enc_next, m_frame);
-                    m_enc_has = true;
-                    m_enc_k2  = m_k2;
+                    m_enc_line.push_back(copy);
+                    while (m_enc_line.size() > 8) { // far behind: drop the oldest
+                        av_frame_free(&m_enc_line.front());
+                        m_enc_line.pop_front();
+                        ++m_stat_skipped;
+                    }
                 }
                 m_enc_wake.notify_one();
             }
@@ -1104,8 +1096,8 @@ private:
     SwsContext*             m_sws{nullptr}; // the JPEG thread's own
     std::mutex              m_enc_mutex;
     std::condition_variable m_enc_wake;
-    AVFrame*                m_enc_next{nullptr};
-    bool                    m_enc_has{false}, m_enc_k2{false}, m_enc_started{false};
+    std::deque<AVFrame*>    m_enc_line; // decoded pictures waiting for the JPEG thread
+    bool                    m_enc_started{false};
     Clock::time_point       m_stat_since{Clock::now()};
     int                     m_stat_in{0}, m_stat_skipped{0};
     std::atomic<int>        m_stat_shown{0};
