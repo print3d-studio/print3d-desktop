@@ -408,7 +408,11 @@ private:
                 if (self->m_streaming_at < self->m_started_at)
                     self->m_streaming_at = now;
                 const auto since = std::max(self->m_streaming_at, self->m_last_picture);
-                if (now - since > std::chrono::seconds(self->m_k2 ? 8 : 5)) {
+                // A K2 can go silent for minutes on a live connection, so it is reconnected after 8 s. A Bambu camera
+                // pauses its video now and then during a print and carries on by itself on the same connection
+                // (Windows, Dec 11: gaps of 4 to 5 s); reconnecting then made it worse, as the printer was still busy
+                // and refused the new connection for a minute. So a Bambu camera gets 30 s, like the Mac, which waits.
+                if (now - since > std::chrono::seconds(self->m_k2 ? 8 : 30)) {
                     self->fail("The camera stopped sending pictures.", true);
                     return;
                 }
