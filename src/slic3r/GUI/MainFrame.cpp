@@ -3089,7 +3089,8 @@ void MainFrame::on_sys_color_changed()
 #ifndef __APPLE__
     // printed: the strip above the bar follows dark or light too.
     if (m_topbar != nullptr) {
-        m_topbar->Rescale();
+        m_topbar->Rescale(); // Realize() shrinks the strip to its tools: the frame stretches it back across
+        Layout();
         m_topbar->Refresh();
     }
 #endif
