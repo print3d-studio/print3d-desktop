@@ -2953,6 +2953,7 @@ void GUI_App::init_single_instance_checker(const std::string &name, const std::s
 }
 
 #ifdef _WIN32
+#include "dev-utils/BaseException.h"
 // printed: a line in the log for the crashes Windows ends at once (no crash report is written for those): which
 // fault, in which file and where in it, and for a C++ exception nobody caught, what it said.
 static LONG CALLBACK printed_crash_note(PEXCEPTION_POINTERS info)
@@ -2974,6 +2975,10 @@ static LONG CALLBACK printed_crash_note(PEXCEPTION_POINTERS info)
                              << (reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)) << std::dec << " thread "
                              << GetCurrentThreadId();
     boost::log::core::get()->flush();
+    // A heap found broken or a security check fails without reaching the crash report's own handler: write the
+    // report (with the call stack) from here.
+    if (code == 0xC0000374 || code == 0xC0000409)
+        CBaseException::UnhandledExceptionFilter(info);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
