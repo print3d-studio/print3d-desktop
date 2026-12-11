@@ -593,6 +593,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
 #ifdef __APPLE__
         if (wxGetApp().mainframe != nullptr)
             main_window = (void*) wxGetApp().mainframe->MacGetTopLevelWindowRef();
+#elif defined(_WIN32)
+        if (wxGetApp().mainframe != nullptr)
+            main_window = (void*) wxGetApp().mainframe->GetHWND();
 #endif
         const std::string jpeg = printed_window_jpeg(main_window);
         if (jpeg.empty())

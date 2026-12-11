@@ -3,6 +3,9 @@
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#include <wincred.h>
 #endif
 
 namespace Slic3r {
@@ -71,6 +74,51 @@ void printed_secret_forget(const std::string& name)
     CFMutableDictionaryRef q = query_for(name);
     SecItemDelete(q);
     CFRelease(q);
+}
+#elif defined(_WIN32)
+// Windows Credential Manager, one generic credential per secret, readable only by this Windows user.
+namespace {
+
+std::wstring target_for(const std::string& name)
+{
+    const std::string utf8 = "studio.print3d.desktop/" + name;
+    const int         n    = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+    std::wstring      out(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), out.data(), n);
+    return out;
+}
+
+} // namespace
+
+bool printed_secret_set(const std::string& name, const std::string& value)
+{
+    std::wstring target = target_for(name);
+    CREDENTIALW  cred{};
+    cred.Type               = CRED_TYPE_GENERIC;
+    cred.TargetName         = target.data();
+    cred.CredentialBlobSize = static_cast<DWORD>(value.size());
+    cred.CredentialBlob     = reinterpret_cast<LPBYTE>(const_cast<char*>(value.data()));
+    cred.Persist            = CRED_PERSIST_LOCAL_MACHINE;
+    wchar_t user[]          = L"PRINT3D";
+    cred.UserName           = user;
+    return CredWriteW(&cred, 0) != FALSE;
+}
+
+bool printed_secret_get(const std::string& name, std::string& value)
+{
+    const std::wstring target = target_for(name);
+    PCREDENTIALW       cred   = nullptr;
+    if (CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, &cred) == FALSE || cred == nullptr)
+        return false;
+    value.assign(reinterpret_cast<const char*>(cred->CredentialBlob), cred->CredentialBlobSize);
+    CredFree(cred);
+    return true;
+}
+
+void printed_secret_forget(const std::string& name)
+{
+    const std::wstring target = target_for(name);
+    CredDeleteW(target.c_str(), CRED_TYPE_GENERIC, 0);
 }
 #else
 bool printed_secret_set(const std::string&, const std::string&) { return false; }

@@ -1096,6 +1096,8 @@ elseif (WIN32)
     endif ()
     target_link_libraries(libslic3r_gui ${LIBAVFORMAT_LIBRARY} ${LIBAVCODEC_LIBRARY} ${LIBSWSCALE_LIBRARY} ${LIBAVUTIL_LIBRARY})
     target_include_directories(libslic3r_gui SYSTEM PRIVATE ${CMAKE_PREFIX_PATH}/include)
+    # PRINT3D: the Credential Manager (PrintedKeychain) and the trusted roots (PrintedRelay), the window picture (PrintedWindowShot).
+    target_link_libraries(libslic3r_gui crypt32 advapi32 gdi32 user32)
 else ()
     pkg_check_modules(LIBAV REQUIRED IMPORTED_TARGET
         libavformat

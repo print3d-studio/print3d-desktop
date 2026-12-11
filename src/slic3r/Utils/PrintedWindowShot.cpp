@@ -7,6 +7,10 @@
 #include <unistd.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#include <wx/image.h>
+#include <wx/mstream.h>
 #endif
 
 namespace Slic3r {
@@ -74,6 +78,63 @@ std::string printed_window_jpeg(void* main_window)
     if (data != nullptr)
         CFRelease(data);
     CGImageRelease(image);
+    return out;
+}
+#elif defined(_WIN32)
+std::string printed_window_jpeg(void* main_window)
+{
+    std::string out;
+    HWND        hwnd = static_cast<HWND>(main_window);
+    if (hwnd == nullptr || !IsWindowVisible(hwnd) || IsIconic(hwnd))
+        return out;
+    RECT rc;
+    if (!GetClientRect(hwnd, &rc))
+        return out;
+    const int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    if (w < 200 || h < 150)
+        return out;
+    HDC     screen = GetDC(nullptr);
+    HDC     mem    = CreateCompatibleDC(screen);
+    HBITMAP bmp    = CreateCompatibleBitmap(screen, w, h);
+    HGDIOBJ old    = SelectObject(mem, bmp);
+    // PW_RENDERFULLCONTENT (2): also the parts drawn by the GPU, the 3D view and the web pages.
+    const bool drawn = PrintWindow(hwnd, mem, PW_CLIENTONLY | 2) != FALSE;
+    SelectObject(mem, old);
+    if (drawn) {
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize        = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth       = w;
+        bi.bmiHeader.biHeight      = -h; // top row first
+        bi.bmiHeader.biPlanes      = 1;
+        bi.bmiHeader.biBitCount    = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        std::string bgra(static_cast<size_t>(w) * h * 4, '\0');
+        if (GetDIBits(mem, bmp, 0, h, bgra.data(), &bi, DIB_RGB_COLORS) == h) {
+            wxImage img(w, h, false);
+            unsigned char* rgb = img.GetData();
+            for (size_t i = 0, n = static_cast<size_t>(w) * h; i < n; ++i) {
+                rgb[i * 3]     = static_cast<unsigned char>(bgra[i * 4 + 2]);
+                rgb[i * 3 + 1] = static_cast<unsigned char>(bgra[i * 4 + 1]);
+                rgb[i * 3 + 2] = static_cast<unsigned char>(bgra[i * 4]);
+            }
+            // One pixel per point, like the Mac: a scaled display is brought back to 100%.
+            const UINT dpi = GetDpiForWindow(hwnd);
+            if (dpi > 96) {
+                const int sw = w * 96 / static_cast<int>(dpi), sh = h * 96 / static_cast<int>(dpi);
+                if (sw > 0 && sh > 0)
+                    img.Rescale(sw, sh, wxIMAGE_QUALITY_HIGH);
+            }
+            img.SetOption(wxIMAGE_OPTION_QUALITY, 72);
+            wxMemoryOutputStream jpeg;
+            if (img.SaveFile(jpeg, wxBITMAP_TYPE_JPEG)) {
+                out.resize(static_cast<size_t>(jpeg.GetLength()));
+                jpeg.CopyTo(out.data(), out.size());
+            }
+        }
+    }
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
     return out;
 }
 #else

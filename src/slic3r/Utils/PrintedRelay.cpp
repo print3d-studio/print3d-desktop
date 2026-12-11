@@ -1,5 +1,14 @@
 #include "PrintedRelay.hpp"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN // asio brings its own winsock2.h; the full windows.h would bring the old winsock.h first
+#endif
+// Before any OpenSSL header: wincrypt.h names some of OpenSSL's types too, and OpenSSL undoes that only when it comes second.
+#include <windows.h>
+#include <wincrypt.h>
+#endif
+
 #include <boost/asio/bind_executor.hpp>
 #include <boost/asio/connect.hpp>
 #include <boost/asio/io_context.hpp>
@@ -23,6 +32,7 @@
 #include <nlohmann/json.hpp>
 
 #include <openssl/ssl.h>
+#include <openssl/x509.h>
 
 #include <algorithm>
 #include <atomic>
@@ -355,6 +365,20 @@ private:
 #if defined(__APPLE__)
                     // The app's own OpenSSL knows no authorities on a Mac; the system keeps a list here.
                     tls.load_verify_file("/etc/ssl/cert.pem", ignored);
+#elif defined(_WIN32)
+                    // Nor on Windows: the authorities Windows trusts are read from its own store.
+                    if (HCERTSTORE roots = CertOpenSystemStoreW(0, L"ROOT")) {
+                        X509_STORE*    store = SSL_CTX_get_cert_store(tls.native_handle());
+                        PCCERT_CONTEXT c     = nullptr;
+                        while ((c = CertEnumCertificatesInStore(roots, c)) != nullptr) {
+                            const unsigned char* der = c->pbCertEncoded;
+                            if (X509* x = d2i_X509(nullptr, &der, static_cast<long>(c->cbCertEncoded))) {
+                                X509_STORE_add_cert(store, x);
+                                X509_free(x);
+                            }
+                        }
+                        CertCloseStore(roots, 0);
+                    }
 #endif
                     auto session = std::make_shared<Session<Secure>>(io, Secure(*io, tls), address, key, callbacks, ended);
                     run(io, session);
