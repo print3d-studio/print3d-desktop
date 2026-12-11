@@ -620,7 +620,9 @@
     out.mapping = (p.mapping || []).filter(function (m) { return Number.isInteger(m) && m !== 65535; });
     out.price_per_kg = settings.price_per_kg;
     out.has_farmloop = !!settings.farmloop;
-    out.printer_name = !settings.name || settings.name === "My printer" ? "My Printer" : settings.name;
+    // Never renamed: called after its model ("My X2D"), so two printers can be told apart (as PrintedHub does).
+    var pinf = root.P3DBridge ? root.P3DBridge.info() : null, pmod = pinf && (root.P3D_MODELS || {})[pinf.model];
+    out.printer_name = settings.name && settings.name !== "My printer" && settings.name !== "My Printer" ? settings.name : pmod ? "My " + pmod.name : "My Printer";
     out.hide_ludicrous = !!settings.hide_ludicrous;
     out.jobfile = null;
     // What the print running now will take and cost, when it was sent from PRINT3D (the phone's Home page shows it).

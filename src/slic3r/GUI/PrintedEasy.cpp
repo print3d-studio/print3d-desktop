@@ -243,12 +243,23 @@ namespace {
 BedType plate_before_switch = btDefault;
 }
 
+// Each printer keeps the build plate last used with it (Ian has a textured plate on the X2D and a smooth one on the K2),
+// saved by the slicer's printer model.
+static std::string printer_model_now()
+{
+    const Preset& printer = wxGetApp().preset_bundle->printers.get_edited_preset();
+    const auto*   model   = printer.config.option<ConfigOptionString>("printer_model");
+    return model != nullptr ? model->value : std::string();
+}
+
 void printed_easy_before_switch()
 {
     plate_before_switch = btDefault;
     if (Plater* p = plater(); p != nullptr)
         if (PartPlate* current = p->get_partplate_list().get_curr_plate(); current != nullptr)
             plate_before_switch = current->get_bed_type(true);
+    if (const std::string model = printer_model_now(); !model.empty() && plate_before_switch != btDefault && *plate_name(plate_before_switch) != 0)
+        wxGetApp().app_config->set("printed_plate_" + model, plate_name(plate_before_switch));
     if (!printed_easy_on())
         return;
     Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
@@ -260,8 +271,12 @@ void printed_easy_before_switch()
 }
 
 void printed_easy_after_switch(bool keep_quality)
-{    // Put the build plate back if the switch moved it (and the new printer takes that plate).
-    if (!keep_quality && plate_before_switch != btDefault && *plate_name(plate_before_switch) != 0)
+{   // The new printer gets the plate last used with it; one never used before keeps the plate chosen before the switch
+    // (if it takes it).
+    const std::string kept = keep_quality ? std::string() : wxGetApp().app_config->get("printed_plate_" + printer_model_now());
+    if (!kept.empty())
+        printed_set_build_plate(kept);
+    else if (!keep_quality && plate_before_switch != btDefault && *plate_name(plate_before_switch) != 0)
         if (Plater* p = plater(); p != nullptr)
             if (PartPlate* current = p->get_partplate_list().get_curr_plate(); current != nullptr && current->get_bed_type(true) != plate_before_switch)
                 printed_set_build_plate(plate_name(plate_before_switch));

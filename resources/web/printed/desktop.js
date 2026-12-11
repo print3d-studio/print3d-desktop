@@ -43,11 +43,12 @@
     var pct = Math.max(0, Math.min(100, Math.round(s.percent || 0)));
     set("p3-now-pct", String(pct));
     document.getElementById("p3-now-bar").style.width = pct + "%";
-    var left = typeof s.remaining_min === "number" ? s.remaining_min : null;
-    set("p3-now-left", left == null ? "" : mins(left));
+    // A printer that is still heating or levelling reports 0 minutes left: not known yet, not finished.
+    var left = typeof s.remaining_min === "number" && (s.remaining_min > 0 || fin) ? s.remaining_min : null;
+    set("p3-now-left", left == null ? "-" : mins(left));
     set("p3-now-layer", s.total_layers ? s.layer + " / " + s.total_layers : "");
     if (fin) { set("p3-now-left", "0m"); set("p3-now-done", s.done_at ? new Date(s.done_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "-"); if (!s.total_layers) set("p3-now-layer", "-"); }
-    else set("p3-now-done", left == null ? "" : new Date(Date.now() + left * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    else set("p3-now-done", left == null ? "-" : new Date(Date.now() + left * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
   }
 
   // ---------- filament box ----------

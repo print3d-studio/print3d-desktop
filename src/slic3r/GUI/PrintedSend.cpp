@@ -272,7 +272,7 @@ json printed_plate_json(Plater* plater)
             if (object != nullptr && !object->name.empty()) {
                 const fs::path  called(object->name);
                 const std::string ext = boost::algorithm::to_lower_copy(called.extension().string());
-                name = std::set<std::string>{".stl", ".obj", ".step", ".stp", ".3mf", ".amf", ".svg"}.count(ext) ? called.stem().string() : object->name;
+                name = std::set<std::string>{".stl", ".obj", ".step", ".stp", ".3mf", ".amf", ".svg", ".drc", ".ply"}.count(ext) ? called.stem().string() : object->name;
                 break;
             }
     const auto*              pm_opt = cfg.option<ConfigOptionString>("printer_model");

@@ -339,12 +339,27 @@ void PrintedHub::watch_camera()
 
 // ---- more than one printer: one is live, the others are parked -------------------------
 
+// A printer that was never renamed is called after its model ("My X2D", "My K2"), so two of them can be told apart.
+static std::string printed_default_name(const std::string& name, const std::string& model)
+{
+    if (!name.empty() && name != "My printer" && name != "My Printer")
+        return name;
+    const PrintedModel* m = printed_model(model);
+    if (m == nullptr)
+        return "My Printer";
+    std::string short_name = m->name;
+    for (const char* brand : {"Bambu Lab ", "Creality "})
+        if (short_name.rfind(brand, 0) == 0)
+            short_name.erase(0, std::char_traits<char>::length(brand));
+    return "My " + short_name;
+}
+
 std::string PrintedHub::printer_name() const
 {
     const auto store = m_data.find("store");
     const json settings = store != m_data.end() ? json::parse(text_of(*store, "settings"), nullptr, false) : json();
     const std::string name = settings.is_object() ? text_of(settings, "name") : std::string();
-    return name.empty() || name == "My printer" ? std::string("My Printer") : name;
+    return printed_default_name(name, text_of(m_data, "model"));
 }
 
 // Sets the live printer aside with everything that is its own, leaving no live printer.
@@ -534,7 +549,7 @@ json PrintedHub::saved_printers(bool with_host) const
     if (configured())
         out.push_back({{"id", text_of(m_data, "id")}, {"name", printer_name()}, {"model", text_of(m_data, "model")}, {"live", true}});
     for (const json& other : others_json())
-        out.push_back({{"id", text_of(other, "id")}, {"name", text_of(other, "name").empty() ? std::string("My Printer") : text_of(other, "name")},
+        out.push_back({{"id", text_of(other, "id")}, {"name", printed_default_name(text_of(other, "name"), text_of(other, "model"))},
                        {"model", text_of(other, "model")}, {"live", false}});
     // For the owner's paired phone, which then needs no address typed. Never an access code or a serial number.
     if (with_host) {
@@ -579,7 +594,8 @@ json PrintedHub::others_json() const
     if (parked == m_data.end() || !parked->is_array())
         return out;
     for (const json& other : *parked) {
-        json row = {{"id", text_of(other, "id")}, {"name", text_of(other, "name")}, {"model", text_of(other, "model")}, {"host", text_of(other, "host")}};
+        json row = {{"id", text_of(other, "id")}, {"name", printed_default_name(text_of(other, "name"), text_of(other, "model"))},
+                    {"model", text_of(other, "model")}, {"host", text_of(other, "host")}};
         // Its hours and prints as they stood when it was last the live printer.
         const auto store = other.find("store");
         const json stats = store != other.end() && store->is_object() ? json::parse(text_of(*store, "stats"), nullptr, false) : json();
