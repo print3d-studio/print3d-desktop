@@ -570,7 +570,9 @@
     // Straight after the first-run setup the slicer is already on the printer picked there: start from it.
     var inf = window.P3DBridge.info() || {}, pre = window.P3D_MODELS[inf.prepare_model];
     if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; }
-    if (inf.prepare_model !== undefined) guessed = true;
+    // Only a real printer settles the guess: on Windows this page is built while the slicer is still on
+    // its blank default (prepare_model ""), before the first-run setup has picked one.
+    if (inf.prepare_model) guessed = true;
     if (model && !pickOnly && window.P3D_MODELS[model]) maker = window.P3D_MODELS[model].maker;
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
