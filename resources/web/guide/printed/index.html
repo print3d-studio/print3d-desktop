@@ -11,7 +11,9 @@
 :root{--bg:var(--bg-050607);--tx:var(--tx-f4f5f5);--mu:var(--tx-a3a9ad);--gr:var(--tx-5be38a);--hl:var(--bd-w-100);--hl2:var(--bd-w-140)}
 html,body{height:100%;overflow:hidden;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 body{background-image:radial-gradient(1100px 640px at 50% -12%,var(--gl-w-075),transparent 70%),radial-gradient(700px 500px at 60% 55%,var(--gl-5be38a-070),transparent 70%),radial-gradient(600px 420px at 100% 100%,var(--gl-ff8a3d-050),transparent 70%),var(--page)}
-.stage{position:absolute;inset:0;display:none;align-items:center;justify-content:center}
+.stage{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;padding:64px 24px 40px}
+/* The step sits below the bars and Back, centred when there is room and scrolling when the window is short. */
+.stage>.box{margin:auto}
 .stage.on{display:flex}
 .bars{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
 .bars i{width:44px;height:3px;border-radius:9px;background:var(--tk-w-120)}.bars i.on{background:var(--bg-5be38a)}
