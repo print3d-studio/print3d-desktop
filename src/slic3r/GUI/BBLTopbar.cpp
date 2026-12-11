@@ -8,6 +8,7 @@
 #include <wx/dc.h>
 #include <wx/aui/auibar.h>
 #include "slic3r/GUI/Widgets/StateColor.hpp"
+#include "slic3r/GUI/PrintedTheme.hpp"
 #include <wx/settings.h>
 #include "slic3r/GUI/Widgets/Label.hpp"
 #include <wx/image.h>
@@ -56,6 +57,13 @@ enum CUSTOM_ID
     ID_AMS_NOTEBOOK,
 };
 
+// printed: the strip above PRINT3D's own bar on Windows and Linux (on the Mac the system draws it). Dark or light with
+// the rest of the app; buttons under the pointer or pressed are PRINT3D's gray, not the engine's green.
+static wxColour p3d_strip_bg() { return Slic3r::GUI::printed_pick(wxColour(38, 46, 48), wxColour(227, 226, 231)); }
+static wxColour p3d_strip_text() { return Slic3r::GUI::printed_pick(*wxWHITE, wxColour(21, 23, 26)); }
+static wxColour p3d_strip_hover() { return Slic3r::GUI::printed_pick(wxColour(56, 64, 67), wxColour(249, 248, 251)); }
+static wxColour p3d_strip_down() { return Slic3r::GUI::printed_pick(wxColour(70, 78, 81), wxColour(255, 255, 255)); }
+
 CenteredTitle::CenteredTitle(wxWindow* parent)
     : wxControl()
 {
@@ -63,10 +71,10 @@ CenteredTitle::CenteredTitle(wxWindow* parent)
     Create(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
     Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
         wxBufferedPaintDC dc(this);
-        dc.SetBackground(wxBrush(wxColour(38, 46, 48)));
+        dc.SetBackground(wxBrush(p3d_strip_bg()));
         dc.Clear();
 
-        dc.SetTextForeground(*wxWHITE);
+        dc.SetTextForeground(p3d_strip_text());
 
         wxFontMetrics fm = dc.GetFontMetrics();
         int textHeight = fm.ascent + fm.descent;
@@ -119,7 +127,8 @@ public:
 
 void BBLTopbarArt::DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect)
 {
-    dc.SetBrush(wxBrush(wxColour(38, 46, 48)));
+    dc.SetPen(wxPen(p3d_strip_bg()));
+    dc.SetBrush(wxBrush(p3d_strip_bg()));
     wxRect clipRect = rect;
     clipRect.y -= 8;
     clipRect.height += 8;
@@ -181,28 +190,14 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
     {
         if (item.GetState() & wxAUI_BUTTON_STATE_PRESSED)
         {
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#22A35C"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#22A35C"))); // ORCA
+            dc.SetPen(wxPen(p3d_strip_down()));
+            dc.SetBrush(wxBrush(p3d_strip_down()));
             dc.DrawRectangle(rect);
         }
-        else if ((item.GetState() & wxAUI_BUTTON_STATE_HOVER) || item.IsSticky())
+        else if ((item.GetState() & wxAUI_BUTTON_STATE_HOVER) || item.IsSticky() || (item.GetState() & wxAUI_BUTTON_STATE_CHECKED))
         {
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#22A35C"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#22A35C"))); // ORCA
-
-            // draw an even lighter background for checked item hovers (since
-            // the hover background is the same color as the check background)
-            if (item.GetState() & wxAUI_BUTTON_STATE_CHECKED)
-                dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#22A35C"))); // ORCA
-
-            dc.DrawRectangle(rect);
-        }
-        else if (item.GetState() & wxAUI_BUTTON_STATE_CHECKED)
-        {
-            // it's important to put this code in an else statement after the
-            // hover, otherwise hovers won't draw properly for checked items
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#22A35C"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#22A35C"))); // ORCA
+            dc.SetPen(wxPen(p3d_strip_hover()));
+            dc.SetBrush(wxBrush(p3d_strip_hover()));
             dc.DrawRectangle(rect);
         }
     }
@@ -211,14 +206,10 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
         dc.DrawBitmap(bmp, bmpX, bmpY, true);
 
     // set the item's text color based on if it is disabled
-#ifdef __WINDOWS__
-    dc.SetTextForeground(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT));
-#else
-    dc.SetTextForeground(*wxWHITE);
-#endif
+    dc.SetTextForeground(p3d_strip_text());
     if (item.GetState() & wxAUI_BUTTON_STATE_DISABLED)
     {
-        dc.SetTextForeground(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+        dc.SetTextForeground(Slic3r::GUI::printed_pick(wxColour(128, 128, 128), wxColour(150, 152, 158)));
     }
 
     if ((m_flags & wxAUI_TB_TEXT) && !item.GetLabel().empty())

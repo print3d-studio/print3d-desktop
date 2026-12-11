@@ -365,6 +365,11 @@ wxBitmap* BitmapCache::load_svg(const std::string &bitmap_name, unsigned target_
             replaces["#6EF09A"] = "#159447";
             replaces["#5BE38A"] = "#159447";
         }
+        // printed: the strip's buttons above the bar on Windows and Linux are drawn white for the dark strip.
+        if (bitmap_name.rfind("topbar_", 0) == 0 || bitmap_name.rfind("calib_sf", 0) == 0) {
+            replaces["#fff"] = "#15171A";
+            replaces["#999"] = "#8C8E94";
+        }
     }
 
     if (strstr(bitmap_name.c_str(), "toggle_on") != NULL && dark_mode) // ORCA only replace color of toggle button

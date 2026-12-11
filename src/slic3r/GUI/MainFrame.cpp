@@ -3086,6 +3086,13 @@ void MainFrame::on_sys_color_changed()
     // BBS
     m_tabpanel->Rescale();
     m_param_panel->msw_rescale();
+#ifndef __APPLE__
+    // printed: the strip above the bar follows dark or light too.
+    if (m_topbar != nullptr) {
+        m_topbar->Rescale();
+        m_topbar->Refresh();
+    }
+#endif
 
     // update Plater
     wxGetApp().plater()->sys_color_changed();
