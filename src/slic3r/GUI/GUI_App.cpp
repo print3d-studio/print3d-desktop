@@ -2953,7 +2953,6 @@ void GUI_App::init_single_instance_checker(const std::string &name, const std::s
 }
 
 #ifdef _WIN32
-#include "dev-utils/BaseException.h"
 // printed: a line in the log for the crashes Windows ends at once (no crash report is written for those): which
 // fault, in which file and where in it, and for a C++ exception nobody caught, what it said.
 static LONG CALLBACK printed_crash_note(PEXCEPTION_POINTERS info)
