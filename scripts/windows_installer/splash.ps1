@@ -1,6 +1,6 @@
 # PRINT3D installer splash: a borderless dark window with the PRINT3D mark and a moving bar,
-# shown while the installer copies files. It closes once the installer deletes the flag file
-# (or after 10 minutes). The installer runs it hidden; if it fails, the install still runs.
+# shown while the installer copies files. Once the installer deletes the flag file it stays up
+# until PRINT3D's window is showing (at most 90 s more; 10 minutes in all). The installer runs it hidden; if it fails, the install still runs.
 param([string]$Image, [string]$Flag, [string]$Icon)
 
 Add-Type -IgnoreWarnings -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
@@ -19,6 +19,19 @@ public class P3DSplash : Form {
     readonly float s;
     readonly DateTime start = DateTime.Now;
     readonly Timer timer = new Timer();
+    DateTime released = DateTime.MinValue;
+    DateTime lastLook = DateTime.MinValue;
+
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+
+    static bool AppShowing() {
+        foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName("PRINT3D")) {
+            try { if (p.MainWindowHandle != IntPtr.Zero && IsWindowVisible(p.MainWindowHandle)) return true; } catch { }
+        }
+        return false;
+    }
+
+    void Done() { timer.Stop(); Close(); }
     RectangleF track;
 
     public static void Run(string image, string flag, string icon) {
@@ -41,8 +54,14 @@ public class P3DSplash : Form {
         track = new RectangleF(200 * s, 274 * s, 120 * s, 4 * s);
         timer.Interval = 16;
         timer.Tick += delegate {
-            if (!File.Exists(flag) || (DateTime.Now - start).TotalMinutes > 10) { timer.Stop(); Close(); return; }
             Invalidate(Rectangle.Inflate(Rectangle.Round(track), 2, 2));
+            if ((DateTime.Now - start).TotalMinutes > 10) { Done(); return; }
+            if (File.Exists(flag)) return;
+            // Installed: stay up until PRINT3D's own window is on screen (at most 90 s more).
+            if (released == DateTime.MinValue) released = DateTime.Now;
+            if ((DateTime.Now - lastLook).TotalMilliseconds < 250) return;
+            lastLook = DateTime.Now;
+            if (AppShowing() || (DateTime.Now - released).TotalSeconds > 90) Done();
         };
         timer.Start();
     }

@@ -102,10 +102,9 @@ Section
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" $0
 
-  ; Open PRINT3D, then let the splash go once it is on its way.
+  ; Open PRINT3D. The splash stays up until PRINT3D's window shows (splash.ps1).
   SetOutPath "$INSTDIR"
   Exec '"$INSTDIR\PRINT3D.exe"'
-  Sleep 2000
   Delete "$PLUGINSDIR\installing"
   Sleep 300
 SectionEnd
