@@ -317,6 +317,7 @@ static wxString printed_theme_script() { return wxString("window.P3D_THEME='") +
 
 wxWebView* WebView::CreateWebView(wxWindow * parent, wxString const & url)
 {
+    BOOST_LOG_TRIVIAL(info) << "printed: making a web view for " << url.utf8_string().substr(0, url.utf8_string().find('?'));
 #if wxUSE_WEBVIEW_EDGE
     // Check if a fixed version of edge is present in
     // $executable_path/edge_fixed and use it

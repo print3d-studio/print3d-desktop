@@ -2951,11 +2951,12 @@ void GUI_App::init_single_instance_checker(const std::string &name, const std::s
 static LONG CALLBACK printed_crash_note(PEXCEPTION_POINTERS info)
 {
     const DWORD code = info->ExceptionRecord->ExceptionCode;
-    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_STACK_OVERFLOW && code != 0xC0000409 /* fast fail */ &&
-        code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_INT_DIVIDE_BY_ZERO)
+    // Errors only (0xC...), and the first few: a crash, a heap found broken, a security check. Not C++ exceptions,
+    // which are caught where they are thrown.
+    if ((code & 0xC0000000) != 0xC0000000 || code == 0xE06D7363)
         return EXCEPTION_CONTINUE_SEARCH;
-    static LONG once = 0;
-    if (InterlockedExchange(&once, 1) != 0)
+    static LONG seen = 0;
+    if (InterlockedIncrement(&seen) > 5)
         return EXCEPTION_CONTINUE_SEARCH;
     const void* at     = info->ExceptionRecord->ExceptionAddress;
     HMODULE     module = nullptr;
@@ -2990,6 +2991,7 @@ bool GUI_App::OnInit()
 #ifdef _WIN32
     AddVectoredExceptionHandler(1, printed_crash_note);
     std::set_terminate(printed_terminate_note);
+    std::atexit([] { BOOST_LOG_TRIVIAL(warning) << "printed: the app is exiting (exit called)"; });
 #endif
     try {
         return on_init_inner();
