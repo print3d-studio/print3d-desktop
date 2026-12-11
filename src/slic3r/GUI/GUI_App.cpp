@@ -2613,6 +2613,13 @@ GUI_App::~GUI_App()
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__<< boost::format(": exit");
     shutdown_console_logging();
+#ifdef _WIN32
+    // printed: everything is saved and shut down by now. On Windows the last of the teardown (members of this app,
+    // libraries unloading) ends in a heap corruption that Windows reports as a crash (seen Dec 10, after the
+    // embedded Python is finalized). Windows frees the memory itself when the process ends, so end it here.
+    boost::log::core::get()->flush();
+    TerminateProcess(GetCurrentProcess(), 0);
+#endif
 }
 
 bool GUI_App::is_blocking_printing(MachineObject *obj_)
