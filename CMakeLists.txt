@@ -1412,7 +1412,7 @@ set(CPACK_CREATE_DESKTOP_LINKS "PRINT3D")
 # shows the PRINT3D splash while it copies, then opens PRINT3D. LICENSE.txt still ships in the
 # install folder (install() above).
 set (CPACK_P3D_INSTALLER_FILES "${CMAKE_SOURCE_DIR}/scripts/windows_installer")
-set (CPACK_P3D_ICON "${CMAKE_SOURCE_DIR}/resources/images/OrcaSlicer.ico")
+set (CPACK_P3D_IMAGES "${CMAKE_SOURCE_DIR}/resources/images")
 
 # CI release builds Authenticode-sign the installer as makensis builds it: the payload before it is
 # compressed, the uninstaller the installer writes, and the installer itself. Only a configure run

@@ -10,7 +10,9 @@ Unicode true
 
 !define INST_DIR "@CPACK_TEMPORARY_DIRECTORY@"
 !define P3D_FILES "@CPACK_P3D_INSTALLER_FILES@"
-!define P3D_ICON "@CPACK_P3D_ICON@"
+!define P3D_IMAGES "@CPACK_P3D_IMAGES@"
+; File splits folder and name at the last backslash, so each name below follows a backslash.
+!define P3D_ICON "${P3D_IMAGES}\OrcaSlicer.ico"
 !define VERSION "@CPACK_PACKAGE_VERSION@"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PRINT3D"
 
@@ -50,8 +52,8 @@ Section
   InitPluginsDir
 
   ; The splash: a small PowerShell window that stays up until the flag file is gone.
-  File "/oname=$PLUGINSDIR\splash.png" "${P3D_FILES}/splash.png"
-  File "/oname=$PLUGINSDIR\splash.ps1" "${P3D_FILES}/splash.ps1"
+  File "/oname=$PLUGINSDIR\splash.png" "${P3D_FILES}\splash.png"
+  File "/oname=$PLUGINSDIR\splash.ps1" "${P3D_FILES}\splash.ps1"
   File "/oname=$PLUGINSDIR\print3d.ico" "${P3D_ICON}"
   FileOpen $0 "$PLUGINSDIR\installing" w
   FileClose $0
