@@ -981,10 +981,10 @@ private:
                 continue;
             m_stat_encode_us += std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count();
             ++m_stat_shown;
-            if (k2) // the line of pictures belongs to the camera's own thread
-                asio::post(m_io, [self = shared_from_this(), jpeg = std::move(jpeg)]() mutable { self->pace(std::move(jpeg)); });
-            else
-                publish(std::move(jpeg));
+            // Every camera's pictures go through the short line that sends them on at an even pace: over Wi-Fi they
+            // arrive in clumps, and shown as they come they stutter. The line belongs to the camera's own thread.
+            (void) k2;
+            asio::post(m_io, [self = shared_from_this(), jpeg = std::move(jpeg)]() mutable { self->pace(std::move(jpeg)); });
         }
     }
 
@@ -1064,7 +1064,9 @@ private:
         while (avcodec_receive_frame(m_codec, m_frame) == 0) {
             ++m_stat_in;
             const auto now    = Clock::now();
-            const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(60); // a K2 sends about fifteen a second, in clumps
+            // Up to about thirty a second: a picture takes a few milliseconds here (measured on Windows, Dec 10: 2 ms to
+            // decode, 6 ms to make the JPEG), and fifteen a second looked jerky.
+            const bool wanted = m_k2 || now - m_last_encode >= std::chrono::milliseconds(28);
             if (wanted) {
                 m_last_encode = now;
                 {
