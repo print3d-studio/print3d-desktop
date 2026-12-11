@@ -803,18 +803,11 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
                 printed_other   = j["data"].value("printed_ai_other", false);
             }
 
+            // Opened once setup's choice is applied (run()): opened now, the Printer page showed
+            // Who Made Your Printer for the ~15 s it takes, before it knew the printer picked here.
+            m_printed_connect = printed_connect;
+            m_printed_ai      = printed_ai || printed_other;
             this->EndModal(wxID_OK);
-
-            if (printed_connect || printed_ai || printed_other)
-                GUI::wxGetApp().CallAfter([printed_connect] {
-                    // The printer comes first; without one to connect, Settings > Your AI, where
-                    // an AI is connected (the plan is started there).
-                    if (GUI::wxGetApp().mainframe == nullptr)
-                        return;
-                    GUI::wxGetApp().mainframe->select_tab(wxString(printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
-                    if (!printed_connect)
-                        PrintedHub::get().action("settings_ai");
-                });
 
             if (InstallNetplugin)
                 GUI::wxGetApp().CallAfter([] { GUI::wxGetApp().ShowDownNetPluginDlg(); });
@@ -1291,9 +1284,16 @@ bool GuideFrame::run()
         // BBS
         //app.obj_manipul()->update_ui_from_settings();
         BOOST_LOG_TRIVIAL(info) << "GuideFrame applied";
-        // printed: the pages were built (and may have reloaded while this was applied) before the
-        // printer picked in setup was in place: send it now, so Connect Your Printer starts from it.
+        // printed: the pages were built before the printer picked in setup was in place: send it
+        // now, then open the page setup asked for, so Connect Your Printer starts from that printer.
         PrintedHub::get().prepare_changed();
+        if ((m_printed_connect || m_printed_ai) && app.mainframe != nullptr) {
+            // The printer comes first; without one to connect, Settings > Your AI, where an AI is
+            // connected (the plan is started there).
+            app.mainframe->select_tab(wxString(m_printed_connect ? TAB_ID_PRINTED_PRINTER : TAB_ID_PRINTED_SETTINGS));
+            if (!m_printed_connect)
+                PrintedHub::get().action("settings_ai");
+        }
         this->Close();
         return true;
     } else if (result == wxID_CANCEL) {

@@ -160,6 +160,10 @@ private:
     std::string m_Region;
 
     bool InstallNetplugin;
+    // printed: what setup's last step asked for (open the Printer page to connect, or Settings > Your
+    // AI), carried out once setup's choice is applied, not before (run()).
+    bool m_printed_connect = false;
+    bool m_printed_ai      = false;
     bool network_plugin_ready {false};
 
     json m_ProfileJson;
