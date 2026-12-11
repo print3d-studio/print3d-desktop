@@ -8619,6 +8619,11 @@ extern "C" {
         for (size_t i = 0; i < argc; ++ i)
             argv_ptrs[i] = argv_narrow[i].data();
 
+        // printed: started by an AI app as its connector, not as the app (see PrintedMcp.hpp). Windows comes in here,
+        // not through main() below.
+        if (argc > 1 && std::strcmp(argv_ptrs[1], "--printed-mcp") == 0)
+            return Slic3r::printed_mcp_main();
+
 //BBS: register default exception handler
 #if BBL_RELEASE_TO_PUBLIC
         SET_DEFULTER_HANDLER();

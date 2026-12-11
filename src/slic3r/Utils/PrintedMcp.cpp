@@ -13,6 +13,11 @@
 #include <nlohmann/json.hpp>
 
 #include <atomic>
+#include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <chrono>
 #include <cstdlib>
 #include <exception>
@@ -212,6 +217,11 @@ void send(const json& message)
 
 int printed_mcp_main()
 {
+#ifdef _WIN32
+    // The AI app reads one JSON message per line: no "\r" added to each line on Windows.
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     std::ios::sync_with_stdio(false);
     // A newer printed writes a new list of tools: tell the AI app to read it again.
     std::atomic<bool> ready{false};
