@@ -503,7 +503,7 @@
       '<div class="hero">CONNECT YOUR PRINTER</div>' +
       '<div class="mk" id="p3-makers"><div role="button" tabindex="0" class="tile" data-maker="bambu">' + (pics.x2d || "") + '<span>Bambu Lab</span></div>' +
       '<div role="button" tabindex="0" class="tile" data-maker="creality">' + (pics.k2 || "") + '<span>Creality</span></div></div>' +
-      '<div class="more" id="p3-more">More brands coming soon.</div>' +
+      '<div class="more" id="p3-more">More Brands Coming Soon</div>' +
       '<div id="p3-rest">' +
       '<div class="pick" id="p3-tl">Which printer is it?</div><div id="p3-tiles">' + list("bambu") + list("creality") + '</div>' +
       '<div class="hs"><b>1</b><span id="p3-s1"></span></div>' +
