@@ -501,8 +501,12 @@ void PrintedApi::start()
                                 }
                                 empty = 0;
                                 seen  = f.number;
-                                if (!write("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + std::to_string(f.jpeg->size()) + "\r\n\r\n") ||
-                                    !write(*f.jpeg) || !write("\r\n"))
+                                // One write per picture: its header, the picture and the line after it.
+                                std::string part = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + std::to_string(f.jpeg->size()) + "\r\n\r\n";
+                                part.reserve(part.size() + f.jpeg->size() + 2);
+                                part += *f.jpeg;
+                                part += "\r\n";
+                                if (!write(part))
                                     return;
                             }
                         });

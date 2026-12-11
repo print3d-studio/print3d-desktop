@@ -932,6 +932,11 @@ private:
         if (h264 == nullptr)
             return false;
         m_codec  = avcodec_alloc_context3(h264);
+        if (m_codec != nullptr) {
+            m_codec->flags |= AV_CODEC_FLAG_LOW_DELAY; // each picture out as soon as it is decoded, none held back
+            m_codec->thread_count = 2;
+            m_codec->thread_type  = FF_THREAD_SLICE; // slice threads add no delay; frame threads would
+        }
         m_frame  = av_frame_alloc();
         m_packet = av_packet_alloc();
         if (m_codec == nullptr || m_frame == nullptr || m_packet == nullptr || avcodec_open2(m_codec, h264, nullptr) < 0) {

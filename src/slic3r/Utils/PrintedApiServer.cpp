@@ -79,6 +79,9 @@ void PrintedApiServer::Impl::serve(tcp::socket socket)
                 const std::string head = allowed ? "HTTP/1.1 200 OK\r\nContent-Type: " + stream_type +
                                                        "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" :
                                                    std::string("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                // Each picture goes out the moment it is written. Without this, Windows holds the end of one
+                // picture back until the page acknowledges the last (up to 200 ms), and the video stutters.
+                socket.set_option(tcp::no_delay(true), ec);
                 boost::asio::write(socket, boost::asio::buffer(head), ec);
                 if (allowed && !ec)
                     stream(stream_path, [&socket](const std::string& piece) {
