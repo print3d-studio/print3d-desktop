@@ -14877,12 +14877,8 @@ void Plater::priv::set_project_name(const wxString& project_name)
     BOOST_LOG_TRIVIAL(trace) << __FUNCTION__ << __LINE__ << " project is:" << project_name;
     m_project_name = project_name;
     //update topbar title
-#ifdef __APPLE__
+    // printed: the window reads PRINT3D, except on Prepare and the sliced view, where it is the project (as on the Mac).
     wxGetApp().mainframe->set_project_title(m_project_name);
-#else
-    wxGetApp().mainframe->SetTitle(m_project_name + " - PRINT3D");
-    wxGetApp().mainframe->topbar()->SetTitle(m_project_name);
-#endif
 }
 
 void Plater::priv::update_title_dirty_status()
@@ -14896,12 +14892,7 @@ void Plater::priv::update_title_dirty_status()
     else
         title = m_project_name;
 
-#ifdef __APPLE__
     wxGetApp().mainframe->set_project_title(title);
-#else
-    wxGetApp().mainframe->SetTitle(title + " - PRINT3D");
-    wxGetApp().mainframe->topbar()->SetTitle(title);
-#endif    
 }
 
 void Plater::priv::set_project_filename(const wxString& filename)

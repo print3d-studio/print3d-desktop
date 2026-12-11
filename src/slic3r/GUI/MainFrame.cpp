@@ -1474,6 +1474,11 @@ void MainFrame::refresh_window_title()
         update_title_colour_after_set_title();
 #endif
     }
+#ifndef __APPLE__
+    // Windows and Linux draw the title in PRINT3D's own top bar.
+    if (m_topbar != nullptr)
+        m_topbar->SetTitle(want);
+#endif
 }
 
 void MainFrame::show_publish_button(bool show)
