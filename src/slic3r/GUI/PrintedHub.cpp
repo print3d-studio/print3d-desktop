@@ -1060,11 +1060,8 @@ void PrintedHub::on_message(const std::string& text)
             }
         }
         else if (what == "checkout")
-            // Billing not open on the relay yet: Pro is turned on for this computer, as before.
-            account.checkout([this] {
-                PrintedApi::get().start_plan(true);
-                account_changed("");
-            });
+            // Billing not open on the relay: nothing is turned on; the page is drawn again.
+            account.checkout([this] { account_changed(""); });
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {

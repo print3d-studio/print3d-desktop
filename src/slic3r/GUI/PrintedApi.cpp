@@ -1208,10 +1208,11 @@ std::string PrintedApi::camera_url() const
 
 bool PrintedApi::plan_allowed() const { return !printed_paid_gate || m_plan_ok.load(); }
 
+// Only ever turns the old stand-in off (Cancel on a computer that had it); Pro comes from the account.
 void PrintedApi::start_plan(bool on)
 {
-    set_flag(PLAN_ON, on);
-    m_plan_ok = on;
+    set_flag(PLAN_ON, false);
+    m_plan_ok = on && PrintedAccount::get().pro();
 }
 
 // GUI thread. Besides reporting, this keeps the connection the user made: when printed's entry
@@ -1234,12 +1235,11 @@ json PrintedApi::ai_status()
         // before the plan existed keeps what they had.
         set_flag(WANT_CLAUDE, true);
         wanted = true;
-        if (!flag(PLAN_ON))
-            set_flag(PLAN_ON, true);
     }
-    // On while the account has PRINT3D Pro. (PLAN_ON is the stand-in from before billing: it only
-    // gets set when the relay says billing is not open yet.)
-    m_plan_ok = PrintedAccount::get().pro() || flag(PLAN_ON);
+    // On only while the signed-in account has PRINT3D Pro. (PLAN_ON, the stand-in from before
+    // billing opened, no longer turns Pro on: with it, a fresh install found Claude's old entry and
+    // gave itself Pro with no account, Dec 12.)
+    m_plan_ok = PrintedAccount::get().pro();
     if (wanted && installed && plan_allowed() && read != ConfigRead::Unreadable && !connector_current(config)) {
         put_connector(config);
         const bool back = write_claude_config(file, config);
