@@ -43,6 +43,9 @@ html body #thead>svg{width:clamp(116px,18vh,150px)!important;height:100%!importa
 #p3-cam-tag i{width:7px;height:7px;border-radius:50%;background:#5BE38A;box-shadow:0 0 8px #5BE38A}
 #p3-cam-full{position:absolute;right:12px;bottom:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.5);color:#F4F5F5;display:grid;place-items:center;cursor:pointer;padding:0}
 #p3-cam.full{position:fixed;inset:12px;width:auto;margin:0;z-index:150;aspect-ratio:auto;background:#050607}
+/* Full screen: the way out sits top right, where it is always on screen (the bottom can be cut off by the window, Dec 12). */
+#p3-cam.full #p3-cam-full{top:12px;bottom:auto}
+#p3-cam.full img,#p3-cam.full video{cursor:zoom-out}
 
 
 /* the header of the printer card: the state is shown below with the progress, so it is not repeated here; nothing wraps */

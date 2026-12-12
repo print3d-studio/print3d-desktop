@@ -337,7 +337,7 @@
     box.style.display = on ? "block" : "none";
     if (d) d.style.display = on ? "none" : "";
     if (on) { camLive = false; picSince = Date.now(); showCam("Connecting To Camera"); camStart(); if (!isPicCam()) window.P3DBridge.post("printed_camera"); }
-    else { box.classList.remove("full"); img.removeAttribute("src"); }
+    else { if (window.p3dCamFull) window.p3dCamFull(false); else box.classList.remove("full"); img.removeAttribute("src"); }
   }
   function showCam(note) {
     document.getElementById("p3-cam-note").style.display = note ? "flex" : "none";
@@ -390,7 +390,10 @@
       else if (!on && box.classList.contains("full")) { box.classList.remove("full"); if (camHome) camHome.insertBefore(box, camNext && camNext.parentNode === camHome ? camNext : null); }
     }
     document.getElementById("p3-cam-full").addEventListener("click", function () { camFull(!box.classList.contains("full")); });
+    window.p3dCamFull = camFull;
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") camFull(false); });
+    // A click on the picture while it is full screen goes back too.
+    box.addEventListener("click", function (e) { if (box.classList.contains("full") && !e.target.closest("button")) camFull(false); });
     setInterval(function () { if (!live || !window.P3DBridge) return; if (isPicCam()) picCheck(); else window.P3DBridge.post("printed_camera"); }, 1500);
     // The app asks for Live View when the user chose to watch a print it has just started.
     window.P3DAction = (function (prev) { return function (name) { if (name === "live") { if (!live) setLive(true); } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
