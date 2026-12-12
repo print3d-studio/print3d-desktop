@@ -166,9 +166,12 @@ PrintedHub::PrintedHub()
                 if (text_of(m_data, "serial") != serial) {
                     m_data["serial"] = serial;
                     save();
-                    // A printer printed has known before: its hours, prints and name come back.
+                    // A printer printed has known before: its hours, prints and name come back
+                    // (from this computer, or its name from the account).
                     if (recall())
                         restart_pages();
+                    else
+                        printer_names_heard();
                 }
             });
         };
@@ -352,6 +355,61 @@ static std::string printed_default_name(const std::string& name, const std::stri
         if (short_name.rfind(brand, 0) == 0)
             short_name.erase(0, std::char_traits<char>::length(brand));
     return "My " + short_name;
+}
+
+// The name in a printer's own settings, "" when it was never renamed.
+static std::string named_in(const json& store)
+{
+    const json settings = store.is_object() ? json::parse(text_of(store, "settings"), nullptr, false) : json();
+    const std::string name = settings.is_object() ? text_of(settings, "name") : std::string();
+    return name == "My printer" || name == "My Printer" ? std::string() : name;
+}
+
+static void name_in(json& store, const std::string& name)
+{
+    json settings = json::parse(text_of(store, "settings"), nullptr, false);
+    if (!settings.is_object())
+        settings = json::object();
+    settings["name"]  = name;
+    store["settings"] = settings.dump();
+}
+
+void PrintedHub::printer_names_heard()
+{
+    PrintedAccount&   account = PrintedAccount::get();
+    bool              live = false, parked_named = false;
+    const std::string serial = text_of(m_data, "serial");
+    if (configured() && !serial.empty()) {
+        if (!m_data.contains("store") || !m_data["store"].is_object())
+            m_data["store"] = json::object();
+        const std::string here = named_in(m_data["store"]), kept = account.printer_name_kept(serial);
+        if (here.empty() && !kept.empty()) {
+            name_in(m_data["store"], kept);
+            live = true;
+        } else if (!here.empty() && kept.empty())
+            account.printer_named(serial, here);
+    }
+    if (m_data.contains("parked") && m_data["parked"].is_array())
+        for (json& other : m_data["parked"]) {
+            const std::string s = text_of(other, "serial");
+            if (s.empty())
+                continue;
+            if (!other.contains("store") || !other["store"].is_object())
+                other["store"] = json::object();
+            const std::string here = named_in(other["store"]), kept = account.printer_name_kept(s);
+            if (here.empty() && !kept.empty()) {
+                name_in(other["store"], kept);
+                other["name"] = kept;
+                parked_named  = true;
+            } else if (!here.empty() && kept.empty())
+                account.printer_named(s, here);
+        }
+    if (live || parked_named)
+        save();
+    if (live)
+        restart_pages();
+    else if (parked_named)
+        broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 
 std::string PrintedHub::printer_name() const
@@ -883,6 +941,7 @@ void PrintedHub::on_message(const std::string& text)
                 settings["name"]           = name;
                 other["name"]              = name;
                 other["store"]["settings"] = settings.dump();
+                PrintedAccount::get().printer_named(text_of(other, "serial"), name);
             } else {
                 const double hours  = data.contains("hours") && data["hours"].is_number() ? data["hours"].get<double>() : -1.0;
                 const double prints = data.contains("prints") && data["prints"].is_number() ? data["prints"].get<double>() : -1.0;
@@ -1065,8 +1124,15 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_save") {
         const std::string key = text_of(data, "key");
         if (!key.empty() && data.contains("value") && data["value"].is_string() && std::chrono::steady_clock::now() >= m_no_saves_until) {
+            const std::string before = key == "settings" ? named_in(m_data["store"]) : std::string();
             m_data["store"][key] = data["value"];
             save();
+            // Renamed: the account keeps the name too.
+            if (key == "settings") {
+                const std::string after = named_in(m_data["store"]);
+                if (!after.empty() && after != before)
+                    PrintedAccount::get().printer_named(text_of(m_data, "serial"), after);
+            }
             // Every page keeps its own copy of the saved data; tell the others it changed.
             broadcast({{"type", "store"}, {"key", key}, {"value", data["value"]}});
         }

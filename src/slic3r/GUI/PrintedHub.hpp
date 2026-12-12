@@ -87,6 +87,9 @@ public:
     bool has_printer() const { return configured(); }
     // The account or the plan changed: every page is told (as the "ai" message).
     void account_changed(const std::string& note);
+    // The account's printer names have come in (PrintedAccount::printer_names): an unnamed printer
+    // takes the name the account keeps for it; one named only here gives the account its name.
+    void printer_names_heard();
     // Every saved printer, the live one first: [{id, name, model, live}].
     nlohmann::json saved_printers(bool with_host = false) const;
     // Makes a saved printer the live one. Returns what is in the way, or an empty string.

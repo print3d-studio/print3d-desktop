@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -70,8 +71,14 @@ public:
     // Deletes the account at the relay (a live plan is cancelled at once, no refund) and signs
     // this computer out.
     void delete_account();
+    // Printer names, kept with the account so a printer added again (after a repair, or on another
+    // computer) comes back with its name. The relay knows each printer only by a hash of its serial.
+    void        printer_names();                                                   // asks the relay; PrintedHub::printer_names_heard() applies them
+    void        printer_named(const std::string& serial, const std::string& name); // keeps a name (empty forgets it)
+    std::string printer_name_kept(const std::string& serial) const;                // "" when the account has none
 
 private:
+    static std::string printer_key(const std::string& serial);
     PrintedAccount() = default;
     using Done = std::function<void(unsigned status, const nlohmann::json& body)>;
     void call(const char* method, const std::string& path, const nlohmann::json& body, Done done);
@@ -111,6 +118,7 @@ private:
     std::string         m_pair_url;                          // the QR's contents while it is shown; never written anywhere
     long long           m_pair_expires{0};
     nlohmann::json      m_devices = nlohmann::json::array(); // as the relay lists them: id, name, kind, created, seen
+    std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
 };
 
 } // namespace GUI

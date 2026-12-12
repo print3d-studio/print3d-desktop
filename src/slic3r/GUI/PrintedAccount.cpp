@@ -18,6 +18,7 @@
 #include <wx/utils.h>
 
 #include <ctime>
+#include <openssl/evp.h>
 #include <memory>
 #include <utility>
 
@@ -151,6 +152,7 @@ void PrintedAccount::took(const json& account)
 
 void PrintedAccount::forget()
 {
+    m_printer_names.clear();
     printed_secret_forget(KEY_NAME);
     m_token.clear();
     m_signed_in = false;
@@ -387,6 +389,63 @@ void PrintedAccount::device_rename(const std::string& id, const std::string& nam
     });
 }
 
+// ---- printer names ----
+
+// What the relay knows a printer by: a hash of its serial, never the serial itself.
+std::string PrintedAccount::printer_key(const std::string& serial)
+{
+    if (serial.empty())
+        return {};
+    const std::string in = "printed-printer:" + serial;
+    unsigned char     md[EVP_MAX_MD_SIZE];
+    unsigned int      n = 0;
+    if (EVP_Digest(in.data(), in.size(), md, &n, EVP_sha256(), nullptr) != 1)
+        return {};
+    static const char* hex = "0123456789abcdef";
+    std::string        out;
+    for (unsigned int i = 0; i < n; ++i) {
+        out += hex[md[i] >> 4];
+        out += hex[md[i] & 15];
+    }
+    return out;
+}
+
+void PrintedAccount::printer_names()
+{
+    if (!m_signed_in)
+        return;
+    call("GET", "/v1/printers", json::object(), [this](unsigned status, const json& body) {
+        if (status != 200 || !body.contains("printers") || !body["printers"].is_array())
+            return; // offline: the names already given stay as they are
+        m_printer_names.clear();
+        for (const json& p : body["printers"])
+            if (p.is_object() && !text(p, "printer").empty() && !text(p, "name").empty())
+                m_printer_names[text(p, "printer")] = text(p, "name");
+        PrintedHub::get().printer_names_heard();
+    });
+}
+
+void PrintedAccount::printer_named(const std::string& serial, const std::string& name)
+{
+    const std::string key = printer_key(serial);
+    if (!m_signed_in || key.empty())
+        return;
+    const auto had = m_printer_names.find(key);
+    if (name.empty() ? had == m_printer_names.end() : (had != m_printer_names.end() && had->second == name))
+        return;
+    if (name.empty())
+        m_printer_names.erase(key);
+    else
+        m_printer_names[key] = name;
+    call("POST", "/v1/printers/name", {{"printer", key}, {"name", name}}, [](unsigned, const json&) {});
+}
+
+std::string PrintedAccount::printer_name_kept(const std::string& serial) const
+{
+    const auto it = m_printer_names.find(printer_key(serial));
+    return it != m_printer_names.end() ? it->second : std::string();
+}
+
 void PrintedAccount::delete_account()
 {
     if (!m_signed_in)
@@ -475,6 +534,7 @@ void PrintedAccount::sign_in(const std::string& email, const std::string& code)
              m_signed_in = true;
              took(body.value("account", json::object()));
              changed("signed_in");
+             printer_names();
          });
 }
 
@@ -519,6 +579,7 @@ void PrintedAccount::refresh()
         changed();
         if (pro())
             links();
+        printer_names();
     });
 }
 
