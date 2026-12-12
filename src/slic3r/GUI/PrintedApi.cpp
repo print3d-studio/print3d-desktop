@@ -176,6 +176,16 @@ fs::path api_file() { return fs::path(data_dir()) / "printed" / "api.json"; }
 fs::path claude_config()
 {
 #if defined(_WIN32)
+    // The Microsoft Store copy of Claude keeps its settings inside its package folder, not in %APPDATA%.
+    if (const char* local = std::getenv("LOCALAPPDATA")) {
+        boost::system::error_code ec;
+        for (fs::directory_iterator it(fs::path(local) / "Packages", ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string name = it->path().filename().string();
+            const fs::path    dir  = it->path() / "LocalCache" / "Roaming" / "Claude";
+            if (name.rfind("Claude_", 0) == 0 && fs::is_directory(dir, ec))
+                return dir / "claude_desktop_config.json";
+        }
+    }
     const char* base = std::getenv("APPDATA");
     return fs::path(base != nullptr ? base : "") / "Claude" / "claude_desktop_config.json";
 #elif defined(__APPLE__)
