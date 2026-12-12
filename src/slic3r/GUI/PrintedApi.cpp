@@ -263,9 +263,29 @@ json connector_entry()
     return {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()}, {"args", json::array({"--printed-mcp"})}};
 }
 
+// The name Claude shows for the connector ("Using PRINT3D"). Before Dec 2026 it was "printed", which
+// Claude showed as "Printed"; an entry under the old name is moved to the new one.
+constexpr const char* CONNECTOR_KEY     = "PRINT3D";
+constexpr const char* OLD_CONNECTOR_KEY = "printed";
+
 bool has_connector(const json& config)
 {
-    return config.is_object() && config.contains("mcpServers") && config["mcpServers"].is_object() && config["mcpServers"].contains("printed");
+    return config.is_object() && config.contains("mcpServers") && config["mcpServers"].is_object() &&
+           (config["mcpServers"].contains(CONNECTOR_KEY) || config["mcpServers"].contains(OLD_CONNECTOR_KEY));
+}
+
+// Puts printed's entry under its name and drops one under the old name.
+void put_connector(json& config)
+{
+    if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
+        config["mcpServers"] = json::object();
+    config["mcpServers"].erase(OLD_CONNECTOR_KEY);
+    config["mcpServers"][CONNECTOR_KEY] = connector_entry();
+}
+
+bool connector_current(const json& config)
+{
+    return has_connector(config) && !config["mcpServers"].contains(OLD_CONNECTOR_KEY) && config["mcpServers"][CONNECTOR_KEY] == connector_entry();
 }
 
 // What the user asked for, kept by printed itself: Claude connected, and the plan that allows it.
@@ -1220,10 +1240,8 @@ json PrintedApi::ai_status()
     // On while the account has PRINT3D Pro. (PLAN_ON is the stand-in from before billing: it only
     // gets set when the relay says billing is not open yet.)
     m_plan_ok = PrintedAccount::get().pro() || flag(PLAN_ON);
-    if (wanted && installed && plan_allowed() && read != ConfigRead::Unreadable && (!has || config["mcpServers"]["printed"] != connector_entry())) {
-        if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
-            config["mcpServers"] = json::object();
-        config["mcpServers"]["printed"] = connector_entry();
+    if (wanted && installed && plan_allowed() && read != ConfigRead::Unreadable && !connector_current(config)) {
+        put_connector(config);
         const bool back = write_claude_config(file, config);
         BOOST_LOG_TRIVIAL(warning) << "printed: its entry in Claude's settings was " << (has ? "out of date" : "gone") << (back ? "; put back" : "; could not be put back");
         // Claude starts the connector only when it opens, so a restored entry needs Claude reopened.
@@ -1256,9 +1274,7 @@ std::string PrintedApi::connect_claude()
             if (!fs::exists(backup, ec))
                 fs::copy_file(file, backup, ec);
         }
-        if (!config.contains("mcpServers") || !config["mcpServers"].is_object())
-            config["mcpServers"] = json::object();
-        config["mcpServers"]["printed"] = connector_entry();
+        put_connector(config);
         if (!write_claude_config(file, config))
             return "Claude's settings file could not be saved.";
         set_flag(WANT_CLAUDE, true);
@@ -1281,7 +1297,8 @@ std::string PrintedApi::disconnect_claude()
             return "Claude's settings file could not be read, so PRINT3D left it alone.";
         if (read == ConfigRead::Missing || !has_connector(config))
             return {};
-        config["mcpServers"].erase("printed");
+        config["mcpServers"].erase(CONNECTOR_KEY);
+        config["mcpServers"].erase(OLD_CONNECTOR_KEY);
         return write_claude_config(file, config) ? std::string() : std::string("Claude's settings file could not be saved.");
     } catch (const std::exception&) {
         return "Claude's settings file could not be changed.";

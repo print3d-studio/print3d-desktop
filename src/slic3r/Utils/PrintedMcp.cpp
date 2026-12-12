@@ -258,7 +258,7 @@ int printed_mcp_main()
             if (method == "initialize") {
                 result = {{"protocolVersion", params.value("protocolVersion", std::string("2024-11-05"))},
                           {"capabilities", {{"tools", {{"listChanged", true}}}}},
-                          {"serverInfo", {{"name", "printed"}, {"version", "1"}}},
+                          {"serverInfo", {{"name", "PRINT3D"}, {"version", "1"}}},
                           {"instructions",
                            "PRINT3D is the user's 3D printing app: slicer, printer control and filament library. Starting a "
                            "print: ask the user in chat first, every time. Their go-ahead is the confirmation."}};

@@ -953,7 +953,7 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_ai_copy" && PrintedApi::get().plan_allowed()) {
         // Any AI app that runs local tools (MCP) can use printed's connector: hand the user the
         // few lines such an app asks for, on the clipboard.
-        const json setup = {{"mcpServers", {{"printed", {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
+        const json setup = {{"mcpServers", {{"PRINT3D", {{"command", wxStandardPaths::Get().GetExecutablePath().utf8_string()},
                                                          {"args", json::array({"--printed-mcp"})}}}}}};
         if (wxTheClipboard->Open()) {
             wxTheClipboard->SetData(new wxTextDataObject(wxString::FromUTF8(setup.dump(2))));
