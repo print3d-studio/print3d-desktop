@@ -176,15 +176,26 @@ fs::path api_file() { return fs::path(data_dir()) / "printed" / "api.json"; }
 fs::path claude_config()
 {
 #if defined(_WIN32)
-    // The Microsoft Store copy of Claude keeps its settings inside its package folder, not in %APPDATA%.
+    // Claude Desktop on Windows has kept its settings in three places over its versions; use the
+    // newest that exists: %LOCALAPPDATA%\Claude-Data\claude_<id>, then the Microsoft Store package's
+    // own folder, then %APPDATA%\Claude.
     if (const char* local = std::getenv("LOCALAPPDATA")) {
         boost::system::error_code ec;
-        for (fs::directory_iterator it(fs::path(local) / "Packages", ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string name = it->path().filename().string();
-            const fs::path    dir  = it->path() / "LocalCache" / "Roaming" / "Claude";
-            if (name.rfind("Claude_", 0) == 0 && fs::is_directory(dir, ec))
-                return dir / "claude_desktop_config.json";
-        }
+        auto first_dir = [&ec](const fs::path& parent, const std::string& prefix, const fs::path& sub) {
+            for (fs::directory_iterator it(parent, ec), end; !ec && it != end; it.increment(ec)) {
+                std::string name = it->path().filename().string();
+                boost::algorithm::to_lower(name);
+                const fs::path dir = it->path() / sub;
+                if (name.rfind(prefix, 0) == 0 && fs::is_directory(dir, ec))
+                    return dir;
+            }
+            return fs::path();
+        };
+        fs::path dir = first_dir(fs::path(local) / "Claude-Data", "claude_", fs::path());
+        if (dir.empty())
+            dir = first_dir(fs::path(local) / "Packages", "claude_", fs::path("LocalCache") / "Roaming" / "Claude");
+        if (!dir.empty())
+            return dir / "claude_desktop_config.json";
     }
     const char* base = std::getenv("APPDATA");
     return fs::path(base != nullptr ? base : "") / "Claude" / "claude_desktop_config.json";
