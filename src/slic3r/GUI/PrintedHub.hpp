@@ -90,6 +90,11 @@ public:
     // The account's printer names have come in (PrintedAccount::printer_names): an unnamed printer
     // takes the name the account keeps for it; one named only here gives the account its name.
     void printer_names_heard();
+    // The account's filament library as the relay keeps it ([{uid, item, at, gone}]): a computer that
+    // joins an account that already has spools takes the account's library (its own is kept as
+    // library_before_account); one joining an empty account gives it its library. After that each
+    // spool's newer change wins, both ways.
+    void library_heard(const nlohmann::json& spools);
     // Every saved printer, the live one first: [{id, name, model, live}].
     nlohmann::json saved_printers(bool with_host = false) const;
     // Makes a saved printer the live one. Returns what is in the way, or an empty string.
@@ -145,6 +150,9 @@ private:
     bool           make_live(const std::string& id);
     nlohmann::json others_json() const;
     void           restart_pages();
+    // After the pages saved the library: each spool gets an account-wide id and the time of its last
+    // change; what changed goes to the account. Returns those changes.
+    nlohmann::json library_stamp();
     void           remember(const nlohmann::json& printer, const nlohmann::json& store);
     bool           recall();
     std::chrono::steady_clock::time_point m_no_saves_until{};

@@ -17,6 +17,7 @@
 #include <wx/timer.h>
 #include <wx/utils.h>
 
+#include <algorithm>
 #include <ctime>
 #include <openssl/evp.h>
 #include <memory>
@@ -86,6 +87,10 @@ void PrintedAccount::start()
         changed();
     });
     m_hourly->Start(60 * 60 * 1000);
+    // Another computer, or the phone through it, may have changed a spool.
+    m_library_timer = std::make_shared<wxTimer>();
+    m_library_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) { library_pull(); });
+    m_library_timer->Start(2 * 60 * 1000);
     m_notify_kept = wxGetApp().app_config->get(NOTIFY);
     m_notify.restore(json::parse(m_notify_kept, nullptr, false));
     m_notify_timer = std::make_shared<wxTimer>();
@@ -446,6 +451,34 @@ std::string PrintedAccount::printer_name_kept(const std::string& serial) const
     return it != m_printer_names.end() ? it->second : std::string();
 }
 
+std::string PrintedAccount::email() const { return m_signed_in ? text(m_account, "email") : std::string(); }
+
+void PrintedAccount::library_pull()
+{
+    if (!m_signed_in || text(m_account, "email").empty())
+        return;
+    call("GET", "/v1/library", json::object(), [](unsigned status, const json& body) {
+        if (status == 200 && body.contains("spools") && body["spools"].is_array())
+            PrintedHub::get().library_heard(body["spools"]);
+    });
+}
+
+// Forty spools a call: the relay takes a request of limited size.
+void PrintedAccount::library_push(const json& spools)
+{
+    if (!m_signed_in || !spools.is_array() || spools.empty())
+        return;
+    for (size_t i = 0; i < spools.size(); i += 40) {
+        json part = json::array();
+        for (size_t j = i; j < std::min(spools.size(), i + 40); ++j)
+            part.push_back(spools[j]);
+        call("POST", "/v1/library", {{"spools", part}}, [](unsigned status, const json&) {
+            if (status != 200)
+                BOOST_LOG_TRIVIAL(warning) << "printed library: the account did not take a change (" << status << "), sent again on the next pull";
+        });
+    }
+}
+
 void PrintedAccount::delete_account()
 {
     if (!m_signed_in)
@@ -535,6 +568,7 @@ void PrintedAccount::sign_in(const std::string& email, const std::string& code)
              took(body.value("account", json::object()));
              changed("signed_in");
              printer_names();
+             library_pull();
          });
 }
 
@@ -580,6 +614,7 @@ void PrintedAccount::refresh()
         if (pro())
             links();
         printer_names();
+        library_pull();
     });
 }
 

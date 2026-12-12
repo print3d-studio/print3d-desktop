@@ -76,6 +76,11 @@ public:
     void        printer_names();                                                   // asks the relay; PrintedHub::printer_names_heard() applies them
     void        printer_named(const std::string& serial, const std::string& name); // keeps a name (empty forgets it)
     std::string printer_name_kept(const std::string& serial) const;                // "" when the account has none
+    // The filament library, kept with the account spool by spool (PrintedHub::library_heard applies
+    // what comes down; PrintedHub sends each change up with library_push).
+    void        library_pull();
+    void        library_push(const nlohmann::json& spools);
+    std::string email() const;
 
 private:
     static std::string printer_key(const std::string& serial);
@@ -119,6 +124,7 @@ private:
     long long           m_pair_expires{0};
     nlohmann::json      m_devices = nlohmann::json::array(); // as the relay lists them: id, name, kind, created, seen
     std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
+    std::shared_ptr<wxTimer>           m_library_timer;  // asks for the library's changes every two minutes
 };
 
 } // namespace GUI

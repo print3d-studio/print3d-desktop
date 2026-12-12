@@ -46,6 +46,10 @@
 #include <wx/webview.h>
 
 #include <algorithm>
+#include <chrono>
+#include <map>
+#include <random>
+#include <set>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -372,6 +376,245 @@ static void name_in(json& store, const std::string& name)
         settings = json::object();
     settings["name"]  = name;
     store["settings"] = settings.dump();
+}
+
+// ---- the filament library, kept with the account ------------------------------------
+
+static long long now_ms()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+static std::string new_uid()
+{
+    std::random_device rd;
+    static const char* hex = "0123456789abcdef";
+    std::string        out;
+    for (int i = 0; i < 32; ++i)
+        out += hex[rd() & 15];
+    return out;
+}
+
+// A spool as the account keeps it: everything but this computer's own number for it.
+static json spool_of(const json& item)
+{
+    json out = item;
+    out.erase("id");
+    return out;
+}
+
+static std::string key_of(const json& item)
+{
+    const auto id = item.find("id");
+    return id != item.end() && id->is_number() ? std::to_string(id->get<long long>()) : std::string();
+}
+
+json PrintedHub::library_stamp()
+{
+    json push = json::array();
+    json lib  = json::parse(text_of(m_data["store"], "library"), nullptr, false);
+    if (!lib.is_object() || !lib.contains("items") || !lib["items"].is_array())
+        return push;
+    if (!m_data.contains("libsync") || !m_data["libsync"].is_object())
+        m_data["libsync"] = json::object();
+    json& sync = m_data["libsync"];
+    if (!sync.contains("ids") || !sync["ids"].is_object())
+        sync["ids"] = json::object();
+    json&                 ids = sync["ids"];
+    std::set<std::string> here;
+    const long long       now = now_ms();
+    for (const json& item : lib["items"]) {
+        const std::string key = key_of(item);
+        if (key.empty())
+            continue;
+        here.insert(key);
+        const std::string sig = spool_of(item).dump();
+        if (!ids.contains(key))
+            ids[key] = {{"uid", new_uid()}, {"at", now}, {"sig", sig}};
+        else if (text_of(ids[key], "sig") != sig) {
+            ids[key]["at"]  = now;
+            ids[key]["sig"] = sig;
+        } else
+            continue;
+        push.push_back({{"uid", ids[key]["uid"]}, {"item", spool_of(item)}, {"at", now}});
+    }
+    for (auto it = ids.begin(); it != ids.end();) {
+        if (here.count(it.key()) == 0) {
+            push.push_back({{"uid", text_of(it.value(), "uid")}, {"gone", true}, {"at", now}});
+            it = ids.erase(it);
+        } else
+            ++it;
+    }
+    if (!push.empty())
+        save();
+    return push;
+}
+
+// What a printer's slots point at, moved from old spool numbers to new ones (a spool with no new
+// number is let go: the printer's own reading shows there until it is matched again).
+static void renumber_slots(json& store, const std::map<long long, long long>& moved)
+{
+    if (!store.is_object())
+        return;
+    json slots = json::parse(text_of(store, "slots"), nullptr, false);
+    if (!slots.is_object() || !slots.contains("slots") || !slots["slots"].is_object())
+        return;
+    json kept = json::object();
+    for (auto it = slots["slots"].begin(); it != slots["slots"].end(); ++it) {
+        if (!it.value().is_number())
+            continue;
+        const auto to = moved.find(it.value().get<long long>());
+        if (to != moved.end())
+            kept[it.key()] = to->second;
+    }
+    slots["slots"]   = kept;
+    slots["pending"] = nullptr; // a print in progress counts down nothing after the library changed under it
+    store["slots"]   = slots.dump();
+}
+
+void PrintedHub::library_heard(const json& spools)
+{
+    if (!spools.is_array())
+        return;
+    const std::string email = PrintedAccount::get().email();
+    if (email.empty())
+        return;
+    if (!m_data.contains("store") || !m_data["store"].is_object())
+        m_data["store"] = json::object();
+    json lib = json::parse(text_of(m_data["store"], "library"), nullptr, false);
+    if (!lib.is_object())
+        lib = json::object();
+    if (!lib.contains("items") || !lib["items"].is_array())
+        lib["items"] = json::array();
+    if (!lib.contains("next") || !lib["next"].is_number())
+        lib["next"] = 1;
+    // Another account on this computer: its spools are its own, every spool here starts over.
+    if (!m_data.contains("libsync") || !m_data["libsync"].is_object() || text_of(m_data["libsync"], "account") != email)
+        m_data["libsync"] = {{"account", email}, {"joined", false}, {"ids", json::object()}};
+    library_stamp();
+    json& sync = m_data["libsync"];
+    json& ids  = sync["ids"];
+
+    std::map<std::string, json> remote; // uid -> spool
+    bool                        any_live = false;
+    for (const json& sp : spools)
+        if (sp.is_object() && !text_of(sp, "uid").empty() && sp.contains("at") && sp["at"].is_number()) {
+            remote[text_of(sp, "uid")] = sp;
+            any_live = any_live || !(sp.value("gone", false));
+        }
+
+    json push = json::array();
+    if (!sync.value("joined", false)) {
+        sync["joined"] = true;
+        if (!any_live) {
+            // The first computer on this account: its library becomes the account's.
+            for (const json& item : lib["items"]) {
+                const std::string key = key_of(item);
+                if (!key.empty() && ids.contains(key))
+                    push.push_back({{"uid", ids[key]["uid"]}, {"item", spool_of(item)}, {"at", ids[key]["at"]}});
+            }
+            save();
+            PrintedAccount::get().library_push(push);
+            return;
+        }
+        // The account already has a library: this computer takes it, and keeps its own aside.
+        if (!m_data.contains("library_before_account"))
+            m_data["library_before_account"] = text_of(m_data["store"], "library");
+        std::map<long long, long long> moved;
+        json                           items = json::array();
+        json                           fresh = json::object();
+        long long                      next  = 1;
+        for (const auto& [uid, sp] : remote) {
+            if (sp.value("gone", false) || !sp.contains("item") || !sp["item"].is_object())
+                continue;
+            json item  = sp["item"];
+            item["id"] = next;
+            // The same filament on both (name, material, colour): the printers' slots keep pointing at it.
+            for (const json& old : lib["items"])
+                if (key_of(old) != "" && text_of(old, "name") == text_of(item, "name") && text_of(old, "material") == text_of(item, "material") &&
+                    text_of(old, "color") == text_of(item, "color") && moved.count(old["id"].get<long long>()) == 0) {
+                    moved[old["id"].get<long long>()] = next;
+                    break;
+                }
+            fresh[std::to_string(next)] = {{"uid", uid}, {"at", sp["at"]}, {"sig", spool_of(item).dump()}};
+            items.push_back(std::move(item));
+            ++next;
+        }
+        lib["items"] = items;
+        lib["next"]  = next;
+        ids          = fresh;
+        m_data["store"]["library"] = lib.dump();
+        renumber_slots(m_data["store"], moved);
+        if (m_data.contains("parked") && m_data["parked"].is_array())
+            for (json& other : m_data["parked"])
+                if (other.contains("store"))
+                    renumber_slots(other["store"], moved);
+        save();
+        restart_pages();
+        return;
+    }
+
+    // Joined: the newer change wins, spool by spool.
+    std::map<std::string, std::string> key_by_uid;
+    for (auto it = ids.begin(); it != ids.end(); ++it)
+        key_by_uid[text_of(it.value(), "uid")] = it.key();
+    bool      changed = false;
+    long long next    = lib["next"].get<long long>();
+    for (const auto& [uid, sp] : remote) {
+        const auto      found = key_by_uid.find(uid);
+        const long long at    = sp["at"].get<long long>();
+        if (sp.value("gone", false)) {
+            if (found == key_by_uid.end())
+                continue;
+            if (ids[found->second].value("at", 0LL) > at)
+                continue; // changed here after it was deleted there: this computer sends it back below
+            json kept = json::array();
+            for (const json& item : lib["items"])
+                if (key_of(item) != found->second)
+                    kept.push_back(item);
+            lib["items"] = kept;
+            ids.erase(found->second);
+            changed = true;
+        } else if (!sp.contains("item") || !sp["item"].is_object()) {
+            continue;
+        } else if (found != key_by_uid.end()) {
+            if (at <= ids[found->second].value("at", 0LL))
+                continue;
+            for (json& item : lib["items"])
+                if (key_of(item) == found->second) {
+                    const json id = item["id"];
+                    item          = sp["item"];
+                    item["id"]    = id;
+                    ids[found->second] = {{"uid", uid}, {"at", at}, {"sig", spool_of(item).dump()}};
+                    changed            = true;
+                }
+        } else {
+            json item  = sp["item"];
+            item["id"] = next;
+            ids[std::to_string(next)] = {{"uid", uid}, {"at", at}, {"sig", spool_of(item).dump()}};
+            lib["items"].push_back(std::move(item));
+            ++next;
+            changed = true;
+        }
+    }
+    lib["next"] = next;
+    // What this computer changed that the account has not got (it was offline, or changed it later).
+    for (const json& item : lib["items"]) {
+        const std::string key = key_of(item);
+        if (key.empty() || !ids.contains(key))
+            continue;
+        const std::string uid = text_of(ids[key], "uid");
+        const auto        r   = remote.find(uid);
+        if (r == remote.end() || r->second["at"].get<long long>() < ids[key].value("at", 0LL))
+            push.push_back({{"uid", uid}, {"item", spool_of(item)}, {"at", ids[key]["at"]}});
+    }
+    if (changed) {
+        const std::string text = lib.dump();
+        m_data["store"]["library"] = text;
+        save();
+        broadcast({{"type", "store"}, {"key", "library"}, {"value", text}});
+    }
+    PrintedAccount::get().library_push(push);
 }
 
 void PrintedHub::printer_names_heard()
@@ -1127,6 +1370,9 @@ void PrintedHub::on_message(const std::string& text)
             const std::string before = key == "settings" ? named_in(m_data["store"]) : std::string();
             m_data["store"][key] = data["value"];
             save();
+            // A spool added, changed or deleted: the account's library hears of it.
+            if (key == "library" && PrintedAccount::get().signed_in() && m_data.contains("libsync") && m_data["libsync"].value("joined", false))
+                PrintedAccount::get().library_push(library_stamp());
             // Renamed: the account keeps the name too.
             if (key == "settings") {
                 const std::string after = named_in(m_data["store"]);
