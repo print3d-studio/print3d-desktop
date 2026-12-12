@@ -453,7 +453,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var ac = (a && a.account) || {}, local = !!(a && a.plan && a.plan.local), price = a && a.plan ? "$" + a.plan.price : "$9.99";
     $("pro").classList.toggle("need", lock); $("pro").classList.toggle("fill", lock);
     $("pro-offer").classList.toggle("hide", !lock); $("pro-on").classList.toggle("hide", lock);
-    $("acct").classList.toggle("hide", lock); $("acct2").classList.toggle("hide", lock);
+    $("acct").classList.toggle("hide", lock);
+    // Your Account shows to anyone signed in, Pro or not: it holds Sign Out (to switch accounts) and the phones.
+    $("acct2").classList.toggle("hide", lock && !ac.signed_in);
     $("pro-price").textContent = price;
     // The offer: a trial once per account; then sign-in by emailed code; then Stripe's page.
     var trial = ac.trial_available !== false;
