@@ -1,6 +1,8 @@
 #include "WebGuideDialog.hpp"
 #include "PrintedApi.hpp"
 #include "PrintedHub.hpp"
+#include "PrintedAccount.hpp"
+#include "slic3r/Utils/PrintedModels.hpp"
 #include "PrintedPolicy.hpp"
 #include "CloudProvider.hpp"
 #include "ConfigWizard.hpp"
@@ -305,6 +307,8 @@ GuideFrame::GuideFrame(GUI_App *pGUI, long style)
 
 GuideFrame::~GuideFrame()
 {
+    if (m_account_timer)
+        m_account_timer->Stop();
     *m_cancel_token = true; // stop the loading thread and any queued CallAfter lambdas before join
     if (m_load_task && m_load_task->joinable())
         m_load_task->join();
@@ -769,6 +773,14 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
                 }
             }
         }
+        else if (strCmd == "printed_account_code") {
+            PrintedAccount::get().ask_code(j.value("email", std::string()).substr(0, 254));
+            account_watch();
+        }
+        else if (strCmd == "printed_account_signin") {
+            PrintedAccount::get().sign_in(j.value("email", std::string()).substr(0, 254), j.value("code", std::string()).substr(0, 12));
+            account_watch();
+        }
         else if (strCmd == "printed_agree") {
             // printed: the user ticked Print Responsibly and agreed to the Terms. Kept as a record:
             // when (the page's own clock, ISO time) and which Terms version.
@@ -808,7 +820,7 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
             // Connect Your Printer for it straight away (it looks for the printer while the slicer
             // takes ~15 s to be set up for it), as on the Mac.
             if (j.contains("data") && j["data"].is_object())
-                PrintedHub::get().setup_picked(j["data"].value("printed_model", std::string()));
+                PrintedHub::get().setup_picked(j["data"].value("printed_model", std::string()), j["data"].value("printed_returning", false));
             this->EndModal(wxID_OK);
 
             if (printed_connect || printed_ai || printed_other)
@@ -863,6 +875,34 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
     }
 
     wxString strAll = m_ProfileJson.dump(-1,' ',false, json::error_handler_t::ignore);
+}
+
+void GuideFrame::account_watch()
+{
+    m_account_ticks = 0;
+    if (!m_account_timer) {
+        m_account_timer = std::make_unique<wxTimer>();
+        m_account_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+            PrintedAccount& account = PrintedAccount::get();
+            ++m_account_ticks;
+            if (account.shown().value("busy", false) && m_account_ticks < 100)
+                return;
+            json out = {{"note", account.note()}, {"signed_in", account.signed_in()}};
+            if (account.signed_in()) {
+                // The account's printers (up to 8 s): setup is set up for the same models.
+                if (!account.printer_names_heard() && m_account_ticks < 20)
+                    return;
+                json names = json::array();
+                for (const json& key : account.printer_models())
+                    if (const PrintedModel* m = key.is_string() ? printed_model(key.get<std::string>()) : nullptr; m != nullptr)
+                        names.push_back(m->name);
+                out["printers"] = names;
+            }
+            m_account_timer->Stop();
+            RunScript(wxString::FromUTF8("window.P3DGuideAccount && P3DGuideAccount(" + out.dump(-1, ' ', false, json::error_handler_t::replace) + ")"));
+        });
+    }
+    m_account_timer->Start(400);
 }
 
 void GuideFrame::RunScript(const wxString &javascript)

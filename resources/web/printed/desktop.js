@@ -455,7 +455,15 @@
     '#p3-connect .fnd .nt.am{color:var(--tx-f5b759)}' +
     '#p3-connect .look{font-size:13px;color:var(--tx-a3a9ad);padding:12px 14px;border-radius:16px;background:var(--bg-k-280);text-wrap:balance}' +
     '#p3-connect .alt{font-size:13px;color:var(--tx-5be38a);cursor:pointer;margin-top:-4px}' +
-    '#p3-connect .alt:empty{display:none}';
+    '#p3-connect .alt:empty{display:none}' +
+    '#p3-acct{display:none;width:100%}#p3-connect.acct #p3-acct{display:flex;flex-direction:column;align-items:center;gap:13px}#p3-connect.acct .box>*:not(.hero):not(#p3-acct){display:none!important}' +
+    '#p3-acct .ok{width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;font-size:13.5px;line-height:1.5;color:var(--tx-d0d4d7);padding:12px 14px;border-radius:16px;background:var(--bg-w-040);border:1px solid var(--bd-w-100);box-sizing:border-box;cursor:pointer}' +
+    '#p3-acct .ok .tick{flex:none;width:20px;height:20px;margin-top:1px;border-radius:6px;border:1.5px solid var(--bd-w-350);display:grid;place-items:center;box-sizing:border-box}' +
+    '#p3-acct .ok.on{border-color:var(--bd-5be38a-550)}#p3-acct .ok.on .tick{background:var(--bg-5be38a);border-color:var(--bd-5be38a-750)}' +
+    '#p3-acct .ok .tick svg{width:13px;height:13px;fill:none;stroke:var(--tx-050607);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0}#p3-acct .ok.on .tick svg{opacity:1}' +
+    '#p3-acct .small{font-size:12.5px;color:var(--tx-a3a9ad);text-wrap:balance}' +
+    '#p3-acode{display:flex;gap:10px;justify-content:center}#p3-acode input{width:52px;height:60px;text-align:center;font-family:Michroma,sans-serif;font-size:22px;padding:0}' +
+    '#p3-acct .alt.mu{color:var(--tx-a3a9ad)}#p3-rld{display:none}#p3-connect.back #p3-rld{display:block}';
   // Which of our models a printer is, from the code it announces itself with: [key, name to show].
   var CODES = {};
   Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [window.P3D_MODELS[k].soon ? "" : k, window.P3D_MODELS[k].name]; }); });
@@ -465,6 +473,62 @@
   function g(id) { return document.getElementById(id); }
   // The last step: what feeds it. Only what fits this printer is offered, and what the printer reports is picked already.
   var feeding = false, feedBox = "", feedOn = "", feedTouched = false, feedTimer = null;
+  // ---- the account, the last step of setup: name and email, then the emailed code ----
+  // acctMode: "create" | "signin" (already a member) | "code". The app answers on the "ai" message.
+  var acctOn = false, acctDone = false, acctMode = "create", acctEmail = "", acctTips = false, acctWait = false;
+  function signedIn() { var a = window.P3DBridge && window.P3DBridge.ai ? window.P3DBridge.ai() : null; return !!(a && a.account && a.account.signed_in); }
+  function okEmail(e) { return /^\S+@\S+\.\S+$/.test(e); }
+  function codeVal() { var c = "", a = ov.querySelectorAll("#p3-acode input"); for (var i = 0; i < a.length; i++) c += a[i].value; return c.replace(/\D/g, ""); }
+  function acctErr(t) { var e = g("p3-aerr"); e.textContent = t || ""; e.style.display = t ? "block" : "none"; }
+  function account() {
+    feeding = true; acctOn = true; clearInterval(feedTimer);
+    ov.classList.remove("feeding", "alldone"); ov.classList.add("acct");
+    ov.style.display = "flex"; looking(false);
+    if (window.P3DBridge) window.P3DBridge.post("printed_ai_status", {});
+    acctDraw();
+    setTimeout(function () { g(acctMode === "create" ? "p3-an" : "p3-ae").focus(); }, 0);
+  }
+  function acctDraw() {
+    var code = acctMode === "code", create = acctMode === "create";
+    var a = window.P3DBridge && window.P3DBridge.ai ? window.P3DBridge.ai() : null, busy = !!(a && a.account && a.account.busy) || acctWait;
+    ov.querySelector(".hero").textContent = code ? "CHECK YOUR EMAIL" : create ? "CREATE YOUR ACCOUNT" : "WELCOME BACK";
+    g("p3-ald").textContent = code ? "We sent a 6-digit code to " + acctEmail + "." : create ? "It's free, and it keeps your filament and printers backed up." : "Sign in. Your printers and filament are saved to your account.";
+    g("p3-arow").style.display = code ? "none" : "";
+    g("p3-arow").classList.toggle("one", !create); g("p3-anl").style.display = create ? "" : "none";
+    g("p3-aok").style.display = create ? "" : "none";
+    g("p3-acode").style.display = code ? "" : "none";
+    var name = g("p3-an").value.trim(), email = g("p3-ae").value.trim();
+    var ok = code ? codeVal().length === 6 : okEmail(email) && (!create || name.length > 0);
+    g("p3-ago").textContent = code ? "Continue" : "Send My Code";
+    g("p3-ago").classList.toggle("off", !ok || busy);
+    g("p3-asm").textContent = code ? "Not there? Look in your Promotions or Spam folder." : "No password. We email you a 6-digit code.";
+    g("p3-aalt").textContent = code ? "Send A New Code" : create ? "Already Have An Account? Sign In" : "New Here? Create An Account";
+    g("p3-aalt2").textContent = code ? "Use A Different Email" : "";
+  }
+  function acctGo() {
+    if (g("p3-ago").classList.contains("off")) return;
+    acctErr("");
+    if (acctMode === "code") {
+      acctWait = true; acctDraw();
+      window.P3DBridge.post("printed_account_signin", { email: acctEmail, code: codeVal(), name: acctFrom === "create" ? g("p3-an").value.trim() : "", marketing: acctFrom === "create" && acctTips });
+      return;
+    }
+    acctEmail = g("p3-ae").value.trim(); acctFrom = acctMode; acctWait = true; acctDraw();
+    window.P3DBridge.post("printed_account_code", { email: acctEmail });
+  }
+  var acctFrom = "create";
+  // The app's answer: a code was sent, it went wrong, or the account is signed in (setup carries on).
+  function acctHeard(m) {
+    if (!acctOn || !m) return;
+    var ac = (m.ai && m.ai.account) || {}, note = m.account_note || "";
+    if (ac.signed_in) { acctOn = false; acctDone = true; acctWait = false; ov.classList.remove("acct"); finish(); return; }
+    if (note === "code_sent") { acctWait = false; acctMode = "code"; var b = ov.querySelectorAll("#p3-acode input"); for (var i = 0; i < b.length; i++) b[i].value = ""; acctDraw(); b[0].focus(); return; }
+    if (note && note !== "line" && note !== "signed_in") { acctWait = false; acctErr(note); }
+    if (!ac.busy) acctWait = false;
+    acctDraw();
+  }
+  var aiBefore = window.P3DAi;
+  window.P3DAi = function (m) { if (aiBefore) aiBefore(m); acctHeard(m); };
   function feedPick(b) { feedOn = b; var a = ov.querySelectorAll("#p3-feed .tile"); for (var i = 0; i < a.length; i++) { a[i].classList.toggle("on", a[i].getAttribute("data-box") === b); a[i].setAttribute("aria-pressed", a[i].getAttribute("data-box") === b ? "true" : "false"); } }
   function feed(can) {
     if (feeding) return;
@@ -491,11 +555,11 @@
     feeding = true; allSetSeen = true;
     var m = window.P3D_MODELS[model] || {};
     ov.classList.remove("feeding"); ov.classList.add("alldone");
-    ov.querySelector(".hero").textContent = "YOU'RE ALL SET";
+    ov.querySelector(".hero").textContent = "PRINTER CONNECTED";
     // The same picture setup's last page used to show (guide/printed), dark or light.
     var light = document.documentElement.getAttribute("data-theme") === "light";
     g("p3-donepic").innerHTML = model ? '<img alt="" src="../guide/printed/' + model + (light ? "-light" : "") + '.svg">' : "";
-    g("p3-donet").textContent = "Your " + (m.name || "printer") + " is connected.";
+    g("p3-donet").textContent = ""; g("p3-donet").style.display = "none";
     ov.style.display = "flex"; looking(false);
   }
   // After Connect: You're All Set, then What Feeds It (when there is a choice). Then tell the app
@@ -505,6 +569,8 @@
     var can = window.P3D_BOXES(model);
     if (!allSetSeen) { allSet(); return; }
     if (can.length > 1 && !feedBox) { feed(can); return; }
+    // Last, an account: a new member makes one here (a returning member signed in during setup).
+    if (!acctDone && !signedIn()) { account(); return; }
     feeding = false; clearInterval(feedTimer);
     var b = feedBox || can[0];
     try { localStorage.setItem("p3d-box-" + model, b === "one" ? "none" : b); } catch (e) {}
@@ -522,7 +588,7 @@
         .map(function (k) { return '<div role="button" tabindex="0" class="tile" data-model="' + k + '">' + (pics[k] || "") + '<span>' + window.P3D_MODELS[k].name + '</span></div>'; }).join("") + '</div>';
     }
     ov = el('<div id="p3-connect"><div class="box">' +
-      '<div class="hero">CONNECT YOUR PRINTER</div>' +
+      '<div class="hero">CONNECT YOUR PRINTER</div><div class="ld" id="p3-rld"></div>' +
       '<div class="mk" id="p3-makers"><div role="button" tabindex="0" class="tile" data-maker="bambu">' + (pics.x2d || "") + '<span>Bambu Lab</span></div>' +
       '<div role="button" tabindex="0" class="tile" data-maker="creality">' + (pics.k2 || "") + '<span>Creality</span></div></div>' +
       '<div class="more" id="p3-more">More Brands Coming Soon</div>' +
@@ -543,6 +609,13 @@
       '<button class="go off" id="p3-go">Connect</button><div class="msg" id="p3-msg"></div></div>' +
       '<div id="p3-done"><div class="pic" id="p3-donepic"></div><div class="ld" id="p3-donet"></div><button class="go" id="p3-donego">Continue</button></div>' +
       '<div id="p3-feed"><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
+      '<div id="p3-acct"><div class="ld" id="p3-ald"></div>' +
+      '<div class="row" id="p3-arow"><label id="p3-anl">Your Name<input id="p3-an" autocomplete="name" spellcheck="false"></label><label>Email<input id="p3-ae" type="email" autocomplete="email" spellcheck="false"></label></div>' +
+      '<div class="ok" id="p3-aok" role="checkbox" tabindex="0" aria-checked="false"><div class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div>Send me tips and news from PRINT3D. You can stop them any time.</div></div>' +
+      '<div id="p3-acode"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>' +
+      '<div class="err" id="p3-aerr" style="display:none"></div>' +
+      '<button class="go" id="p3-ago">Send My Code</button><div class="small" id="p3-asm"></div>' +
+      '<div role="button" tabindex="0" class="alt" id="p3-aalt"></div><div role="button" tabindex="0" class="alt mu" id="p3-aalt2"></div></div>' +
       '<div role="button" tabindex="0" class="alt" id="p3-other">Choose Another Maker</div><div role="button" tabindex="0" class="alt" id="p3-back"></div></div></div>');
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
@@ -553,6 +626,15 @@
       if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
       if (e.target.closest("#p3-feedgo")) { feedBox = feedOn; finish(); return; }
       if (e.target.closest("#p3-donego")) { feeding = false; finish(); return; }
+      if (e.target.closest("#p3-aok")) { acctTips = !acctTips; g("p3-aok").classList.toggle("on", acctTips); g("p3-aok").setAttribute("aria-checked", acctTips ? "true" : "false"); return; }
+      if (e.target.closest("#p3-ago")) { acctGo(); return; }
+      if (e.target.closest("#p3-aalt")) {
+        acctErr("");
+        if (acctMode === "code") { if (!acctWait) { acctWait = true; acctDraw(); window.P3DBridge.post("printed_account_code", { email: acctEmail }); } }
+        else { acctMode = acctMode === "create" ? "signin" : "create"; acctDraw(); g(acctMode === "create" ? "p3-an" : "p3-ae").focus(); }
+        return;
+      }
+      if (e.target.closest("#p3-aalt2")) { acctErr(""); acctMode = acctFrom; acctDraw(); g("p3-ae").focus(); return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
       var f = e.target.closest(".fnd");
@@ -561,9 +643,23 @@
       if (e.target.closest("#p3-alt")) { manual = !manual; manualByUser = manual; if (manual) picked = ""; refresh(); if (manual) g("p3-host").focus(); }
     });
     ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
+    ["p3-an", "p3-ae"].forEach(function (id) { g(id).addEventListener("input", acctDraw); });
+    // The code boxes: one digit each, on to the next as it is typed; a pasted code fills them all.
+    var boxes = ov.querySelectorAll("#p3-acode input");
+    Array.prototype.forEach.call(boxes, function (bx, i) {
+      bx.addEventListener("input", function () {
+        var d = bx.value.replace(/\D/g, "");
+        if (d.length > 1) { for (var k = 0; k < boxes.length; k++) boxes[k].value = d.charAt(k) || ""; boxes[Math.min(d.length, boxes.length) - 1].focus(); }
+        else { bx.value = d; if (d && i < boxes.length - 1) boxes[i + 1].focus(); }
+        acctDraw();
+        if (codeVal().length === 6) acctGo();
+      });
+      bx.addEventListener("keydown", function (ev) { if (ev.key === "Backspace" && !bx.value && i > 0) { boxes[i - 1].value = ""; boxes[i - 1].focus(); acctDraw(); } });
+      bx.addEventListener("paste", function (ev) { var t = ((ev.clipboardData || window.clipboardData).getData("text") || "").replace(/\D/g, "").slice(0, 6); if (!t) return; ev.preventDefault(); for (var k = 0; k < boxes.length; k++) boxes[k].value = t.charAt(k) || ""; boxes[Math.min(t.length, 6) - 1].focus(); acctDraw(); if (t.length === 6) acctGo(); });
+    });
     g("p3-go").addEventListener("click", connect);
     refresh();
-    ov.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; if (feeding) { if (e.target.closest("[data-box]")) e.target.click(); return; } connect(); });
+    ov.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; if (acctOn) { acctGo(); return; } if (feeding) { if (e.target.closest("[data-box]")) e.target.click(); return; } connect(); });
   }
   // The list of printers heard on the network.
   // A printer already saved is listed, but cannot be added twice.
@@ -573,15 +669,19 @@
   // until that is done, then shows it, ready for its access code.
   var wasSettingUp = false;
   function settingUp() { return !!((window.P3DBridge && window.P3DBridge.info()) || {}).setting_up; }
+  function returning() { return !!((window.P3DBridge && window.P3DBridge.info()) || {}).returning; }
   function ours() { return settingUp() ? [] : found.filter(function (p) { return (p.maker || "bambu") === maker; }); }
   function drawFound() {
     var mine = ours(), usable = mine.filter(function (p) { var k = known(p); return (!k || k[0]) && !saved(p); });
     // One printer that works with printed and nothing chosen yet: that is the one.
     if (!picked && !manual && usable.length === 1) { picked = usable[0].serial; var k1 = known(usable[0]); if (k1) model = k1[0]; }
+    // A returning member: the printer the account knows is the one.
+    var mineKnown = usable.filter(function (p) { return !!p.kept; });
+    if (!picked && !manual && returning() && mineKnown.length) { picked = mineKnown[0].serial; var k2 = known(mineKnown[0]); if (k2) model = k2[0]; }
     var waited = !settingUp() && lookedSince && Date.now() - lookedSince > (isK2() ? 26000 : 8000);
     var html = mine.map(function (p) {
       var k = known(p), have = saved(p), unsupported = (k && !k[0]) || have, m = k ? k[1] : "";
-      var title = p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality Printer" : "Printer");
+      var title = p.kept || p.name || (m ? (isK2() ? "Creality " : "Bambu Lab ") + m : isK2() ? "Creality Printer" : "Printer");
       var sub = (m && p.name ? m + " · " : "") + p.host;
       var note = have ? '<span class="nt">Already Added</span>' : unsupported ? '<span class="nt">Not Supported Yet</span>' : (!isK2() && !p.lan_only ? '<span class="nt am">LAN Only Mode Is Off</span>' : "");
       var pic = (k && k[0] && (window.P3D_PRINTERS || {})[k[0]]) || "";
@@ -603,7 +703,10 @@
     // blank default (prepare_model ""), and the app sends the printer again when setup finishes.
     if (!guessed && !maker && pre && !pre.soon && !(inf.others || []).length) { maker = pre.maker; if (!model) model = inf.prepare_model; guessed = true; }
     if (model && !pickOnly && window.P3D_MODELS[model]) maker = window.P3D_MODELS[model].maker;
-    ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
+    var back = returning() && !pickOnly && !!maker;
+    ov.classList.toggle("back", back);
+    ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : back ? "WELCOME BACK" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
+    g("p3-rld").textContent = !ours().length ? "Looking for your printers on your Wi-Fi." : isK2() ? "We found your printer. Press Connect to reconnect." : "We found your printer. Type its access code to reconnect.";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
     g("p3-rest").style.display = maker || pickOnly ? "" : "none";
     g("p3-other").style.display = maker && !pickOnly && !busy && !settingUp() ? "" : "none";
@@ -627,9 +730,12 @@
     g("p3-s2").textContent = isK2() ? (manual ? "On the printer's screen, open Settings, then Network, to see its address" : "You'll see your printer pop up below") : "Toggle on Developer Mode";
     g("p3-s3").textContent = isK2() ? "Type that address below" : manual ? "Type the address and access code shown on your printer's screen" : "You'll see your printer pop up below";
     g("p3-s3").parentNode.style.display = isK2() && !manual ? "none" : "";
+    // A returning member has done the printer's settings before: no lessons, just the printer and its code.
+    if (back && !manual) { g("p3-s1").parentNode.style.display = g("p3-s2").parentNode.style.display = g("p3-s3").parentNode.style.display = "none"; }
+    else g("p3-s1").parentNode.style.display = g("p3-s2").parentNode.style.display = "";
     g("p3-s4").style.display = manual || isK2() || busyStart ? "none" : "";
     g("p3-cl").style.display = isK2() ? "none" : "";
-    g("p3-warn").style.display = isK2() ? "none" : "";
+    g("p3-warn").style.display = isK2() || back ? "none" : "";
     // Adding another printer: a way back to the one it was just on (put aside last).
     var back = ((window.P3DBridge.info() || {}).others || []).slice(-1)[0];
     g("p3-back").textContent = back && !busy ? "Cancel And Go Back To " + (back.name || "My Printer") : "";

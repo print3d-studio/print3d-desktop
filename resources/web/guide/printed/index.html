@@ -5,6 +5,14 @@
 <script src="../../printed/theme.js"></script><link rel="stylesheet" href="../../printed/theme.css">
 <title>PRINT3D</title>
 <style>
+/* Returning member: sign in on setup's first pages (Welcome Back, Check Your Email). */
+.fld{display:flex;flex-direction:column;gap:6px;text-align:left;font-size:12px;color:var(--mu);width:380px}
+.fld input,.gcode input{height:44px;border-radius:12px;border:1px solid var(--bd-w-140);background:var(--bg-k-280);color:var(--tx);font-family:Inter,sans-serif;font-size:15px;padding:0 12px;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+.fld input:focus,.gcode input:focus{border-color:var(--bd-5be38a-600)}
+.gcode{display:flex;gap:10px;justify-content:center}.gcode input{width:52px;height:60px;text-align:center;font-family:Michroma,sans-serif;font-size:22px;padding:0}
+.lnk{font-size:13px;color:var(--gr);cursor:pointer;margin-top:2px}.lnk.mu{color:var(--mu)}.small{font-size:12.5px;color:var(--mu)}
+.gerr{width:380px;text-align:left;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-ff6b5e-080);padding:10px 14px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.45;box-sizing:border-box}
+.gerr:empty{display:none}
 @font-face{font-family:Inter;src:url(../../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:Michroma;src:url(../../print3d/fonts/michroma.woff2) format('woff2');font-display:block}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -87,6 +95,33 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     <div class="wtag">Your all-in-one 3D printing studio.</div>
     <div class="go" data-go="sagree">Set Up My Printer<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
     <div class="wtitle">WELCOME</div>
+    <div class="lnk" id="slink" style="margin-top:22px" role="button" tabindex="0">Already Have An Account? Sign In</div>
+  </div>
+</div>
+
+<div class="stage" id="ssign">
+  <div class="back" data-go="s1"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="box">
+    <div class="hero">WELCOME BACK</div>
+    <div class="ld">Sign in. Your printers and filament are saved to your account.</div>
+    <label class="fld">Email<input id="se" type="email" autocomplete="email" spellcheck="false"></label>
+    <div class="gerr" id="serr"></div>
+    <div class="go off" id="sgo">Send My Code<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="small">No password. We email you a 6-digit code.</div>
+    <div class="lnk mu" data-go="sagree" role="button" tabindex="0">New To PRINT3D? Set Up My Printer</div>
+  </div>
+</div>
+
+<div class="stage" id="scode">
+  <div class="back" data-go="ssign"><svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>Back</div>
+  <div class="box">
+    <div class="hero">CHECK YOUR EMAIL</div>
+    <div class="ld" id="scld"></div>
+    <div class="gcode" id="sbox"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
+    <div class="small">Not there? Look in your Promotions or Spam folder.</div>
+    <div class="gerr" id="scerr"></div>
+    <div class="go off" id="scgo">Continue<svg class="ic" viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div class="lnk" id="sagain" role="button" tabindex="0">Send A New Code</div>
   </div>
 </div>
 
@@ -329,8 +364,58 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   document.getElementById("agreego").addEventListener("click", function(){
     if (!allTicked()) return;
     send("printed_agree", {at: new Date().toISOString()});
-    if (!agreeOnly) show("smaker");
+    if (!agreeOnly) { if (returning) returningFinish(); else show("smaker"); }
   });
+  // ---- a returning member signs in here; setup is then set up for the account's printers ----
+  var returning = false, sEmail = "", sBusy = false, accountPrinters = [];
+  var sboxes = document.querySelectorAll("#sbox input");
+  function sCode(){ var c = ""; for (var i = 0; i < sboxes.length; i++) c += sboxes[i].value; return c.replace(/\D/g, ""); }
+  function sDraw(){
+    document.getElementById("sgo").classList.toggle("off", sBusy || !/^\S+@\S+\.\S+$/.test(document.getElementById("se").value.trim()));
+    document.getElementById("scgo").classList.toggle("off", sBusy || sCode().length !== 6);
+  }
+  function sAsk(){ sBusy = true; sDraw(); send("printed_account_code", {email: sEmail}); }
+  function sVerify(){ if (sBusy || sCode().length !== 6) return; document.getElementById("scerr").textContent = ""; sBusy = true; sDraw(); send("printed_account_signin", {email: sEmail, code: sCode()}); }
+  document.getElementById("slink").addEventListener("click", function(){ show("ssign"); setTimeout(function(){ document.getElementById("se").focus(); }, 0); });
+  document.getElementById("se").addEventListener("input", sDraw);
+  document.getElementById("se").addEventListener("keydown", function(e){ if (e.key === "Enter") document.getElementById("sgo").click(); });
+  document.getElementById("sgo").addEventListener("click", function(){
+    if (this.classList.contains("off")) return;
+    document.getElementById("serr").textContent = "";
+    sEmail = document.getElementById("se").value.trim(); sAsk();
+  });
+  document.getElementById("scgo").addEventListener("click", function(){ if (!this.classList.contains("off")) sVerify(); });
+  document.getElementById("sagain").addEventListener("click", function(){ if (!sBusy) { document.getElementById("scerr").textContent = ""; sAsk(); } });
+  Array.prototype.forEach.call(sboxes, function(bx, i){
+    bx.addEventListener("input", function(){
+      var d = bx.value.replace(/\D/g, "");
+      if (d.length > 1) { for (var k = 0; k < sboxes.length; k++) sboxes[k].value = d.charAt(k) || ""; sboxes[Math.min(d.length, 6) - 1].focus(); }
+      else { bx.value = d; if (d && i < sboxes.length - 1) sboxes[i + 1].focus(); }
+      sDraw(); if (sCode().length === 6) sVerify();
+    });
+    bx.addEventListener("keydown", function(e){ if (e.key === "Backspace" && !bx.value && i > 0) { sboxes[i - 1].value = ""; sboxes[i - 1].focus(); sDraw(); } });
+  });
+  // The app's answer (GuideFrame::account_watch): a code went out, it went wrong, or the member is in.
+  window.P3DGuideAccount = function(r){
+    sBusy = false; sDraw();
+    if (r && r.signed_in) { returning = true; accountPrinters = r.printers || []; show("sagree"); return; }
+    if (r && r.note === "code_sent") {
+      document.getElementById("scld").textContent = "We sent a 6-digit code to " + sEmail + ".";
+      for (var k = 0; k < sboxes.length; k++) sboxes[k].value = "";
+      if (!document.getElementById("scode").classList.contains("on")) show("scode");
+      sDraw(); sboxes[0].focus(); return;
+    }
+    if (r && r.note) document.getElementById(document.getElementById("scode").classList.contains("on") ? "scerr" : "serr").textContent = r.note;
+  };
+  // Signed in and agreed: set up for the printers the account knows, and the Printer page finds them.
+  // A member with none saved goes on like anyone new (the account step at the end is left out).
+  function returningFinish(){
+    if (!accountPrinters.length) { show("smaker"); return; }
+    var data = {};
+    for (var i = 0; i < accountPrinters.length; i++) data[accountPrinters[i]] = {model: accountPrinters[i]};
+    send("save_userguide_models", {data: data});
+    send("user_guide_finish", {data: {action: "finish", printed_connect: true, printed_ai: false, printed_ai_other: false, printed_model: accountPrinters[0], printed_returning: true}});
+  }
   if (!agreeOnly) steps("s1");
   refresh();
   fit();

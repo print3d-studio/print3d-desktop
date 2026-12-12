@@ -630,7 +630,7 @@ void PrintedHub::printer_names_heard()
             name_in(m_data["store"], kept);
             live = true;
         } else if (!here.empty() && kept.empty())
-            account.printer_named(serial, here);
+            account.printer_named(serial, here, text_of(m_data, "model"));
     }
     if (m_data.contains("parked") && m_data["parked"].is_array())
         for (json& other : m_data["parked"]) {
@@ -645,7 +645,7 @@ void PrintedHub::printer_names_heard()
                 other["name"] = kept;
                 parked_named  = true;
             } else if (!here.empty() && kept.empty())
-                account.printer_named(s, here);
+                account.printer_named(s, here, text_of(other, "model"));
         }
     if (live || parked_named)
         save();
@@ -835,8 +835,9 @@ void PrintedHub::ask_cards(PageAnswer done)
     ask_page("GET", "/desk/cards", "", std::move(done));
 }
 
-void PrintedHub::setup_picked(const std::string& printer_model)
+void PrintedHub::setup_picked(const std::string& printer_model, bool returning)
 {
+    m_setup_returning = returning;
     if (const PrintedModel* m = printed_model_named(printer_model); m != nullptr)
         m_setup_model = m->key;
     m_setup_pending = true;
@@ -995,6 +996,7 @@ json PrintedHub::info_json() const
         prepare = m_setup_model;
     return {{"prepare_model", prepare},
             {"setting_up", m_setup_pending},
+            {"returning", m_setup_returning},
             {"id", text_of(m_data, "id")},
             {"model", text_of(m_data, "model")},
             {"ams", m_data.value("ams", true)},
@@ -1118,6 +1120,7 @@ void PrintedHub::on_message(const std::string& text)
         connect();
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
     } else if (command == "printed_finish") {
+        m_setup_returning = false;
         if (data.contains("model") && data["model"].is_string())
             m_data["model"] = data["model"].get<std::string>().substr(0, 24);
         if (data.contains("ams") && data["ams"].is_boolean())
@@ -1184,7 +1187,7 @@ void PrintedHub::on_message(const std::string& text)
                 settings["name"]           = name;
                 other["name"]              = name;
                 other["store"]["settings"] = settings.dump();
-                PrintedAccount::get().printer_named(text_of(other, "serial"), name);
+                PrintedAccount::get().printer_named(text_of(other, "serial"), name, text_of(other, "model"));
             } else {
                 const double hours  = data.contains("hours") && data["hours"].is_number() ? data["hours"].get<double>() : -1.0;
                 const double prints = data.contains("prints") && data["prints"].is_number() ? data["prints"].get<double>() : -1.0;
@@ -1325,7 +1328,8 @@ void PrintedHub::on_message(const std::string& text)
         if (what == "code")
             account.ask_code(text_of(data, "email").substr(0, 254));
         else if (what == "signin")
-            account.sign_in(text_of(data, "email").substr(0, 254), text_of(data, "code").substr(0, 12));
+            account.sign_in(text_of(data, "email").substr(0, 254), text_of(data, "code").substr(0, 12), text_of(data, "name").substr(0, 60),
+                            data.contains("marketing") && data["marketing"].is_boolean() && data["marketing"].get<bool>());
         else if (what == "signout")
             account.sign_out();
         else if (what == "name")
@@ -1377,7 +1381,7 @@ void PrintedHub::on_message(const std::string& text)
             if (key == "settings") {
                 const std::string after = named_in(m_data["store"]);
                 if (!after.empty() && after != before)
-                    PrintedAccount::get().printer_named(text_of(m_data, "serial"), after);
+                    PrintedAccount::get().printer_named(text_of(m_data, "serial"), after, text_of(m_data, "model"));
             }
             // Every page keeps its own copy of the saved data; tell the others it changed.
             broadcast({{"type", "store"}, {"key", key}, {"value", data["value"]}});
@@ -1660,8 +1664,9 @@ void PrintedHub::look_for_printers()
         m_finder = std::make_unique<PrintedFinder>([this](const PrintedFinder::Printer& p) {
             on_gui([this, p] {
                 heard(p);
+                // kept: the name the account keeps for this printer (a returning member sees it named).
                 const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only},
-                                    {"maker", p.creality ? "creality" : "bambu"}};
+                                    {"maker", p.creality ? "creality" : "bambu"}, {"kept", PrintedAccount::get().printer_name_kept(p.serial)}};
                 for (auto& known : m_found) {
                     if (text_of(known, "serial") == p.serial) {
                         if (known == entry)

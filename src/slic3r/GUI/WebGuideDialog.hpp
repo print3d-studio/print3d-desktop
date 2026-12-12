@@ -11,6 +11,8 @@
 #include <wx/toplevel.h>
 #include <wx/string.h>
 #include <wx/event.h>
+#include <wx/timer.h>
+#include <memory>
 #include <string>
 #include <wx/gdicmn.h>
 #include <boost/filesystem/path.hpp>
@@ -153,6 +155,11 @@ private:
     // lambdas so they don't touch `this` after the object is freed.
     std::shared_ptr<std::atomic<bool>> m_cancel_token{std::make_shared<std::atomic<bool>>(false)};
     std::unique_ptr<boost::thread> m_load_task;
+    // printed: a returning member signs in on setup's first pages. The account answers in its own time;
+    // this looks every 400 ms and tells the page (P3DGuideAccount).
+    void                     account_watch();
+    std::unique_ptr<wxTimer> m_account_timer;
+    int                      m_account_ticks{0};
 
     // User Config
     bool PrivacyUse;

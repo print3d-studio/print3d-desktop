@@ -41,7 +41,8 @@ public:
     bool pro() const;
 
     void ask_code(const std::string& email);                        // emails a sign-in code
-    void sign_in(const std::string& email, const std::string& code); // trades it for a key
+    // name and marketing come from setup's Create Your Account (a sign-in from Settings sends neither).
+    void sign_in(const std::string& email, const std::string& code, const std::string& name = {}, bool marketing = false);
     void sign_out();
     void rename(const std::string& name);
     void refresh();
@@ -74,7 +75,11 @@ public:
     // Printer names, kept with the account so a printer added again (after a repair, or on another
     // computer) comes back with its name. The relay knows each printer only by a hash of its serial.
     void        printer_names();                                                   // asks the relay; PrintedHub::printer_names_heard() applies them
-    void        printer_named(const std::string& serial, const std::string& name); // keeps a name (empty forgets it)
+    void        printer_named(const std::string& serial, const std::string& name, const std::string& model = {}); // empty name forgets it
+    // The models of the printers the account knows ("x2d"), once the names have been heard: setup
+    // sets a returning member's new computer up for them.
+    nlohmann::json printer_models() const;
+    bool           printer_names_heard() const { return m_names_heard; }
     std::string printer_name_kept(const std::string& serial) const;                // "" when the account has none
     // The filament library, kept with the account spool by spool (PrintedHub::library_heard applies
     // what comes down; PrintedHub sends each change up with library_push).
@@ -124,6 +129,8 @@ private:
     long long           m_pair_expires{0};
     nlohmann::json      m_devices = nlohmann::json::array(); // as the relay lists them: id, name, kind, created, seen
     std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
+    nlohmann::json                     m_printer_list = nlohmann::json::array(); // as the relay lists them: printer, name, model
+    bool                               m_names_heard{false};
     std::shared_ptr<wxTimer>           m_library_timer;  // asks for the library's changes every two minutes
 };
 

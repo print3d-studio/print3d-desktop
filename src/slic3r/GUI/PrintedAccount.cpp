@@ -158,6 +158,8 @@ void PrintedAccount::took(const json& account)
 void PrintedAccount::forget()
 {
     m_printer_names.clear();
+    m_printer_list = json::array();
+    m_names_heard  = false;
     printed_secret_forget(KEY_NAME);
     m_token.clear();
     m_signed_in = false;
@@ -423,6 +425,8 @@ void PrintedAccount::printer_names()
         if (status != 200 || !body.contains("printers") || !body["printers"].is_array())
             return; // offline: the names already given stay as they are
         m_printer_names.clear();
+        m_printer_list = body["printers"];
+        m_names_heard  = true;
         for (const json& p : body["printers"])
             if (p.is_object() && !text(p, "printer").empty() && !text(p, "name").empty())
                 m_printer_names[text(p, "printer")] = text(p, "name");
@@ -430,7 +434,7 @@ void PrintedAccount::printer_names()
     });
 }
 
-void PrintedAccount::printer_named(const std::string& serial, const std::string& name)
+void PrintedAccount::printer_named(const std::string& serial, const std::string& name, const std::string& model)
 {
     const std::string key = printer_key(serial);
     if (!m_signed_in || key.empty())
@@ -442,7 +446,19 @@ void PrintedAccount::printer_named(const std::string& serial, const std::string&
         m_printer_names.erase(key);
     else
         m_printer_names[key] = name;
-    call("POST", "/v1/printers/name", {{"printer", key}, {"name", name}}, [](unsigned, const json&) {});
+    json body = {{"printer", key}, {"name", name}};
+    if (!model.empty())
+        body["model"] = model;
+    call("POST", "/v1/printers/name", body, [](unsigned, const json&) {});
+}
+
+json PrintedAccount::printer_models() const
+{
+    json out = json::array();
+    for (const json& p : m_printer_list)
+        if (p.is_object() && !text(p, "model").empty() && std::find(out.begin(), out.end(), text(p, "model")) == out.end())
+            out.push_back(text(p, "model"));
+    return out;
 }
 
 std::string PrintedAccount::printer_name_kept(const std::string& serial) const
@@ -545,13 +561,18 @@ void PrintedAccount::ask_code(const std::string& email)
     });
 }
 
-void PrintedAccount::sign_in(const std::string& email, const std::string& code)
+void PrintedAccount::sign_in(const std::string& email, const std::string& code, const std::string& name, bool marketing)
 {
     if (m_busy)
         return;
     m_busy = true;
     changed();
-    call("POST", "/v1/auth/verify", {{"email", email}, {"code", code}, {"device", wxGetHostName().utf8_string()}},
+    json ask = {{"email", email}, {"code", code}, {"device", wxGetHostName().utf8_string()}};
+    if (!name.empty())
+        ask["name"] = name;
+    if (marketing)
+        ask["marketing"] = true;
+    call("POST", "/v1/auth/verify", ask,
          [this](unsigned status, const json& body) {
              m_busy = false;
              const std::string token = text(body, "token");
