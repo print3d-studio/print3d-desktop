@@ -155,6 +155,9 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .lockcta{display:none;position:absolute;inset:0;z-index:2;place-items:center}
 #ai-card.lockd .lockcta{display:grid}
 .lockcta .btn{height:48px;padding:0 30px;font-size:15px;box-shadow:0 14px 40px var(--sh-k-550)}
+.lockcta .in{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lockcta .tri{font-size:13px;color:var(--tx-6ef09a);cursor:pointer;text-shadow:0 2px 12px var(--sh-k-550)}
+.lockcta .tri:hover{text-decoration:underline}
 /* Plan page (Ian, 2026-12-04): the three plans side by side; the one you are on is outlined. Ultra is orange and not for sale yet. */
 .plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
 .plan{padding:24px 24px 22px;display:flex;flex-direction:column;gap:14px;min-width:0;position:relative}
@@ -201,7 +204,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div class="pg" id="pg-ai">
       <div><h1>AI</h1><div class="lead">Bring your own AI. Describe what you want and it designs it, slices it and prints it.</div></div>
       <div class="glass card tight" id="ai-card"><div class="lab" style="margin-bottom:2px">Connect AI</div>
-        <div class="lockcta"><div role="button" tabindex="0" class="btn green" data-act="gopro" id="ai-get">Get PRINT3D Pro To Connect AI</div></div>
+        <div class="lockcta"><div class="in"><div role="button" tabindex="0" class="btn green" data-act="gopro">Get PRINT3D Pro To Connect AI</div><div role="button" tabindex="0" class="tri hide" data-act="gopro" id="ai-trial">7-Day Free Trial</div></div></div>
         <div class="row lk own" data-app="Claude"><div><div class="t">Claude<span class="badge rec">Recommended</span><div role="button" tabindex="0" class="qm" data-act="help" data-app="Claude" aria-label="How to connect Claude">?</div></div><div class="d" id="ai-d">Full control through the desktop app or a private link.</div><div class="pn">*Works on any Claude plan.</div></div>
           <div class="r"><div class="grp"><span class="gl">Desktop App</span><span class="badge hide" id="ai-on" style="background:var(--bg-5be38a-140);color:var(--tx-6ef09a)">Connected</span><div role="button" tabindex="0" class="btn hide" id="ai-connect" data-act="ai-connect">Connect</div><div role="button" tabindex="0" class="btn hide" id="ai-off" data-act="ai-disconnect">Disconnect</div></div><div class="grp"><span class="gl">Link</span><span class="badge on hide">Connected</span><div role="button" tabindex="0" class="btn" data-act="link-make">Create Link</div><div role="button" tabindex="0" class="btn red hide" data-act="link-revoke">Revoke</div></div></div></div>
         <div class="row lk" data-app="ChatGPT" data-d="Full control through a private link."><div><div class="t">ChatGPT<div role="button" tabindex="0" class="qm" data-act="help" data-app="ChatGPT" aria-label="How to connect ChatGPT">?</div></div><div class="d"></div><div class="pn">*Requires ChatGPT Plus or higher.</div></div>
@@ -269,7 +272,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div id="pothers"></div>
       <div class="hide" id="addmore" style="text-align:center"><div role="button" tabindex="0" class="btn" style="height:40px;padding:0 18px;font-size:14px;display:inline-flex" data-act="addanother" id="addbtn"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg><span id="addlbl">Add Another Printer</span></div><div class="hide" id="addnote" style="margin-top:10px;font-size:12.5px;color:var(--mu)">Must have PRINT3D Pro to add a second printer.</div></div>
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
-      <div class="glass away hide" id="away"><span>Control and view your printer remotely from your phone.</span><div role="button" tabindex="0" class="btn" data-act="gopro" id="away-get" style="height:34px;padding:0 16px;font-size:13px">Get PRINT3D Pro</div></div>
+      <div class="glass away hide" id="away"><span>Control and view your printer remotely from your phone.</span><div role="button" tabindex="0" class="btn" data-act="gopro" style="height:34px;padding:0 16px;font-size:13px">Get PRINT3D Pro</div></div>
     </div>
     <div class="pg on" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How PRINT3D looks and behaves on this computer.</div></div>
@@ -460,9 +463,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("si-email").classList.toggle("hide", step !== "email"); $("si-code").classList.toggle("hide", step !== "code");
     $("pro-get").classList.toggle("off", !!(ac.busy || ac.waiting));
     $("pro-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
-    // The other ways into the offer say "free" too, while the account still has its trial.
-    $("ai-get").textContent = trial ? "Start Free Trial To Connect AI" : "Get PRINT3D Pro To Connect AI";
-    $("away-get").textContent = trial ? "Start Free Trial" : "Get PRINT3D Pro";
+    // Under the AI page's Get button: the trial, while the account still has it (opens the Plan page).
+    $("ai-trial").classList.toggle("hide", !trial);
     // A member signing in does it in a small window over the page; starting a trial asks for
     // the email in place of the button.
     var own = !!step && !wantPlan, slot = own ? $("si-slot") : $("pro-offer");
