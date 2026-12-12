@@ -629,8 +629,8 @@ void PrintedHub::printer_names_heard()
         if (here.empty() && !kept.empty()) {
             name_in(m_data["store"], kept);
             live = true;
-        } else if (!here.empty())
-            account.printer_named(serial, here, text_of(m_data, "model")); // sends only what the account lacks
+        } else if (!here.empty() && (kept.empty() || kept == here))
+            account.printer_named(serial, here, text_of(m_data, "model")); // sends only what the account lacks (a name, or its model)
     }
     if (m_data.contains("parked") && m_data["parked"].is_array())
         for (json& other : m_data["parked"]) {
@@ -644,7 +644,7 @@ void PrintedHub::printer_names_heard()
                 name_in(other["store"], kept);
                 other["name"] = kept;
                 parked_named  = true;
-            } else if (!here.empty())
+            } else if (!here.empty() && (kept.empty() || kept == here))
                 account.printer_named(s, here, text_of(other, "model"));
         }
     if (live || parked_named)
