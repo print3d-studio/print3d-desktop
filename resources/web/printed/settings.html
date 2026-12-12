@@ -124,6 +124,10 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .stp b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--bg-5be38a-140);color:var(--gr);display:grid;place-items:center;font-size:12px;font-weight:600}
 .stp .t{font-size:13.5px;font-weight:600}.stp .d{font-size:12px;color:var(--mu);margin-top:4px;line-height:1.4;text-wrap:balance}
 .says{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.hows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.hows .hs{white-space:normal;text-wrap:balance;color:var(--tx-d0d4d7)}
+.saycols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}.saycols>div{display:flex;flex-direction:column;gap:8px}
+.sayt{font-size:12.5px;font-weight:600;color:var(--mu);padding:0 2px 2px}
+@media (max-width:900px){.hows,.saycols{grid-template-columns:1fr}}
 .say{border-radius:13px;background:var(--bg-w-045);border:1px solid var(--hl);padding:9px 14px;font-size:13.5px;color:var(--tx-d0d4d7)}
 .say:before{content:"\201C"}.say:after{content:"\201D"}
 .row.lk .d,.row.lk .pn{white-space:nowrap}
@@ -216,14 +220,27 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         </div>
         <div class="star">Keep PRINT3D open on this computer. More AI apps are coming soon.</div>
       </div>
+      <div class="glass card"><div class="lab">How It Works</div>
+        <div class="hows">
+          <div class="hs"><b>1</b><span>Connect Claude or ChatGPT above.</span></div>
+          <div class="hs"><b>2</b><span>Ask for what you want in your own words.</span></div>
+          <div class="hs"><b>3</b><span>It designs and slices it, then asks before it prints.</span></div>
+        </div>
+      </div>
       <div class="glass card"><div class="lab">Try Saying</div>
-        <div class="says">
-          <div class="say">Make me a picture frame for a 5 x 7 photo.</div>
-          <div class="say">Design a stand that holds my phone sideways.</div>
-          <div class="say">Help my kid design a dinosaur toy and print it in purple.</div>
-          <div class="say">Print a name tag that says Mia in pink.</div>
-          <div class="say">I need a hook for my headphones under my desk, in black.</div>
-          <div class="say">Make a small tray for my keys. What colors do I have loaded?</div>
+        <div class="saycols">
+          <div><div class="sayt">Check On Your Printer</div>
+            <div class="say">What's my printer doing right now?</div>
+            <div class="say">How long until my print is done?</div>
+            <div class="say">What colors do I have loaded?</div></div>
+          <div><div class="sayt">Make Something</div>
+            <div class="say">Make me a picture frame for a 5 x 7 photo.</div>
+            <div class="say">Print a name tag that says Mia in pink.</div>
+            <div class="say">Make a hook for my headphones, in black.</div></div>
+          <div><div class="sayt">Control A Print</div>
+            <div class="say">Pause my print, I need to check something.</div>
+            <div class="say">Turn the printer light on.</div>
+            <div class="say">Print that again, but in blue.</div></div>
         </div>
       </div>
     </div>
@@ -659,7 +676,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
                use: ["Start a new chat and press <i>+</i>.",
                      "Pick <i>PRINT3D</i>.",
                      "Tell it what to make. It asks before every print."],
-               note: "Needs ChatGPT Plus or higher.<br>Once it is set up on chatgpt.com, it works in the ChatGPT phone app too." } };
+               note: "*Needs ChatGPT Plus or higher." } };
   function showHelp(app){
     var h = HELP[app]; if (!h) return;
     function list(a){ return a.map(function(t, i){ return '<div class="hs"><b>' + (i + 1) + '</b><div>' + t + '</div></div>'; }).join(""); }
