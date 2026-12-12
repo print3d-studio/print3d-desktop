@@ -261,7 +261,8 @@ GuideFrame::GuideFrame(GUI_App *pGUI, long style)
     // wxLogMessage("User Agent: %s", m_browser->GetUserAgent());
 
     // Set a more sensible size for web browsing
-    wxSize pSize = FromDIP(wxSize(820, 660));
+    // printed: tall enough that no setup step needs shrinking (setup never scrolls).
+    wxSize pSize = FromDIP(wxSize(820, 720));
     SetSize(pSize);
 
     int screenheight = wxSystemSettings::GetMetric(wxSYS_SCREEN_Y, NULL);

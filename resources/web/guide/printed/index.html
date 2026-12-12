@@ -11,8 +11,8 @@
 :root{--bg:var(--bg-050607);--tx:var(--tx-f4f5f5);--mu:var(--tx-a3a9ad);--gr:var(--tx-5be38a);--hl:var(--bd-w-100);--hl2:var(--bd-w-140)}
 html,body{height:100%;overflow:hidden;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 body{background-image:radial-gradient(1100px 640px at 50% -12%,var(--gl-w-075),transparent 70%),radial-gradient(700px 500px at 60% 55%,var(--gl-5be38a-070),transparent 70%),radial-gradient(600px 420px at 100% 100%,var(--gl-ff8a3d-050),transparent 70%),var(--page)}
-.stage{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;padding:64px 24px 40px}
-/* The step sits below the bars and Back, centred when there is room and scrolling when the window is short. */
+.stage{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;padding:64px 24px 40px}
+/* The step sits below the bars and Back, centred. Never scrolls (Ian, Dec 12): a step taller than the window is shrunk to fit (fit() below). */
 .stage>.box{margin:auto}
 .stage.on{display:flex}
 .bars{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
@@ -264,7 +264,18 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
     steps(id);
     var s = document.querySelectorAll(".stage");
     for (var i = 0; i < s.length; i++) s[i].classList.toggle("on", s[i].id === id);
+    fit();
   }
+  // A step taller than the window is drawn smaller so it fits whole: setup never scrolls.
+  function fit(){
+    var st = document.querySelector(".stage.on"), b = st && st.querySelector(".box");
+    if (!b) return;
+    b.style.zoom = "";
+    var cs = getComputedStyle(st), room = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var h = b.offsetHeight;
+    if (h > room) b.style.zoom = Math.max(0.7, room / h).toFixed(3);
+  }
+  window.addEventListener("resize", fit);
   function chosen(){
     var out = [], t = document.querySelectorAll(".tile[data-model].on");
     for (var i = 0; i < t.length; i++) out.push(t[i].getAttribute("data-model"));
@@ -322,6 +333,8 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   });
   if (!agreeOnly) steps("s1");
   refresh();
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
 </script>
 </body>

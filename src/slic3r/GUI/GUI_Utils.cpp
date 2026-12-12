@@ -564,8 +564,10 @@ void WindowMetrics::sanitize_for_display(const wxRect &screen_rect)
 
 void WindowMetrics::center_for_display(const wxRect &screen_rect)
 {
-    rect.x = std::max(0, (screen_rect.GetWidth() - rect.GetWidth()) / 2);
-    rect.y = std::max(0, (screen_rect.GetHeight() - rect.GetHeight()) / 2);
+    // printed: centred inside the usable area, which on a Mac starts below the menu bar (and on Windows can
+    // start right of or below a taskbar). From the screen's corner, a full-height window went under the menu bar.
+    rect.x = screen_rect.GetX() + std::max(0, (screen_rect.GetWidth() - rect.GetWidth()) / 2);
+    rect.y = screen_rect.GetY() + std::max(0, (screen_rect.GetHeight() - rect.GetHeight()) / 2);
 }
 
 std::string WindowMetrics::serialize() const

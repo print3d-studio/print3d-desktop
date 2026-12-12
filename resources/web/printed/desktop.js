@@ -458,7 +458,7 @@
   Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [window.P3D_MODELS[k].soon ? "" : k, window.P3D_MODELS[k].name]; }); });
   var ov = null, model = "", maker = "", guessed = false, busy = false, everConnected = false, pickOnly = false;
   // Printers heard on the network, the one picked (its serial), and whether the address is being typed.
-  var found = [], picked = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
+  var found = [], picked = "", tried = "", manual = false, manualByUser = false, lookedSince = 0, findTimer = null;
   function g(id) { return document.getElementById(id); }
   // The last step: what feeds it. Only what fits this printer is offered, and what the printer reports is picked already.
   var feeding = false, feedBox = "", feedOn = "", feedTouched = false, feedTimer = null;
@@ -544,7 +544,7 @@
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var mk = e.target.closest("[data-maker]");
-      if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; lookedSince = Date.now(); if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); error(""); refresh(); return; }
+      if (mk) { if (mk.getAttribute("data-maker") !== maker) { model = ""; picked = ""; tried = ""; manual = manualByUser = false; } maker = mk.getAttribute("data-maker"); guessed = true; lookedSince = Date.now(); if (window.P3DBridge) window.P3DBridge.post("printed_find", { maker: maker }); error(""); refresh(); return; }
       if (e.target.closest("#p3-other")) { if (!busy) { maker = model = picked = ""; manual = manualByUser = false; guessed = true; error(""); refresh(); } return; }
       var bx = e.target.closest("[data-box]");
       if (bx) { feedTouched = true; feedPick(bx.getAttribute("data-box")); return; }
@@ -643,7 +643,7 @@
   function connect() {
     if (pickOnly) { if (model) finish(); return; }
     if (busy || !model) return;
-    error("");
+    error(""); tried = model;
     var c = chosen(), host = manual ? g("p3-host").value : (c ? c.host : "");
     fetch("/api/setup/connect", { method: "POST", body: JSON.stringify({ host: host, code: isK2() ? "" : g("p3-code").value, model: model }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) { error(d.error); return; } busy = true; refresh(); g("p3-msg").textContent = "Connecting To The Printer"; }); });
@@ -681,7 +681,10 @@
   function onLink(link, info) {
     if (!ov || feeding) return;
     if (link.state === "connected") {
-      if (busy) { busy = false; finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
+      // A Connect from this screen that failed at first (the printer was slow to answer) and then got
+      // through on the app's own retry is still that printer: finish with it, never ask which it is.
+      if (!busy && tried && !(info && info.model)) { if (!model) model = tried; busy = true; }
+      if (busy) { busy = false; tried = ""; error(""); finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
       everConnected = true;
       g("p3-code").value = "";
     }
@@ -698,6 +701,7 @@
     }
     // Connected, but the app does not know which printer it is (an earlier setup was cut short).
     pickOnly = !show && link.configured && link.state === "connected" && !(info && info.model);
+    if (pickOnly) error("");
     ov.classList.toggle("pickonly", pickOnly);
     g("p3-go").textContent = pickOnly ? "Continue" : "Connect";
     ov.style.display = (show || pickOnly) ? "flex" : "none";

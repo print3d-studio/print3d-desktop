@@ -353,7 +353,7 @@ else ()
             set(BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/printed.app/Contents/MacOS")
         endif()
         set(MACOSX_BUNDLE_ICON_FILE Icon.icns)
-        set(MACOSX_BUNDLE_BUNDLE_NAME "printed")
+        set(MACOSX_BUNDLE_BUNDLE_NAME "PRINT3D") # the name in the Mac menu bar; the bundle files keep "printed"
         set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${SoftFever_VERSION})
         set(MACOSX_BUNDLE_COPYRIGHT "printed is free software under the GNU AGPL v3. Based on OrcaSlicer.")
         if (XCODE)
