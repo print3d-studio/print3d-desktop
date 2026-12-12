@@ -440,8 +440,16 @@ void PrintedAccount::printer_named(const std::string& serial, const std::string&
     if (!m_signed_in || key.empty())
         return;
     const auto had = m_printer_names.find(key);
-    if (name.empty() ? had == m_printer_names.end() : (had != m_printer_names.end() && had->second == name))
+    // Already kept as it is (a model the account lacks is still sent: names kept before models were).
+    std::string kept_model;
+    for (const json& p : m_printer_list)
+        if (p.is_object() && text(p, "printer") == key)
+            kept_model = text(p, "model");
+    if (name.empty() ? had == m_printer_names.end() : (had != m_printer_names.end() && had->second == name && (model.empty() || model == kept_model)))
         return;
+    for (json& p : m_printer_list)
+        if (p.is_object() && text(p, "printer") == key && !model.empty())
+            p["model"] = model;
     if (name.empty())
         m_printer_names.erase(key);
     else
