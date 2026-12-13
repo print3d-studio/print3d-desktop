@@ -10,7 +10,7 @@
 .fld input,.gcode input{height:44px;border-radius:12px;border:1px solid var(--bd-w-140);background:var(--bg-k-280);color:var(--tx);font-family:Inter,sans-serif;font-size:15px;padding:0 12px;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text}
 .fld input:focus,.gcode input:focus{border-color:var(--bd-5be38a-600)}
 .gcode{display:flex;gap:10px;justify-content:center}.gcode input{width:52px;height:60px;text-align:center;font-family:Michroma,sans-serif;font-size:22px;padding:0}
-.lnk{font-size:13px;color:var(--gr);cursor:pointer;margin-top:2px}.lnk.mu{color:var(--mu)}.small{font-size:12.5px;color:var(--mu)}
+.lnk{font-size:13px;color:var(--tx);cursor:pointer;margin-top:2px}.lnk.mu{color:var(--mu)}.small{font-size:12.5px;color:var(--mu)}
 .gerr{width:380px;text-align:left;border-radius:14px;border:1px solid var(--bd-ff6b5e-500);background:var(--bg-ff6b5e-080);padding:10px 14px;font-size:13px;color:var(--tx-ffb4ac);line-height:1.45;box-sizing:border-box}
 .gerr:empty{display:none}
 @font-face{font-family:Inter;src:url(../../print3d/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
@@ -398,7 +398,7 @@ body.agreeonly .back,body.agreeonly .bars,body.agreeonly #sagree .stag{display:n
   // The app's answer (GuideFrame::account_watch): a code went out, it went wrong, or the member is in.
   window.P3DGuideAccount = function(r){
     sBusy = false; sDraw();
-    if (r && r.signed_in) { returning = true; accountPrinters = r.printers || []; show("sagree"); return; }
+    if (r && r.signed_in && r.printers) { returning = true; accountPrinters = r.printers || []; show("sagree"); return; }
     if (r && r.note === "code_sent") {
       document.getElementById("scld").textContent = "We sent a 6-digit code to " + sEmail + ".";
       for (var k = 0; k < sboxes.length; k++) sboxes[k].value = "";

@@ -550,7 +550,10 @@ void PrintedHub::library_heard(const json& spools)
                 if (other.contains("store"))
                     renumber_slots(other["store"], moved);
         save();
-        restart_pages();
+        // Told, not reloaded: a reload in the middle of setup's Connect lost the printer picked there.
+        broadcast({{"type", "store"}, {"key", "library"}, {"value", m_data["store"]["library"]}});
+        if (m_data["store"].contains("slots"))
+            broadcast({{"type", "store"}, {"key", "slots"}, {"value", m_data["store"]["slots"]}});
         return;
     }
 
@@ -650,8 +653,8 @@ void PrintedHub::printer_names_heard()
     if (live || parked_named)
         save();
     if (live)
-        restart_pages();
-    else if (parked_named)
+        broadcast({{"type", "store"}, {"key", "settings"}, {"value", m_data["store"]["settings"]}});
+    if (live || parked_named)
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 

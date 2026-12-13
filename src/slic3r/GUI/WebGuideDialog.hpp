@@ -157,7 +157,8 @@ private:
     std::unique_ptr<boost::thread> m_load_task;
     // printed: a returning member signs in on setup's first pages. The account answers in its own time;
     // this looks every 400 ms and tells the page (P3DGuideAccount).
-    void                     account_watch();
+    void                     account_watch(bool signing_in);
+    bool                     m_account_signing_in{false};
     std::unique_ptr<wxTimer> m_account_timer;
     int                      m_account_ticks{0};
 

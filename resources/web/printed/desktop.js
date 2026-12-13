@@ -463,7 +463,7 @@
     '#p3-acct .ok .tick svg{width:13px;height:13px;fill:none;stroke:var(--tx-050607);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0}#p3-acct .ok.on .tick svg{opacity:1}' +
     '#p3-acct .small{font-size:12.5px;color:var(--tx-a3a9ad);text-wrap:balance}' +
     '#p3-acode{display:flex;gap:10px;justify-content:center}#p3-acode input{width:52px;height:60px;text-align:center;font-family:Michroma,sans-serif;font-size:22px;padding:0}' +
-    '#p3-acct .alt.mu{color:var(--tx-a3a9ad)}#p3-rld{display:none}#p3-connect.back #p3-rld{display:block}';
+    '#p3-acct .alt{color:var(--tx-f4f5f5)}#p3-acct .alt.mu{color:var(--tx-a3a9ad)}#p3-rld{display:none}#p3-connect.back #p3-rld{display:block}';
   // Which of our models a printer is, from the code it announces itself with: [key, name to show].
   var CODES = {};
   Object.keys(window.P3D_MODELS).forEach(function (k) { (window.P3D_MODELS[k].codes || []).forEach(function (c) { CODES[c] = [window.P3D_MODELS[k].soon ? "" : k, window.P3D_MODELS[k].name]; }); });
@@ -793,6 +793,10 @@
       // A Connect from this screen that failed at first (the printer was slow to answer) and then got
       // through on the app's own retry is still that printer: finish with it, never ask which it is.
       if (!busy && tried && !(info && info.model)) { if (!model) model = tried; busy = true; }
+      // Connected and the page has forgotten what was picked (it was loaded again): the model setup
+      // picked is the one, before asking which printer it is.
+      var prep = info && !info.model && window.P3D_MODELS[info.prepare_model];
+      if (!busy && prep && !prep.soon && !everConnected && ov && ov.style.display !== "none") { model = info.prepare_model; busy = true; }
       if (busy) { busy = false; tried = ""; error(""); finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
       everConnected = true;
       g("p3-code").value = "";

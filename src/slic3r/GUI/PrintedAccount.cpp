@@ -595,6 +595,7 @@ void PrintedAccount::sign_in(const std::string& email, const std::string& code, 
              m_token     = token;
              m_signed_in = true;
              took(body.value("account", json::object()));
+             m_names_heard = false; // this account's printers, not the ones heard before signing in
              changed("signed_in");
              printer_names();
              library_pull();

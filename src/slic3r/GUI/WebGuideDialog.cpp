@@ -775,11 +775,11 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
         }
         else if (strCmd == "printed_account_code") {
             PrintedAccount::get().ask_code(j.value("email", std::string()).substr(0, 254));
-            account_watch();
+            account_watch(false);
         }
         else if (strCmd == "printed_account_signin") {
             PrintedAccount::get().sign_in(j.value("email", std::string()).substr(0, 254), j.value("code", std::string()).substr(0, 12));
-            account_watch();
+            account_watch(true);
         }
         else if (strCmd == "printed_agree") {
             // printed: the user ticked Print Responsibly and agreed to the Terms. Kept as a record:
@@ -877,9 +877,12 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
     wxString strAll = m_ProfileJson.dump(-1,' ',false, json::error_handler_t::ignore);
 }
 
-void GuideFrame::account_watch()
+// signing_in: answers a code (signed in, with the account's printers); otherwise a request for a code
+// (only whether it went out: a key left from an earlier install must not skip the code).
+void GuideFrame::account_watch(bool signing_in)
 {
-    m_account_ticks = 0;
+    m_account_ticks      = 0;
+    m_account_signing_in = signing_in;
     if (!m_account_timer) {
         m_account_timer = std::make_unique<wxTimer>();
         m_account_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
@@ -887,8 +890,10 @@ void GuideFrame::account_watch()
             ++m_account_ticks;
             if (account.shown().value("busy", false) && m_account_ticks < 100)
                 return;
-            json out = {{"note", account.note()}, {"signed_in", account.signed_in()}};
-            if (account.signed_in()) {
+            json out = {{"note", account.note()}, {"signed_in", m_account_signing_in && account.signed_in()}};
+            if (m_account_signing_in && account.note() != "signed_in" && account.note() != "")
+                out["signed_in"] = false; // the code was refused: the note says why
+            else if (m_account_signing_in && account.signed_in()) {
                 // The account's printers (up to 8 s): setup is set up for the same models.
                 if (!account.printer_names_heard() && m_account_ticks < 20)
                     return;
