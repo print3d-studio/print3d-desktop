@@ -956,6 +956,12 @@ void PrintedHub::account_state()
         unstash(key);
         // A printer kept with the account but never on this computer: listened for, and added once heard.
         look_for_printers();
+        // A saved Creality kept without its serial: asked for once, so the account can carry it.
+        bool unnamed = printed_is_creality(text_of(m_data, "model")) && text_of(m_data, "serial").empty();
+        for (const json& other : m_data["parked"])
+            unnamed = unnamed || (printed_is_creality(text_of(other, "model")) && text_of(other, "serial").empty());
+        if (unnamed && m_finder)
+            m_finder->ask_creality();
     }
     keep_plan_printers();
 }
@@ -1403,6 +1409,12 @@ void PrintedHub::on_message(const std::string& text)
         m_moved_from.clear();
         m_data["host"] = host;
         m_data["code"] = code;
+        // A Creality never reports its serial over its connection: take the one it answered with on the network,
+        // so the account can carry it to other computers (a Bambu Lab printer's comes in its own reports).
+        if (text_of(m_data, "serial").empty())
+            for (const json& f : m_found)
+                if (text_of(f, "host") == host && !text_of(f, "serial").empty())
+                    m_data["serial"] = text_of(f, "serial");
         m_code_unread  = false;
         if (k2)
             m_data["model"] = text_of(data, "model");
@@ -2021,6 +2033,22 @@ void PrintedHub::look_for_printers()
                     return;
                 m_found.push_back(entry);
                 broadcast({{"type", "found"}, {"printers", m_found}});
+                // A saved Creality kept without its serial (before it was taken at connect): it is this one.
+                bool named = false;
+                auto fill = [&](json& sp) {
+                    if (p.creality && text_of(sp, "serial").empty() && text_of(sp, "host") == p.host && printed_is_creality(text_of(sp, "model"))) {
+                        sp["serial"] = p.serial;
+                        named        = true;
+                    }
+                };
+                fill(m_data);
+                for (json& other : m_data["parked"])
+                    fill(other);
+                if (named) {
+                    save();
+                    if (PrintedAccount::get().printer_names_heard())
+                        printer_names_heard(); // the account learns it
+                }
                 adopt_found(); // one of the account's printers, new to this computer?
             });
         });
