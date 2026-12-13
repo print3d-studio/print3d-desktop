@@ -77,8 +77,10 @@ void PrintedAccount::start()
     m_signed_in = printed_secret_get(KEY_NAME, m_token) && !m_token.empty();
     if (m_signed_in)
         refresh();
-    else
+    else {
         m_account = json::object();
+        PrintedHub::get().keep_plan_printers(); // signed out, and now known to be
+    }
     // An app left open for days must still hear that a plan was renewed, cancelled or ended,
     // and must drop Pro when its paid-to date passes: ask again every hour.
     m_hourly = std::make_shared<wxTimer>();

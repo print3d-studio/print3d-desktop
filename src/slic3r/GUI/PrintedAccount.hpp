@@ -41,7 +41,9 @@ public:
     bool pro() const;
     // The plan is known: nobody is signed in, or the account has been heard from (kept from the last answer).
     // Not the copy kept on disk: a restart right after signing in can still hold the account before it (Dec 12).
-    bool plan_known() const { return !m_signed_in || m_plan_heard; }
+    // Only after start() has read the sign-in from the password store: before that everyone looks signed out
+    // (Dec 12: a printer was removed in the first second of start-up, twice).
+    bool plan_known() const { return m_started && (!m_signed_in || m_plan_heard); }
 
     void ask_code(const std::string& email);                        // emails a sign-in code
     // name and marketing come from setup's Create Your Account (a sign-in from Settings sends neither).
