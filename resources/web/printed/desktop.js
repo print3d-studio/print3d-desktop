@@ -805,6 +805,10 @@
       var prep = info && !info.model && !(info.others || []).length && window.P3D_MODELS[info.prepare_model];
       var sameKind = prep && (prep.maker === "creality") === (maker === "creality" || (!maker && !g("p3-code").value && !tried));
       if (!busy && prep && sameKind && !prep.soon && !everConnected && ov && ov.style.display !== "none") { model = info.prepare_model; busy = true; }
+      // Adding another Bambu Lab printer reloads this page mid-connect: finish with the model that printer
+      // announced (the app only fills it for a Bambu Lab connection), never ask which printer it is.
+      var said = info && !info.model && window.P3D_MODELS[info.announced_model];
+      if (!busy && said && !said.soon) { model = info.announced_model; busy = true; }
       if (busy) { busy = false; tried = ""; error(""); finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
       everConnected = true;
       g("p3-code").value = "";

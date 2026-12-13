@@ -1035,7 +1035,17 @@ json PrintedHub::info_json() const
     // Setup has just picked one and the slicer is still being set to it.
     if (prepare.empty())
         prepare = m_setup_model;
+    // The model the connected printer announced on the network, for a Bambu Lab connection the page has lost
+    // track of: connecting another printer reloads the page, so setup finishes with the printer's own word
+    // instead of asking which printer it is (Ian, 2026-12-13). Same rule as printed_finish.
+    std::string announced;
+    if (!text_of(m_data, "code").empty())
+        for (const json& f : m_found)
+            if (text_of(f, "host") == text_of(m_data, "host"))
+                if (const std::string said = printed_model_from_code(text_of(f, "model")); !said.empty() && !printed_is_creality(said))
+                    announced = said;
     return {{"prepare_model", prepare},
+            {"announced_model", announced},
             {"setting_up", m_setup_pending},
             {"returning", m_setup_returning},
             {"id", text_of(m_data, "id")},
