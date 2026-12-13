@@ -494,11 +494,11 @@
     ov.querySelector(".hero").textContent = code ? "CHECK YOUR EMAIL" : create ? "CREATE YOUR ACCOUNT" : "WELCOME BACK";
     g("p3-ald").textContent = code ? "We sent a 6-digit code to " + acctEmail + "." : create ? "It's free, and it keeps your filament and printers backed up." : "Sign in. Your printers and filament are saved to your account.";
     g("p3-arow").style.display = code ? "none" : "";
-    g("p3-arow").classList.toggle("one", !create); g("p3-anl").style.display = create ? "" : "none";
+    g("p3-anl").style.display = create ? "" : "none";
     g("p3-aok").style.display = create ? "" : "none";
     g("p3-acode").style.display = code ? "" : "none";
-    var name = g("p3-an").value.trim(), email = g("p3-ae").value.trim();
-    var ok = code ? codeVal().length === 6 : okEmail(email) && (!create || name.length > 0);
+    var email = g("p3-ae").value.trim();
+    var ok = code ? codeVal().length === 6 : okEmail(email) && (!create || (g("p3-an").value.trim().length > 0 && g("p3-al").value.trim().length > 0));
     g("p3-ago").textContent = code ? "Continue" : "Send My Code";
     g("p3-ago").classList.toggle("off", !ok || busy);
     g("p3-asm").textContent = code ? "Not there? Look in your Promotions or Spam folder." : "No password. We email you a 6-digit code.";
@@ -510,13 +510,15 @@
     acctErr("");
     if (acctMode === "code") {
       acctWait = true; acctDraw();
-      window.P3DBridge.post("printed_account_signin", { email: acctEmail, code: codeVal(), name: acctFrom === "create" ? g("p3-an").value.trim() : "", marketing: acctFrom === "create" && acctTips });
+      window.P3DBridge.post("printed_account_signin", { email: acctEmail, code: codeVal(), name: acctFrom === "create" ? acctName() : "", marketing: acctFrom === "create" && acctTips });
       return;
     }
     acctEmail = g("p3-ae").value.trim(); acctFrom = acctMode; acctWait = true; acctDraw();
     window.P3DBridge.post("printed_account_code", { email: acctEmail });
   }
   var acctFrom = "create";
+  // The account keeps one name: first and last, as typed (Ian, 2026-12-12: First Name and Last Name, not Your Name).
+  function acctName() { return (g("p3-an").value.trim() + " " + g("p3-al").value.trim()).trim(); }
   // The app's answer: a code was sent, it went wrong, or the account is signed in (setup carries on).
   function acctHeard(m) {
     if (!acctOn || !m) return;
@@ -611,7 +613,8 @@
       '<div id="p3-done"><div class="pic" id="p3-donepic"></div><div class="ld" id="p3-donet"></div><button class="go" id="p3-donego">Continue</button></div>' +
       '<div id="p3-feed"><div class="fl"></div><button class="go" id="p3-feedgo">Continue</button></div>' +
       '<div id="p3-acct"><div class="ld" id="p3-ald"></div>' +
-      '<div class="row" id="p3-arow"><label id="p3-anl">Your Name<input id="p3-an" autocomplete="name" spellcheck="false"></label><label>Email<input id="p3-ae" type="email" autocomplete="email" spellcheck="false"></label></div>' +
+      '<div class="row" id="p3-anl"><label>First Name<input id="p3-an" autocomplete="given-name" spellcheck="false"></label><label>Last Name<input id="p3-al" autocomplete="family-name" spellcheck="false"></label></div>' +
+      '<div class="row one" id="p3-arow"><label>Email<input id="p3-ae" type="email" autocomplete="email" spellcheck="false"></label></div>' +
       '<div class="ok" id="p3-aok" role="checkbox" tabindex="0" aria-checked="false"><div class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div>Send me tips and news from PRINT3D. You can stop them any time.</div></div>' +
       '<div id="p3-acode"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>' +
       '<div class="err" id="p3-aerr" style="display:none"></div>' +
@@ -644,7 +647,7 @@
       if (e.target.closest("#p3-alt")) { manual = !manual; manualByUser = manual; if (manual) picked = ""; refresh(); if (manual) g("p3-host").focus(); }
     });
     ["p3-host", "p3-code"].forEach(function (id) { g(id).addEventListener("input", refresh); });
-    ["p3-an", "p3-ae"].forEach(function (id) { g(id).addEventListener("input", acctDraw); });
+    ["p3-an", "p3-al", "p3-ae"].forEach(function (id) { g(id).addEventListener("input", acctDraw); });
     // The code boxes: one digit each, on to the next as it is typed; a pasted code fills them all.
     var boxes = ov.querySelectorAll("#p3-acode input");
     Array.prototype.forEach.call(boxes, function (bx, i) {
