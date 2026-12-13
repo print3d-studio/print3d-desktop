@@ -860,8 +860,33 @@ void PrintedHub::prepare_changed()
     broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 
+void PrintedHub::keep_plan_printers()
+{
+    // Only once the plan is known: an app just opened, or offline, never loses a printer on a guess.
+    if (!printed_paid_gate || !PrintedAccount::get().plan_known() || PrintedAccount::get().pro())
+        return;
+    if (!m_data.contains("parked") || !m_data["parked"].is_array())
+        return;
+    json&     parked = m_data["parked"];
+    const int keep   = std::max(0, printed_printers_free - (configured() ? 1 : 0)); // the printer in use stays
+    if (int(parked.size()) <= keep)
+        return;
+    while (int(parked.size()) > keep) {
+        json&             other = parked[parked.size() - 1];
+        const std::string id    = text_of(other, "id");
+        // Its name stays with the account (and in remember()), so it comes back by name if added again on Pro.
+        remember(other, other.value("store", json::object()));
+        printed_secret_forget(secret_name(id));
+        m_parked_codes.erase(id);
+        BOOST_LOG_TRIVIAL(info) << "printed: on Free, a saved printer was removed (" << text_of(other, "model") << ")";
+        parked.erase(parked.size() - 1);
+    }
+    save();
+}
+
 void PrintedHub::account_changed(const std::string& note)
 {
+    keep_plan_printers();
     const json status = PrintedApi::get().ai_status();
     broadcast({{"type", "ai"}, {"ai", status}, {"error", ""}, {"changed", false}, {"account_note", note}});
     // The plan also sets how many printers may be kept: the pages read that with the printer's facts.
@@ -1028,6 +1053,8 @@ void PrintedHub::attach(wxWebView* view)
     view->Bind(EVT_WEBVIEW_RECREATED, [](wxCommandEvent&) {});
     if (view != nullptr && std::find(m_views.begin(), m_views.end(), view) == m_views.end())
         m_views.push_back(view);
+    if (m_views.size() == 1)
+        keep_plan_printers(); // at start, for someone not signed in (a signed-in account is checked when it answers)
 }
 
 void PrintedHub::detach(wxWebView* view) { m_views.erase(std::remove(m_views.begin(), m_views.end(), view), m_views.end()); }

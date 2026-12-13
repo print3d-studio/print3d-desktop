@@ -39,6 +39,8 @@ public:
     // True while the relay says PRINT3D Pro is on (as last heard: it also holds offline until
     // the paid date the relay gave).
     bool pro() const;
+    // The plan is known: nobody is signed in, or the account has been heard from (kept from the last answer).
+    bool plan_known() const { return !m_signed_in || m_account.contains("pro_until"); }
 
     void ask_code(const std::string& email);                        // emails a sign-in code
     // name and marketing come from setup's Create Your Account (a sign-in from Settings sends neither).

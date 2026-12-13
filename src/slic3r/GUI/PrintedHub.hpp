@@ -89,6 +89,8 @@ public:
     bool has_printer() const { return configured(); }
     // The account or the plan changed: every page is told (as the "ai" message).
     void account_changed(const std::string& note);
+    // On Free, only one printer is kept: the others are removed (Ian, 2026-12-12: "we can't have anyone getting free").
+    void keep_plan_printers();
     // The account's printer names have come in (PrintedAccount::printer_names): an unnamed printer
     // takes the name the account keeps for it; one named only here gives the account its name.
     void printer_names_heard();
