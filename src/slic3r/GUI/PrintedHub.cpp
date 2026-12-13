@@ -1003,8 +1003,9 @@ void PrintedHub::unstash(const std::string& key)
             back.push_back(std::move(other));
             continue;
         }
+        // Its code went to the password store under its id when it was put away (the flag is only ever on disk).
         std::string code;
-        if (other.value("code_stored", false) && printed_secret_get(secret_name(id), code)) {
+        if (printed_secret_get(secret_name(id), code) && !code.empty()) {
             other["code"]       = code;
             m_parked_codes[id] = code;
         }
@@ -1022,6 +1023,8 @@ void PrintedHub::unstash(const std::string& key)
         return;
     }
     BOOST_LOG_TRIVIAL(info) << "printed: signed in; " << brought << " printer(s) brought back from the account";
+    if (PrintedAccount::get().printer_names_heard())
+        printer_names_heard(); // names heard before they were back: give them now
     if (!configured()) {
         std::string first = text_of(m_data["parked"][0], "id");
         for (const json& p : m_data["parked"])

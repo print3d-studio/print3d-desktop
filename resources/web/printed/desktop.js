@@ -718,7 +718,7 @@
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : back ? "WELCOME BACK" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
     g("p3-rld").textContent = !ours().length ? "Looking for your printers on your Wi-Fi." : isK2() ? "We found your printer. Press Connect to reconnect." : "We found your printer. Type its access code to reconnect.";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
-    g("p3-signin").style.display = maker || pickOnly || signedIn() || feeding ? "none" : "";
+    g("p3-signin").style.display = pickOnly || busy || signedIn() || feeding ? "none" : "";
     g("p3-rest").style.display = maker || pickOnly ? "" : "none";
     g("p3-other").style.display = maker && !pickOnly && !busy && !settingUp() ? "" : "none";
     ov.setAttribute("data-maker-on", pickOnly ? "bambu" : maker);
