@@ -101,6 +101,9 @@ public:
     // library_before_account); one joining an empty account gives it its library. After that each
     // spool's newer change wins, both ways.
     void library_heard(const nlohmann::json& spools);
+    // The account's records ([{scope, kind, data, at}]): each printer's print history (a union, newest 40) and
+    // calibration dates (the latest of each), and the project list of every computer on the account.
+    void records_heard(const nlohmann::json& records);
     // Every saved printer, the live one first: [{id, name, model, live}].
     nlohmann::json saved_printers(bool with_host = false) const;
     // Makes a saved printer the live one. Returns what is in the way, or an empty string.
@@ -169,6 +172,10 @@ private:
     void           unstash(const std::string& key);
     void           adopt_found();
     bool           has_serial(const std::string& serial) const;
+    // Sends a printer's history and calibration dates to the account when they differ from what it last had.
+    void           records_send(const nlohmann::json& printer, const nlohmann::json& store);
+    void           projects_send(const nlohmann::json& here);
+    std::map<std::string, std::string> m_record_sent; // scope|kind -> what the account has (as last sent or heard)
     std::chrono::steady_clock::time_point m_no_saves_until{};
     mutable std::map<std::string, std::string> m_parked_codes; // parked printers' codes as last put in the password store
     void broadcast(const nlohmann::json& message);

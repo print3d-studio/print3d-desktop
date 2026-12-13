@@ -97,7 +97,7 @@ const char* state_name(PrintedLink::State s)
 // belong to one printer (its name, its hours and prints, its alerts). The filament library is
 // shared by every printer.
 const char* const PRINTER_KEYS[] = {"host", "code", "serial", "pin", "cam_pin", "model", "ams"};
-const char* const PRINTER_STORE[] = {"settings", "stats", "alerts", "slots"};
+const char* const PRINTER_STORE[] = {"settings", "stats", "alerts", "slots", "calruns"}; // calruns: when each calibration last ran on this printer
 
 std::string secret_name(const std::string& id) { return "printer-access-code-" + id; }
 
@@ -1311,6 +1311,162 @@ void PrintedHub::attach(wxWebView* view)
 
 void PrintedHub::detach(wxWebView* view) { m_views.erase(std::remove(m_views.begin(), m_views.end(), view), m_views.end()); }
 
+// ---- records kept with the account: print history, calibration dates, the project list ----
+
+namespace {
+// A print as the account keeps it: no picture (too big) and no file paths (they are this computer's).
+json lean_print(const json& h)
+{
+    json out = json::object();
+    for (const char* key : {"name", "end", "seconds", "result", "layers", "plate", "grams", "partial", "task"})
+        if (h.contains(key))
+            out[key] = h[key];
+    return out;
+}
+std::string print_key(const json& h) { return std::to_string(h.value("end", 0LL)) + "|" + text_of(h, "name"); }
+json history_in(const json& store)
+{
+    const json st = json::parse(text_of(store, "stats"), nullptr, false);
+    return st.is_object() && st.contains("history") && st["history"].is_array() ? st["history"] : json::array();
+}
+json lean_history(const json& store)
+{
+    json out = json::array();
+    for (const json& h : history_in(store))
+        if (h.is_object())
+            out.push_back(lean_print(h));
+    return out;
+}
+json calruns_in(const json& store)
+{
+    const json c = json::parse(text_of(store, "calruns"), nullptr, false);
+    return c.is_object() ? c : json::object();
+}
+} // namespace
+
+void PrintedHub::records_send(const json& printer, const json& store)
+{
+    PrintedAccount& account = PrintedAccount::get();
+    const std::string scope = PrintedAccount::printer_key(text_of(printer, "serial"));
+    if (!account.signed_in() || scope.empty())
+        return;
+    const json        history = {{"log", lean_history(store)}};
+    const json        cal     = {{"runs", calruns_in(store)}};
+    const std::string h = history.dump(), c = cal.dump();
+    if (!history["log"].empty() && m_record_sent[scope + "|history"] != h) {
+        m_record_sent[scope + "|history"] = h;
+        account.record_push(scope, "history", history);
+    }
+    if (!cal["runs"].empty() && m_record_sent[scope + "|calruns"] != c) {
+        m_record_sent[scope + "|calruns"] = c;
+        account.record_push(scope, "calruns", cal);
+    }
+}
+
+void PrintedHub::projects_send(const json& here)
+{
+    PrintedAccount& account = PrintedAccount::get();
+    if (!account.signed_in())
+        return;
+    const std::string me = wxGetHostName().utf8_string();
+    // This computer's projects, then the other computers' as the account last had them.
+    json list = json::array();
+    for (const json& f : here) {
+        if (list.size() >= 20)
+            break;
+        list.push_back({{"name", text_of(f, "project_name")}, {"time", text_of(f, "time")}, {"plates", text_of(f, "plates")}, {"computer", me}});
+    }
+    for (const json& f : m_data.value("account_projects", json::array()))
+        if (text_of(f, "computer") != me && list.size() < 40)
+            list.push_back(f);
+    const json        data = {{"list", list}};
+    const std::string d    = data.dump();
+    if (m_record_sent["account|projects"] == d)
+        return;
+    m_record_sent["account|projects"] = d;
+    m_data["account_projects"]        = list;
+    save();
+    account.record_push("account", "projects", data);
+}
+
+void PrintedHub::records_heard(const json& records)
+{
+    if (!records.is_array())
+        return;
+    std::map<std::string, json> by; // scope|kind -> data
+    for (const json& r : records)
+        if (r.is_object() && r.contains("data") && r["data"].is_object())
+            by[text_of(r, "scope") + "|" + text_of(r, "kind")] = r["data"];
+    bool live_changed = false;
+    auto merge = [&](json& printer, json& store, bool live) {
+        const std::string scope = PrintedAccount::printer_key(text_of(printer, "serial"));
+        if (scope.empty())
+            return;
+        bool changed = false;
+        if (const auto r = by.find(scope + "|history"); r != by.end() && r->second.contains("log") && r->second["log"].is_array()) {
+            m_record_sent[scope + "|history"] = r->second.dump();
+            json st = json::parse(text_of(store, "stats"), nullptr, false);
+            if (!st.is_object())
+                st = json::object();
+            json mine = st.contains("history") && st["history"].is_array() ? st["history"] : json::array();
+            std::set<std::string> have;
+            for (const json& h : mine)
+                have.insert(print_key(h));
+            bool added = false;
+            for (const json& h : r->second["log"])
+                if (h.is_object() && h.value("end", 0LL) > 0 && have.insert(print_key(h)).second) {
+                    mine.push_back(h);
+                    added = true;
+                }
+            if (added) {
+                std::stable_sort(mine.begin(), mine.end(), [](const json& a, const json& b) { return a.value("end", 0LL) < b.value("end", 0LL); });
+                while (mine.size() > 40)
+                    mine.erase(mine.begin());
+                st["history"] = mine;
+                store["stats"] = st.dump();
+                changed        = true;
+            }
+        }
+        if (const auto r = by.find(scope + "|calruns"); r != by.end() && r->second.contains("runs") && r->second["runs"].is_object()) {
+            m_record_sent[scope + "|calruns"] = r->second.dump();
+            json runs = calruns_in(store);
+            bool later = false;
+            for (auto it = r->second["runs"].begin(); it != r->second["runs"].end(); ++it)
+                if (it.value().is_number() && (!runs.contains(it.key()) || !runs[it.key()].is_number() || runs[it.key()].get<double>() < it.value().get<double>())) {
+                    runs[it.key()] = it.value();
+                    later          = true;
+                }
+            if (later) {
+                store["calruns"] = runs.dump();
+                changed          = true;
+            }
+        }
+        if (changed && live)
+            live_changed = true;
+        records_send(printer, store); // whatever this computer had that the account did not
+    };
+    if (!m_data.contains("store") || !m_data["store"].is_object())
+        m_data["store"] = json::object();
+    if (configured())
+        merge(m_data, m_data["store"], true);
+    for (json& other : m_data["parked"]) {
+        if (!other.contains("store") || !other["store"].is_object())
+            other["store"] = json::object();
+        merge(other, other["store"], false);
+    }
+    if (const auto r = by.find("account|projects"); r != by.end() && r->second.contains("list") && r->second["list"].is_array()) {
+        m_data["account_projects"]        = r->second["list"];
+        m_record_sent["account|projects"] = r->second.dump();
+    }
+    save();
+    if (live_changed) {
+        broadcast({{"type", "store"}, {"key", "stats"}, {"value", m_data["store"]["stats"]}});
+        if (m_data["store"].contains("calruns"))
+            broadcast({{"type", "store"}, {"key", "calruns"}, {"value", m_data["store"]["calruns"]}});
+    }
+    send_recent();
+}
+
 void PrintedHub::send_recent()
 {
     MainFrame* frame = wxGetApp().mainframe;
@@ -1328,6 +1484,12 @@ void PrintedHub::send_recent()
         }
         list.push_back(std::move(one));
     }
+    projects_send(list);
+    // The other computers' projects on this account: shown after this computer's, not openable here.
+    const std::string me = wxGetHostName().utf8_string();
+    for (const json& f : m_data.value("account_projects", json::array()))
+        if (text_of(f, "computer") != me && !text_of(f, "name").empty())
+            list.push_back({{"project_name", text_of(f, "name")}, {"time", text_of(f, "time")}, {"plates", text_of(f, "plates")}, {"other", text_of(f, "computer")}});
     broadcast({{"type", "recent"}, {"list", std::move(list)}});
 }
 
@@ -1703,6 +1865,9 @@ void PrintedHub::on_message(const std::string& text)
             // A spool added, changed or deleted: the account's library hears of it.
             if (key == "library" && PrintedAccount::get().signed_in() && m_data.contains("libsync") && m_data["libsync"].value("joined", false))
                 PrintedAccount::get().library_push(library_stamp());
+            // A print finished or a calibration ran: the account keeps the history and dates too.
+            if ((key == "stats" || key == "calruns") && configured())
+                records_send(m_data, m_data["store"]);
             // Renamed: the account keeps the name too.
             if (key == "settings") {
                 const std::string after = named_in(m_data["store"]);
@@ -1722,6 +1887,8 @@ void PrintedHub::on_message(const std::string& text)
                 (*p)["store"] = json::object();
             (*p)["store"][key] = data["value"];
             save();
+            if (key == "stats")
+                records_send(*p, (*p)["store"]); // a print finished on a printer followed in the background
         }
     } else if (command == "printed_pref") {
         const std::string key = text_of(data, "key");

@@ -92,7 +92,7 @@ void PrintedAccount::start()
     m_hourly->Start(60 * 60 * 1000);
     // Another computer, or the phone through it, may have changed a spool.
     m_library_timer = std::make_shared<wxTimer>();
-    m_library_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) { library_pull(); });
+    m_library_timer->Bind(wxEVT_TIMER, [this](wxTimerEvent&) { library_pull(); records_pull(); });
     m_library_timer->Start(2 * 60 * 1000);
     m_notify_kept = wxGetApp().app_config->get(NOTIFY);
     m_notify.restore(json::parse(m_notify_kept, nullptr, false));
@@ -500,6 +500,27 @@ void PrintedAccount::library_pull()
     });
 }
 
+void PrintedAccount::records_pull()
+{
+    if (!m_signed_in || text(m_account, "email").empty())
+        return;
+    call("GET", "/v1/records", json::object(), [](unsigned status, const json& body) {
+        if (status == 200 && body.contains("records") && body["records"].is_array())
+            PrintedHub::get().records_heard(body["records"]);
+    });
+}
+
+void PrintedAccount::record_push(const std::string& scope, const std::string& kind, const json& data)
+{
+    if (!m_signed_in || scope.empty())
+        return;
+    const long long at = static_cast<long long>(wxGetUTCTimeMillis().GetValue());
+    call("POST", "/v1/records", {{"scope", scope}, {"kind", kind}, {"data", data}, {"at", at}}, [kind](unsigned status, const json&) {
+        if (status != 200)
+            BOOST_LOG_TRIVIAL(warning) << "printed records: the account did not take the " << kind << " (" << status << ")";
+    });
+}
+
 // Forty spools a call: the relay takes a request of limited size.
 void PrintedAccount::library_push(const json& spools)
 {
@@ -613,6 +634,7 @@ void PrintedAccount::sign_in(const std::string& email, const std::string& code, 
              changed("signed_in");
              printer_names();
              library_pull();
+             records_pull();
          });
 }
 
@@ -659,6 +681,7 @@ void PrintedAccount::refresh()
             links();
         printer_names();
         library_pull();
+        records_pull();
     });
 }
 

@@ -177,7 +177,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     list.forEach(function(f){
       var path = f.path || "", img = f.image || images[path];
       if (img) images[path] = img;
-      var date = when(f.time), card = document.createElement("div");
+      // A project made on another computer on this account: listed, but its file is there, not here.
+      var other = f.other || "", date = other ? "" : when(f.time), card = document.createElement("div");
       card.className = "bd" + (date ? "" : " gone");
       card.title = path;
       var th = document.createElement("div"); th.className = "th";
@@ -186,7 +187,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       var meta = document.createElement("div"); meta.className = "meta";
       var b = document.createElement("b"); b.textContent = (f.project_name || "").replace(/\.3mf$/i, "");
       var s = document.createElement("div"); s.className = "r";
-      var dt = document.createElement("i"); dt.textContent = date || f.time || ""; s.appendChild(dt);
+      var dt = document.createElement("i"); dt.textContent = other ? "On " + other : (date || f.time || ""); s.appendChild(dt);
       var pl = parseInt(f.plates, 10);
       if (pl > 0) { var pe = document.createElement("i"); pe.className = "end"; pe.textContent = pl + (pl === 1 ? " plate" : " plates"); s.appendChild(pe); }
       meta.appendChild(b); meta.appendChild(s); card.appendChild(th); card.appendChild(meta);

@@ -93,6 +93,10 @@ public:
     // what comes down; PrintedHub sends each change up with library_push).
     void        library_pull();
     void        library_push(const nlohmann::json& spools);
+    // Records kept with the account (PrintedHub::records_heard merges them): each printer's print history and
+    // calibration dates (scope: the printer's key), and the project list (scope "account").
+    void        records_pull();
+    void        record_push(const std::string& scope, const std::string& kind, const nlohmann::json& data);
     std::string email() const;
     // The account's printers as the relay lists them ({printer, name, model}), and the key each is kept under.
     const nlohmann::json& printer_list() const { return m_printer_list; }
