@@ -246,6 +246,10 @@ void PrintedHub::load()
         m_data["store"] = json::object();
     if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
         m_data["prefs"] = json::object();
+    // No library here but spools remembered from an account (a sign-out by an earlier build): forget them, so a
+    // page saving the empty library can never tell the account they were all deleted; the next sign-in joins afresh.
+    if (text_of(m_data["store"], "library").empty() && m_data.contains("libsync"))
+        m_data.erase("libsync");
     // Before printed kept more than one printer, the slots sat inside the shared library. They
     // go to the printer they were made on: the X2D if there is one (they name its A1 to A4).
     if (!m_data["store"].contains("slots")) {
@@ -502,8 +506,12 @@ void PrintedHub::library_heard(const json& spools)
         lib["items"] = json::array();
     if (!lib.contains("next") || !lib["next"].is_number())
         lib["next"] = 1;
+    // A library emptied by signing out still remembers the account's spools: it joins again and takes them, never
+    // reads as every spool deleted (a deleted spool is sent at once and forgotten here, so ids only outlive a wipe).
+    const bool wiped = lib["items"].empty() && m_data.contains("libsync") && m_data["libsync"].is_object() &&
+                       m_data["libsync"].contains("ids") && m_data["libsync"]["ids"].is_object() && !m_data["libsync"]["ids"].empty();
     // Another account on this computer: its spools are its own, every spool here starts over.
-    if (!m_data.contains("libsync") || !m_data["libsync"].is_object() || text_of(m_data["libsync"], "account") != email)
+    if (wiped || !m_data.contains("libsync") || !m_data["libsync"].is_object() || text_of(m_data["libsync"], "account") != email)
         m_data["libsync"] = {{"account", email}, {"joined", false}, {"ids", json::object()}};
     library_stamp();
     json& sync = m_data["libsync"];
@@ -979,6 +987,8 @@ void PrintedHub::stash(const std::string& key)
     // The filament library is the account's: it comes back from the account at the next sign-in.
     m_data["store"].erase("library");
     m_data["store"].erase("library_before_account");
+    m_data.erase("library_before_account");
+    m_data.erase("libsync"); // the next sign-in joins afresh and takes the account's library
     BOOST_LOG_TRIVIAL(info) << "printed: signed out; " << (any ? "the printers were put away with the account" : "no printers") << ", this computer is clean";
     save();
     restart_pages();
