@@ -523,7 +523,8 @@
     var ac = (m.ai && m.ai.account) || {}, note = m.account_note || "";
     if (ac.signed_in) { acctOn = false; acctDone = true; acctWait = false; ov.classList.remove("acct"); finish(); return; }
     if (note === "code_sent") { acctWait = false; acctMode = "code"; var b = ov.querySelectorAll("#p3-acode input"); for (var i = 0; i < b.length; i++) b[i].value = ""; acctDraw(); b[0].focus(); return; }
-    if (note && note !== "line" && note !== "signed_in") { acctWait = false; acctErr(note); }
+    // A note that is one word ("line", "signed_in") is the app's own: only a sentence is shown.
+    if (note && note.indexOf(" ") >= 0) { acctWait = false; acctErr(note); }
     if (!ac.busy) acctWait = false;
     acctDraw();
   }
