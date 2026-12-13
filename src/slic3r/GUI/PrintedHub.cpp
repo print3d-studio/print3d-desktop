@@ -1142,6 +1142,9 @@ void PrintedHub::on_message(const std::string& text)
         const std::string host = trimmed(text_of(data, "host"));
         const std::string code = trimmed(text_of(data, "code"));
         const bool        k2   = printed_is_creality(text_of(data, "model"));
+        // What the pages asked for, so a log shows the path taken (never the code itself).
+        BOOST_LOG_TRIVIAL(info) << "printed: connect asked: model '" << text_of(data, "model") << "', " << (code.empty() ? "no code" : "with a code")
+                                << "; saved printer '" << text_of(m_data, "model") << "', " << int(m_data["parked"].size()) << " set aside";
         if (host.empty() || (code.empty() && !k2))
             return;
         // Never over a saved printer: one at another address is a new printer, and the saved one is set aside
@@ -1176,6 +1179,7 @@ void PrintedHub::on_message(const std::string& text)
         connect();
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
     } else if (command == "printed_finish") {
+        BOOST_LOG_TRIVIAL(info) << "printed: setup finished with model '" << text_of(data, "model") << "'";
         m_setup_returning = false;
         if (data.contains("model") && data["model"].is_string()) {
             std::string model = data["model"].get<std::string>().substr(0, 24);
@@ -1206,6 +1210,7 @@ void PrintedHub::on_message(const std::string& text)
         // Forgets the live printer, or a parked one when its id is given. With the live one
         // gone, the first parked printer takes its place.
         const std::string id = text_of(data, "id");
+        BOOST_LOG_TRIVIAL(info) << "printed: forget asked for " << (id.empty() || id == text_of(m_data, "id") ? "the printer in use" : "a printer set aside");
         if (!id.empty() && id != text_of(m_data, "id")) {
             json& parked = m_data["parked"];
             for (size_t i = 0; i < parked.size(); ++i)
@@ -1307,6 +1312,7 @@ void PrintedHub::on_message(const std::string& text)
             break;
         }
     } else if (command == "printed_add_printer") {
+        BOOST_LOG_TRIVIAL(info) << "printed: add another printer asked; " << (configured() ? 1 : 0) + int(m_data["parked"].size()) << " saved, limit " << printer_limit();
         // The plan says how many printers may be kept (the pages dim Add and say why; this is
         // the lock behind them).
         if ((configured() ? 1 : 0) + int(m_data["parked"].size()) >= printer_limit())
