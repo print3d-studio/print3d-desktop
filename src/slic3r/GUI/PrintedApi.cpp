@@ -594,6 +594,7 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             for (const json& saved : PrintedHub::get().saved_printers())
                 j["printers"].push_back({{"name", saved.value("name", std::string())}, {"model", saved.value("model", std::string())}, {"live", saved.value("live", false)}});
             j["project"] = printed_plate_json(plater());
+            j["chosen_spool"] = printed_easy_on() ? printed_easy_spool() : -1;
             j["settings"] = settings_json();
             if (!PrintedHub::get().last_send().is_null())
                 j["last_send"] = PrintedHub::get().last_send();
@@ -602,6 +603,9 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (!ok)
             return fail(503, BUSY);
         json j = json::parse(out.body, nullptr, false);
+        const int chosen = j.is_object() ? j.value("chosen_spool", -1) : -1;
+        if (j.is_object())
+            j.erase("chosen_spool");
         if (j.is_object() && j.value("printer_set_up", false)) {
             const Answer p = ask_page("GET", "/api/state", "");
             j["printer"]   = short_printer(p.status == 200 ? json::parse(p.body, nullptr, false) : json());
@@ -615,6 +619,26 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
                     for (json& plan_row : j["project"]["planned_spools"])
                         if (plan_row.is_object() && plan_row.contains("spool") && plan_row["spool"].is_string())
                             plan_row["spool"] = shown_slot(plan_row["spool"].get<std::string>());
+                    // One filament and a spool chosen (printed_choose_spool, or Simple): the Send window prints from that
+                    // spool, so the plan says so too. Matching by colour alone picked A3 for A4 when both were black.
+                    json& rows = j["project"]["planned_spools"];
+                    if (chosen >= 0 && rows.is_array() && rows.size() == 1 && rows[0].is_object()) {
+                        const std::string want = chosen <= 3 ? shown_slot(std::string("A") + static_cast<char>('1' + chosen)) :
+                                                 chosen == 255 ? "EXT R" : "EXT L";
+                        auto take = [&](const json& list) {
+                            if (list.is_array())
+                                for (const json& a : list)
+                                    if (a.value("slot", std::string()) == want || (want != "EXT R" && a.value("slot", std::string()) == "EXT" && chosen > 3)) {
+                                        rows[0]["spool"]         = a.value("slot", want);
+                                        rows[0]["spool_type"]    = a.value("type", std::string());
+                                        rows[0]["spool_color"]   = a.contains("color") ? a["color"] : json();
+                                        rows[0]["same_material"] = boost::algorithm::to_upper_copy(a.value("type", std::string())) ==
+                                                                   boost::algorithm::to_upper_copy(rows[0].value("type", std::string()));
+                                    }
+                        };
+                        take(j["printer"].value("spools", json::array()));
+                        take(j["printer"].value("external_spools", json::array()));
+                    }
                 }
             }
         }
@@ -674,14 +698,17 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         if (!fs::is_regular_file(file, ec))
             return fail(404, "There is no file at " + given + ".");
         // A file with questions to ask (an older project, a part outside the plate) holds this open.
-        const bool ok = on_gui_wait([file] {
+        const bool ok = on_gui_wait([file, ext] {
             Plater* p = plater();
             if (p == nullptr)
                 return fail(503, BUSY);
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
+            const bool was_empty = p->model().objects.empty();
             const std::vector<size_t> added = p->load_files({file}, LoadStrategy::LoadModel);
             if (added.empty())
                 return fail(422, "PRINT3D could not read that file as a 3D model.");
+            if (was_empty && ext != ".3mf")
+                p->set_project_name(_L("Untitled")); // a model on an empty plate names the project
             printed_name_untitled_project(p, file);
             return answer(200, {{"ok", true}, {"project", printed_plate_json(p)}});
         }, out, 90);
@@ -771,8 +798,18 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
         std::string name = boost::algorithm::to_upper_copy(kept_slot(data.value("slot", std::string())));
         if (!PrintedHub::get().has_printer())
             return fail(409, "No printer is set up in PRINT3D yet. The user adds one on the Printer tab.");
-        const Answer p  = ask_page("GET", "/api/state", "");
-        const json   st = p.status == 200 ? json::parse(p.body, nullptr, false) : json();
+        // Right after printed_switch_printer the new printer has not said what is loaded yet: wait up to 10 s for it.
+        json st;
+        for (int tries = 0; tries < 20; ++tries) {
+            const Answer p = ask_page("GET", "/api/state", "");
+            st = p.status == 200 ? json::parse(p.body, nullptr, false) : json();
+            const bool heard = st.is_object() && st.value("connected", false) &&
+                               ((st.contains("ams") && st["ams"].is_array() && !st["ams"].empty()) ||
+                                (st.contains("exts") && st["exts"].is_array() && !st["exts"].empty()));
+            if (heard)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
         if (!st.is_object())
             return fail(503, "The printer's state is not known yet. Try again in a few seconds.");
         int n = -1;
@@ -1015,8 +1052,11 @@ Answer PrintedApi::handle(const std::string& method, const std::string& path, co
             if (p->is_background_process_slicing())
                 return fail(409, "PRINT3D is slicing. Try again when it has finished.");
             wxGetApp().mainframe->select_tab(wxString(TAB_ID_PREPARE));
-            if (clear)
+            if (clear) {
                 p->delete_all_objects_from_model();
+                // An empty plate is a new project: the next model names it, not the last one (Ian, 2026-12-12: cubes went out as NBA_Ball_V1).
+                p->set_project_name(_L("Untitled"));
+            }
             else if (p->model().objects.empty())
                 return fail(409, "There is nothing on the plate to arrange.");
             else
