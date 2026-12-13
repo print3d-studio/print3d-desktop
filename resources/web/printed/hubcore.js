@@ -558,6 +558,8 @@
       // The printer says FAILED for a print somebody stopped (error 0300-400C or 0500-400E). That is not a failure.
       state: (p.gcode_state === "FAILED" && (Number(p.print_error) === 50348044 || Number(p.print_error) === 83902478 || lastResult() === "stopped")) ? "STOPPED" : (p.gcode_state || "UNKNOWN"),
       job: p.subtask_name || p.gcode_file || "",
+      // What a Bambu printer with plate detection says about its build plate (device.plate: base, mat, cur_id, tar_id).
+      plate_report: dev.plate && typeof dev.plate === "object" ? dev.plate : null,
       percent: num(p.mc_percent),
       remaining_min: num(p.mc_remaining_time),
       layer: num(p.layer_num),

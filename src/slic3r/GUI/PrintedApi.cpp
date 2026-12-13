@@ -132,7 +132,7 @@ json short_printer(const json& st)
         return {{"error", "The printer's state is not known yet."}};
     json out = json::object();
     for (const char* key : {"printer_name", "connected", "state", "job", "percent", "remaining_min", "layer", "total_layers", "bed", "chamber",
-                            "door", "light", "speed", "ext"})
+                            "door", "light", "speed", "ext", "plate_report"})
         if (st.contains(key))
             out[key] = st[key];
     out["nozzles"] = json::array();
