@@ -113,6 +113,17 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg-030405-620);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .modal .sheet{width:372px;padding:26px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(160deg,var(--bg-26292b-980),var(--bg-121415-980))}
 .modal .sheet h2{font-family:Michroma,sans-serif;font-weight:400;font-size:15px;letter-spacing:.08em}
+.acctrow #acct2.out{grid-column:1 / -1}
+#acct2.out .inrow{display:none}#acct2:not(.out) .outrow{display:none}
+#acct-drop{padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--hl);margin-top:2px}
+#acct-drop .signin{width:100%;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+#acct-drop .signin > .d{grid-column:1 / -1;margin:0;font-size:12.5px;color:var(--tx);text-align:left}
+#acct-drop .signin input{text-align:left;height:44px;background:var(--bg)}
+#acct-drop .signin #si-c{text-align:left}
+#acct-drop .signin .btn{height:44px;padding:0 22px;white-space:nowrap;align-self:center}
+#acct-drop .signin .spam{grid-column:1 / -1;text-align:left;margin:0}
+#acct-drop .signin .lnk{grid-column:1 / -1;justify-self:start;margin:0}
+#acct-drop [data-act="si-cancel"]{display:none}
 .modal .signin{width:100%}.modal .signin .d{font-size:12.5px;color:var(--mu);text-align:center;line-height:1.5;text-wrap:balance}
 .modal #pro-msg{font-size:12.5px;text-align:center;max-width:310px;line-height:1.5;text-wrap:balance}
 #pro-msg{color:var(--tx-ffb4ac)}#pro-msg.ok{color:var(--mu)}
@@ -261,7 +272,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="pro-r" id="pro-offer">
                               <div class="signin hide" id="si-email"><div class="d" id="si-hint">Your email. No password: we send you a code.</div>
             <input id="si-e" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" spellcheck="false">
-            <div role="button" tabindex="0" class="btn green" data-act="si-send">Send Code</div>
+            <div role="button" tabindex="0" class="btn green" data-act="si-send">Send My Code</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-cancel">Back</div></div>
           <div class="signin hide" id="si-code"><div class="d" id="si-sent">Enter the 6-digit code we emailed you.</div>
             <input id="si-c" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" spellcheck="false">
@@ -282,11 +293,13 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div><div class="t" id="acct-cancel-t">Cancel</div><div class="d" id="acct-cancel-d">You keep PRINT3D Pro until the date you have paid to.</div></div><div class="r"><div role="button" tabindex="0" class="btn red" id="acct-cancel-b" data-act="acct-cancel">Cancel Subscription</div></div></div>
       </div>
       <div class="glass card tight hide" id="acct2"><div style="display:flex;align-items:center;margin-bottom:2px"><div class="lab">Your Account</div><span class="badge hide" id="acct-out" style="margin-left:auto">Not Signed In</span></div>
-        <div class="row"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
-        <div class="row"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
-        <div class="row"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
-        <div class="row"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn hide" id="acct-phones-btn" data-act="phones-manage">Manage</div><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
-        <div role="button" tabindex="0" class="del" id="acct-del" data-act="acct-delete">Delete Account</div>
+        <div class="row outrow"><div style="min-width:0"><div class="t">Already Have An Account?</div><div class="d">Sign in to bring back your printers, filament library and plan.</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-in-btn" data-act="acct-in">Sign In</div></div></div>
+        <div class="outrow hide" id="acct-drop"></div>
+        <div class="row inrow"><div style="min-width:0"><div class="t">Name</div><div class="d" id="acct-name">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-name-btn" data-act="acct-name">Edit</div></div></div>
+        <div class="row inrow"><div><div class="t">Email</div><div class="d" id="acct-email">&ndash;</div></div></div>
+        <div class="row inrow"><div><div class="t">This Computer</div><div class="d" id="acct-here">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn" id="acct-signout" data-act="acct-signout">Sign Out</div></div></div>
+        <div class="row inrow"><div style="min-width:0"><div class="t">Your Phone</div><div class="d" id="acct-phones">&ndash;</div></div><div class="r"><div role="button" tabindex="0" class="btn hide" id="acct-phones-btn" data-act="phones-manage">Manage</div><div role="button" tabindex="0" class="btn" id="acct-pair" data-act="pair-open">Pair Phone</div></div></div>
+        <div role="button" tabindex="0" class="del inrow" id="acct-del" data-act="acct-delete">Delete Account</div>
         <div class="d hide" id="acct-msg" style="text-align:center;font-size:12px;color:var(--tx-ffb4ac);text-wrap:balance"></div>
       </div>
       </div>
@@ -497,12 +510,13 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("ai-trial").classList.toggle("hide", !trial);
     // A member signing in does it in a small window over the page; starting a trial asks for
     // the email in place of the button.
-    var own = !!step && !wantPlan, slot = own ? $("si-slot") : $("pro-offer");
+    var own = !!step && !wantPlan, slot = own ? $("acct-drop") : $("pro-offer");
     ["si-email", "si-code", "pro-msg"].forEach(function(id){ var el = $(id); if (el.parentNode !== slot) slot.insertBefore(el, own || id === "pro-msg" ? null : $("pro-get")); });
-    $("si-modal").classList.toggle("hide", !own);
+    $("si-modal").classList.add("hide"); $("acct-drop").classList.toggle("hide", !own);
+    $("acct-in-btn").textContent = own ? "Cancel" : "Sign In"; $("acct2").classList.toggle("out", !ac.signed_in);
     document.querySelector('[data-act="si-cancel"]').textContent = own ? "Cancel" : "Back";
     $("pro-get").classList.toggle("hide", !!step && !own); $("pro-after").classList.toggle("hide", (!!step && !own) || !trial);
-    $("pro-have").classList.toggle("hide", (!!step && !own) || !!ac.signed_in);
+    $("pro-have").classList.add("hide");
     $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Enter your email and we will send you a code.";
     $("pro-after").textContent = "Free for 7 days, then " + price + " a month. Cancel any time before and pay nothing.";
     $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
@@ -526,8 +540,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     if (!nameEdit) $("acct-name").textContent = ac.signed_in ? (ac.name || "Not Set") : "\u2013";
     $("acct-email").textContent = ac.signed_in ? ac.email : "\u2013";
     showOthers(ac);
-    $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").textContent = ac.signed_in ? "Sign Out" : "Sign In";
-    $("acct-del").classList.toggle("hide", !ac.signed_in);
+    $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").classList.toggle("off", !ac.signed_in);
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
@@ -787,7 +800,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       showOthers(acctNow());
     }
     else if (act === "acct-delete") { if (delSure) { delSure = false; P3DBridge.post("printed_account_delete", {}); } else { delSure = true; setTimeout(function(){ delSure = false; showAi(); }, 6000); } showAi(); }
-    else if (act === "acct-signout") { if (acctNow().signed_in) P3DBridge.post("printed_account_signout", {}); else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } }
+    else if (act === "acct-signout") { if (acctNow().signed_in) P3DBridge.post("printed_account_signout", {}); }
+    else if (act === "acct-in") { if (step && !wantPlan) { step = ""; proMsg = ""; showAi(); } else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } }
     else if (act === "acct-name") {
       if (a.classList.contains("off")) return;
       if (!nameEdit) { nameEdit = true; $("acct-name").innerHTML = '<input class="nm" id="nm" maxlength="60">'; $("nm").value = acctNow().name || ""; $("nm").focus(); a.textContent = "Save"; }
