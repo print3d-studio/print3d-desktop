@@ -8,6 +8,7 @@
 #include "PrintedAccount.hpp"
 #include "PrintedApi.hpp"
 #include "PrintedEasy.hpp"
+#include "Plater.hpp"
 #include "GUI_App.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "MainFrame.hpp"
@@ -150,6 +151,7 @@ PrintedHub::PrintedHub()
                 }
                 broadcast({{"type", "report"}, {"text", text}});
                 sport_when_printing(text);
+                plate_from_printer(text);
             });
         };
         cb.on_serial = [this, k2](const std::string& serial) {
@@ -1411,6 +1413,33 @@ void PrintedHub::on_message(const std::string& text)
     } else {
         call_app(command, data);
     }
+}
+
+void PrintedHub::plate_from_printer(const std::string& report)
+{
+    if (report.find("\"cur_id\"") == std::string::npos)
+        return;
+    const json msg = json::parse(report, nullptr, false);
+    if (!msg.is_object() || !msg.contains("print") || !msg["print"].is_object())
+        return;
+    const json& print = msg["print"];
+    if (!print.contains("device") || !print["device"].is_object() || !print["device"].contains("plate") || !print["device"]["plate"].is_object())
+        return;
+    const std::string id = print["device"]["plate"].value("cur_id", std::string());
+    // The plate ids a printer has been seen to give, and the plate each is. An id not listed here is left alone:
+    // the user picks the plate by hand, as on a printer that can't read its plate.
+    // P0101: Textured PEI (Ian's X2D, 2026-12-12).
+    static const std::map<std::string, std::string> plates{{"P0101", "Textured PEI"}};
+    const auto it = plates.find(id);
+    const std::string seen = text_of(m_data, "serial") + "|" + id;
+    if (id.empty() || seen == m_plate_seen)
+        return;
+    Plater* p = wxGetApp().plater();
+    if (it == plates.end() || p == nullptr || has_job() || p->is_background_process_slicing())
+        return; // tried again at the next report
+    m_plate_seen = seen;
+    const std::string error = printed_set_build_plate(it->second);
+    BOOST_LOG_TRIVIAL(info) << "printed: the printer reads plate " << id << ", Prepare set to " << it->second << (error.empty() ? "" : ": " + error);
 }
 
 void PrintedHub::sport_when_printing(const std::string& report)

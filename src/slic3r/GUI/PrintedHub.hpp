@@ -218,6 +218,9 @@ private:
     // a printed layer is answered by asking the printer for its Sport speed (once).
     std::chrono::steady_clock::time_point m_sport_until{};
     void                         sport_when_printing(const std::string& report);
+    // A Bambu printer that reads its build plate says which one is on the bed: Prepare follows it.
+    void                         plate_from_printer(const std::string& report);
+    std::string                  m_plate_seen;      // "serial|plate id" last followed, so a plate chosen by hand afterwards stays
     std::string                  m_print_state;     // the printer's state as last reported
     nlohmann::json               m_next_job_picks;
     nlohmann::json               m_last_send;
