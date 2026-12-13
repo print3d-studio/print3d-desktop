@@ -288,7 +288,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   }
   function showHistory(){
     if (!window.P3DHub) return;
-    var st = P3DHub.state() || {}, log = (st.stats && st.stats.log) || [], key = JSON.stringify(log);
+    var st = P3DHub.state() || {}, log = (st.stats && st.stats.log) || [], key = JSON.stringify([log, (window.P3DBridge && (P3DBridge.info() || {}).name) || ""]);
     if (key === lastHist) return; lastHist = key;
     var g = document.getElementById("hgrid");
     g.innerHTML = log.map(histCard).join("");
@@ -406,7 +406,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   setInterval(function(){ if (askedAi && !document.hidden && window.P3DBridge) P3DBridge.post("printed_ai_status"); }, 15000);
   setInterval(showPrinter, 1500);
   setInterval(showHistory, 3000);
-  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; lastHist = ""; showPrinter(); showCal(); showHistory(); });
+  if (window.P3DBridge) P3DBridge.watch(function(){ lastPrinter = ""; showPrinter(); showCal(); showHistory(); }); // history redraws only when it changed (redrawn on every change it flickered, Dec 13)
 
   document.addEventListener("click", function(e){
     var sc = e.target.closest("[data-scroll]");
