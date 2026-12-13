@@ -992,7 +992,11 @@ void PrintedHub::unstash(const std::string& key)
     json        back  = json::array();
     int         count = (configured() ? 1 : 0) + int(m_data["parked"].size()), brought = 0;
     const int   limit = printer_limit();
-    for (json other : vault.value("printers", json::array())) {
+    // The one in use when it was put away comes back first, so it is the one kept if the plan keeps only one.
+    json list = vault.value("printers", json::array());
+    const std::string was_live = text_of(vault, "live");
+    std::stable_sort(list.begin(), list.end(), [&](const json& a, const json& b) { return text_of(a, "id") == was_live && text_of(b, "id") != was_live; });
+    for (json other : list) {
         const std::string id = text_of(other, "id");
         if (!other.is_object() || id.empty())
             continue;
@@ -1269,7 +1273,9 @@ int PrintedHub::printer_limit() const
 {
     if (!printed_paid_gate)
         return 1000;
-    return PrintedApi::get().plan_allowed() ? printed_printers_pro : printed_printers_free;
+    // The account's own answer: PrintedApi's copy is only refreshed when the AI status is asked, and a sign-in
+    // that brought printers back with it stale gave Pro one printer (Dec 13).
+    return PrintedAccount::get().pro() ? printed_printers_pro : printed_printers_free;
 }
 
 void PrintedHub::attach(wxWebView* view)
