@@ -799,8 +799,12 @@
       if (!busy && tried && !(info && info.model)) { if (!model) model = tried; busy = true; }
       // Connected and the page has forgotten what was picked (it was loaded again): the model setup
       // picked is the one, before asking which printer it is.
-      var prep = info && !info.model && window.P3D_MODELS[info.prepare_model];
-      if (!busy && prep && !prep.soon && !everConnected && ov && ov.style.display !== "none") { model = info.prepare_model; busy = true; }
+      // Only in first setup (one printer, no others saved): when adding another, Prepare still shows the printer
+      // in use, and a re-added X2D was saved as the K2 that Prepare showed (Ian, 2026-12-12). Never a Creality
+      // model for a Bambu Lab connection, or the other way round.
+      var prep = info && !info.model && !(info.others || []).length && window.P3D_MODELS[info.prepare_model];
+      var sameKind = prep && (prep.maker === "creality") === (maker === "creality" || (!maker && !g("p3-code").value && !tried));
+      if (!busy && prep && sameKind && !prep.soon && !everConnected && ov && ov.style.display !== "none") { model = info.prepare_model; busy = true; }
       if (busy) { busy = false; tried = ""; error(""); finish(); if (feeding) { everConnected = true; g("p3-code").value = ""; return; } }
       everConnected = true;
       g("p3-code").value = "";
