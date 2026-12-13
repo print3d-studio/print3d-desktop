@@ -150,12 +150,14 @@
     });
     var pe = toInt(p.print_error === undefined ? 0 : p.print_error, 0);
     if (pe) list.push(hex4(Math.floor(pe / 65536)) + "-" + hex4(pe));
-    return list.filter(function (c, i) { return list.indexOf(c) === i && QUIET_CODES.indexOf(c) < 0; });
+    return list.filter(function (c, i) { return list.indexOf(c) === i && QUIET_CODES.indexOf(c) < 0 && !QUIET_CODE.test(c); });
   }
   // The printer's short codes (print_error): the code's third character says what kind it is.
   // 4: a print could not start or was ended. 8: it is paused, or waiting for somebody. C: a question or a note.
   // The ones the printer gives while it is fine (its own list has no words for them) are not alerts at all.
   var QUIET_CODES = ["0500-8030", "0300-8012", "0500-C011"];
+  // An AMS slot's 0025 note: an X2D sends it each time a slot starts feeding and goes on printing (Ian, 2026-12-12: "the spool is fine").
+  var QUIET_CODE = /^(07|12|18)[0-9A-F]{2}-2[0-3]00-0002-0025$/i;
   var STOP_CODES = ["0300-400C", "0500-400E"];
   function describeStop(code) {
     var w = code.split("-"), mod = w[0].slice(0, 2), unit = parseInt(w[0].slice(2), 16) || 0, kind = w[1].charAt(0);
