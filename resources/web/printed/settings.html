@@ -190,6 +190,15 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .tier .btn.up.or{background:var(--bg-ff9a4d-120);border-color:var(--bd-ff9a4d-500);color:var(--tx-ffb27a)}
 .tier .btn.up.or:hover{background:var(--bg-ff9a4d-180)}
 .plans .pro.need{border-color:var(--hl)}
+/* Pro, while it is on offer: the card a shade brighter with a soft green light at the top, the trial tag with a green dot,
+   and Start Free Trial the one green-edged button in the app (Ian, 2026-12-12). */
+.plans .pro.need{border-color:var(--bd-w-220);background:radial-gradient(420px 260px at 50% 0%,var(--gl-5be38a-080),transparent 70%),var(--glass)}
+.plans #pro-trial{display:inline-flex;align-items:center;gap:7px;color:var(--tx);border-color:var(--bd-w-220);background:var(--bg-w-080)}
+.plans #pro-trial.hide{display:none}
+.plans #pro-trial:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dt-5be38a)}
+.plans #pro-get{height:44px;padding:0 28px;justify-content:center;background:var(--bg-gn-140);border-color:var(--bd-gn-600);color:var(--tx);font-weight:600}
+.plans #pro-get:hover{background:var(--bg-gn-220)}
+.plans #pro-after{text-wrap:balance}
 .hide{display:none!important}
 </style>
 </head>
@@ -248,7 +257,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div><h1>PLAN</h1><div class="lead">What each plan includes, and the one you are on.</div></div>
       <div class="plans">
         <div class="glass plan" id="plan-free"><img class="wm" src="logo-wordmark.svg" alt="PRINT3D"><div class="amt"><b>$0</b></div><div class="tags"><span class="tag">Free Forever</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>The Desktop App And The iPhone App</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>One Printer</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Simple And Advanced Slicing</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Live View, Controls And Alerts</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Filament Library</span></div></div><div class="pf"><span class="badge cur">Your Plan</span></div></div>
-        <div class="glass plan pro" id="pro"><img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="amt price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div><div class="tags"><span class="tag gr" id="pro-trial">7-Day Free Trial</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Everything In PRINT3D</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Up To 5 Printers</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Connect Claude Or ChatGPT</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Control And Watch From Your Phone, Away From Home</span></div></div><div class="pf">
+        <div class="glass plan pro" id="pro"><img class="wm" src="logo-wordmark-pro.svg" alt="PRINT3D Pro"><div class="amt price" id="pro-pr"><b id="pro-price">$9.99</b><span>a month</span></div><div class="tags"><span class="tag gr" id="pro-trial">7 Days Free</span></div><div class="tks"><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Everything In PRINT3D</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Up To 5 Printers</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Connect Claude Or ChatGPT</span></div><div class="tk"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Control And Watch From Your Phone, Away From Home</span></div></div><div class="pf">
         <div class="pro-r" id="pro-offer">
                               <div class="signin hide" id="si-email"><div class="d" id="si-hint">Your email. No password: we send you a code.</div>
             <input id="si-e" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" spellcheck="false">
@@ -260,7 +269,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
             <div class="spam">No email? Check spam, or <span role="button" tabindex="0" class="lk" id="si-again" data-act="si-again">send it again</span>.</div>
             <div role="button" tabindex="0" class="lnk" data-act="si-back">Use A Different Email</div></div>
           <div role="button" tabindex="0" class="btn green" id="pro-get" data-act="plan-start">Start Free Trial</div>
-          <div class="d" id="pro-after">After the 7-day free trial, you'll be billed $9.99/month.</div>
+          <div class="d" id="pro-after">Free for 7 days, then $9.99 a month. Cancel any time before and pay nothing.</div>
           <div role="button" tabindex="0" class="lnk" id="pro-have" data-act="si-open">Already have Pro? Sign In</div>
           <div class="d hide" id="pro-msg"></div>
         </div>
@@ -493,7 +502,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     $("pro-get").classList.toggle("hide", !!step && !own); $("pro-after").classList.toggle("hide", (!!step && !own) || !trial);
     $("pro-have").classList.toggle("hide", (!!step && !own) || !!ac.signed_in);
     $("si-hint").textContent = wantPlan ? "Your email. No password: we send you a code." : "Enter your email and we will send you a code.";
-    $("pro-after").textContent = "After the 7-day free trial, you'll be billed " + price + "/month.";
+    $("pro-after").textContent = "Free for 7 days, then " + price + " a month. Cancel any time before and pay nothing.";
     $("pro-msg").classList.toggle("hide", !proMsg); $("pro-msg").textContent = proMsg; $("pro-msg").classList.toggle("ok", proOk);
     // The plan as Stripe has it, or the plain line when Pro was turned on before billing opened.
     var line = price + " a month", badge = "On";
