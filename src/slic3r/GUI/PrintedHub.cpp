@@ -1133,6 +1133,19 @@ void PrintedHub::on_message(const std::string& text)
         const bool        k2   = printed_is_creality(text_of(data, "model"));
         if (host.empty() || (code.empty() && !k2))
             return;
+        // Never over a saved printer: one at another address is a new printer, and the saved one is set aside
+        // first (Ian, 2026-12-12: re-adding the X2D replaced the K2). The same printer at a new address
+        // (its serial number, as heard on the network) is still just moved.
+        if (configured() && text_of(m_data, "host") != host) {
+            std::string theirs;
+            for (const json& f : m_found)
+                if (text_of(f, "host") == host)
+                    theirs = text_of(f, "serial");
+            if (theirs.empty() || theirs != text_of(m_data, "serial")) {
+                BOOST_LOG_TRIVIAL(info) << "printed: connecting a new printer; the saved one is set aside first";
+                park_live();
+            }
+        }
         if (text_of(m_data, "host") != host) {
             m_data.erase("serial");
             m_data.erase("pin");
@@ -1153,8 +1166,23 @@ void PrintedHub::on_message(const std::string& text)
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}, {"reset", true}});
     } else if (command == "printed_finish") {
         m_setup_returning = false;
-        if (data.contains("model") && data["model"].is_string())
-            m_data["model"] = data["model"].get<std::string>().substr(0, 24);
+        if (data.contains("model") && data["model"].is_string()) {
+            std::string model = data["model"].get<std::string>().substr(0, 24);
+            // The printer's own word beats any screen's: the model it announced on the network. And a printer
+            // connected with an access code is a Bambu Lab one, never a Creality (Ian, 2026-12-12: an X2D was
+            // saved as a K2 twice).
+            for (const json& f : m_found)
+                if (text_of(f, "host") == text_of(m_data, "host"))
+                    if (const std::string said = printed_model_from_code(text_of(f, "model")); !said.empty())
+                        model = said;
+            const bool bambu_link = !text_of(m_data, "code").empty();
+            if (printed_model(model) == nullptr || printed_is_creality(model) == bambu_link) {
+                BOOST_LOG_TRIVIAL(warning) << "printed: setup sent model '" << model << "' for a " << (bambu_link ? "Bambu Lab" : "Creality") << " connection; not saved";
+                model.clear();
+            }
+            if (!model.empty())
+                m_data["model"] = model;
+        }
         if (data.contains("ams") && data["ams"].is_boolean())
             m_data["ams"] = data["ams"];
         if (text_of(m_data, "id").empty())

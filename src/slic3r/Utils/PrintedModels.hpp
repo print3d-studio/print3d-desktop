@@ -85,6 +85,26 @@ inline bool printed_model_has_code(const std::string& key, const std::string& co
     return m != nullptr && !code.empty() && (";" + std::string(m->codes) + ";").find(";" + code + ";") != std::string::npos;
 }
 
+// The model a printer announced itself as on the network (a Bambu Lab printer's SSDP code, a Creality's GET /info
+// name), as printed's key, or "" when unknown. The same codes as bridge.js (P3D_MODELS codes).
+inline std::string printed_model_from_code(const std::string& code)
+{
+    if (code.empty())
+        return {};
+    static const char* BAMBU[][2] = {{"N1", "a1mini"}, {"N2S", "a1"}, {"C11", "p1p"}, {"C12", "p1s"}, {"N7", "p2s"},
+                                     {"3DPrinter-X1-Carbon", "x1c"}, {"BL-P001", "x1c"}, {"C13", "x1e"}, {"O1S", "h2s"},
+                                     {"O1D", "h2d"}, {"O1C", "h2c"}, {"O1C2", "h2c"}, {"N6", "x2d"}};
+    for (const auto& b : BAMBU)
+        if (code == b[0])
+            return b[1];
+    size_t n = 0;
+    const PrintedModel* m = printed_models(n);
+    for (size_t i = 0; i < n; ++i)
+        if (m[i].creality && printed_model_has_code(m[i].key, code))
+            return m[i].key;
+    return {};
+}
+
 inline bool printed_is_creality(const std::string& key)
 {
     const PrintedModel* m = printed_model(key);
