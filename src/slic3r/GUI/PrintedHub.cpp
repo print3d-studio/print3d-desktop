@@ -1046,9 +1046,12 @@ void PrintedHub::unstash(const std::string& key)
             if (text_of(p, "id") == live_id)
                 first = live_id;
         make_live(first);
-    } else
-        save();
-    restart_pages();
+        restart_pages();
+        return;
+    }
+    // The printer in use did not change (setup may be in the middle of finishing it): only the list is news.
+    save();
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 
 void PrintedHub::adopt_found()
@@ -1106,11 +1109,13 @@ void PrintedHub::adopt_found()
         m_finder->ask_creality();
     if (added.empty())
         return;
-    if (!configured())
+    if (!configured()) {
         make_live(added.front());
-    else
-        save();
-    restart_pages();
+        restart_pages();
+        return;
+    }
+    save();
+    broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
 }
 
 void PrintedHub::account_changed(const std::string& note)
