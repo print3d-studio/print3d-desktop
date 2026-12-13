@@ -79,6 +79,9 @@ public:
     // The models of the printers the account knows ("x2d"), once the names have been heard: setup
     // sets a returning member's new computer up for them.
     nlohmann::json printer_models() const;
+    // Codes taken so far this run: setup tells a sign-in that worked by this going up (the note
+    // after it is soon another, such as "line", and a key from an earlier install is already signed in).
+    int            sign_ins() const { return m_sign_ins; }
     bool           printer_names_heard() const { return m_names_heard; }
     std::string printer_name_kept(const std::string& serial) const;                // "" when the account has none
     // The filament library, kept with the account spool by spool (PrintedHub::library_heard applies
@@ -131,6 +134,7 @@ private:
     std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
     nlohmann::json                     m_printer_list = nlohmann::json::array(); // as the relay lists them: printer, name, model
     bool                               m_names_heard{false};
+    int                                m_sign_ins{0};
     std::shared_ptr<wxTimer>           m_library_timer;  // asks for the library's changes every two minutes
 };
 

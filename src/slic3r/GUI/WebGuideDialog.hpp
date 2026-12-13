@@ -159,6 +159,7 @@ private:
     // this looks every 400 ms and tells the page (P3DGuideAccount).
     void                     account_watch(bool signing_in);
     bool                     m_account_signing_in{false};
+    int                      m_account_sign_ins{0}; // PrintedAccount::sign_ins() when the code was sent in
     std::unique_ptr<wxTimer> m_account_timer;
     int                      m_account_ticks{0};
 

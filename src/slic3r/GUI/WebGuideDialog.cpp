@@ -778,6 +778,7 @@ void GuideFrame::OnScriptMessage(wxWebViewEvent &evt)
             account_watch(false);
         }
         else if (strCmd == "printed_account_signin") {
+            m_account_sign_ins = PrintedAccount::get().sign_ins();
             PrintedAccount::get().sign_in(j.value("email", std::string()).substr(0, 254), j.value("code", std::string()).substr(0, 12));
             account_watch(true);
         }
@@ -890,10 +891,14 @@ void GuideFrame::account_watch(bool signing_in)
             ++m_account_ticks;
             if (account.shown().value("busy", false) && m_account_ticks < 100)
                 return;
-            json out = {{"note", account.note()}, {"signed_in", m_account_signing_in && account.signed_in()}};
-            if (m_account_signing_in && account.note() != "signed_in" && account.note() != "")
-                out["signed_in"] = false; // the code was refused: the note says why
-            else if (m_account_signing_in && account.signed_in()) {
+            // A note that is a word ("line", "signed_in") is the app's own, not something to show.
+            const std::string note = account.note();
+            const bool        said = note.find(' ') != std::string::npos;
+            const bool        in   = m_account_signing_in && account.sign_ins() > m_account_sign_ins;
+            json out = {{"note", said || note == "code_sent" ? note : std::string()}, {"signed_in", in}};
+            if (m_account_signing_in && !in && !said)
+                out["note"] = "That did not work. Try again.";
+            if (in) {
                 // The account's printers (up to 8 s): setup is set up for the same models.
                 if (!account.printer_names_heard() && m_account_ticks < 20)
                     return;
