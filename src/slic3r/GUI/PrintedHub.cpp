@@ -230,6 +230,17 @@ void PrintedHub::load()
             m_parked_codes[text_of(other, "id")] = code;
         }
     }
+    // A printer saved with an access code is a Bambu Lab one: a Creality model on it is a mistake (an X2D saved
+    // as a K2, Dec 12). The model is cleared, and the Printer page asks which printer it is; the code stays.
+    auto heal = [](json& p) {
+        if (p.is_object() && (!text_of(p, "code").empty() || p.value("code_stored", false)) && printed_is_creality(text_of(p, "model"))) {
+            BOOST_LOG_TRIVIAL(warning) << "printed: a printer with an access code was saved as " << text_of(p, "model") << "; model cleared";
+            p.erase("model");
+        }
+    };
+    heal(m_data);
+    for (json& other : m_data["parked"])
+        heal(other);
     if (!m_data.contains("store") || !m_data["store"].is_object())
         m_data["store"] = json::object();
     if (!m_data.contains("prefs") || !m_data["prefs"].is_object())
