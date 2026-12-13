@@ -1,5 +1,12 @@
 #include "PrintedKeychain.hpp"
 
+#include "libslic3r/Utils.hpp"
+
+#include <boost/filesystem/path.hpp>
+
+#include <cstdint>
+#include <cstdio>
+
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
@@ -9,6 +16,35 @@
 #endif
 
 namespace Slic3r {
+
+namespace {
+// A copy started with its own settings folder (--datadir, as test copies are) keeps its own secrets: its sign-in
+// and access codes never touch the real setup's (Ian, 2026-12-13: a test copy signed the real one in and out).
+// The usual folder is called "printed" on every system; any other folder's secrets are filed under its own tag.
+std::string scoped(const std::string& name)
+{
+    const std::string dir = data_dir();
+    boost::filesystem::path folder(dir);
+    if (folder.filename() == "." || folder.filename().empty())
+        folder = folder.parent_path();
+    if (name.empty() || dir.empty() || folder.filename().string() == "printed")
+        return name;
+    uint32_t h = 2166136261u; // FNV-1a: the same folder gives the same tag in every build
+    for (unsigned char c : folder.string())
+        h = (h ^ c) * 16777619u;
+    char out[24];
+    std::snprintf(out, sizeof out, "folder-%08x/", static_cast<unsigned>(h));
+    return std::string(out) + name;
+}
+} // namespace
+
+bool secret_set_raw(const std::string& name, const std::string& value);
+bool secret_get_raw(const std::string& name, std::string& value);
+void secret_forget_raw(const std::string& name);
+
+bool printed_secret_set(const std::string& name, const std::string& value) { return secret_set_raw(scoped(name), value); }
+bool printed_secret_get(const std::string& name, std::string& value) { return secret_get_raw(scoped(name), value); }
+void printed_secret_forget(const std::string& name) { secret_forget_raw(scoped(name)); }
 
 #ifdef __APPLE__
 namespace {
@@ -31,7 +67,7 @@ CFMutableDictionaryRef query_for(const std::string& name)
 
 } // namespace
 
-bool printed_secret_set(const std::string& name, const std::string& value)
+bool secret_set_raw(const std::string& name, const std::string& value)
 {
     if (name.empty() || value.empty())
         return false;
@@ -46,10 +82,10 @@ bool printed_secret_set(const std::string& name, const std::string& value)
         return false;
     // Only trust it once it reads back the same.
     std::string back;
-    return printed_secret_get(name, back) && back == value;
+    return secret_get_raw(name, back) && back == value;
 }
 
-bool printed_secret_get(const std::string& name, std::string& value)
+bool secret_get_raw(const std::string& name, std::string& value)
 {
     if (name.empty())
         return false;
@@ -67,7 +103,7 @@ bool printed_secret_get(const std::string& name, std::string& value)
     return !value.empty();
 }
 
-void printed_secret_forget(const std::string& name)
+void secret_forget_raw(const std::string& name)
 {
     if (name.empty())
         return;
@@ -90,7 +126,7 @@ std::wstring target_for(const std::string& name)
 
 } // namespace
 
-bool printed_secret_set(const std::string& name, const std::string& value)
+bool secret_set_raw(const std::string& name, const std::string& value)
 {
     std::wstring target = target_for(name);
     CREDENTIALW  cred{};
@@ -104,7 +140,7 @@ bool printed_secret_set(const std::string& name, const std::string& value)
     return CredWriteW(&cred, 0) != FALSE;
 }
 
-bool printed_secret_get(const std::string& name, std::string& value)
+bool secret_get_raw(const std::string& name, std::string& value)
 {
     const std::wstring target = target_for(name);
     PCREDENTIALW       cred   = nullptr;
@@ -115,15 +151,15 @@ bool printed_secret_get(const std::string& name, std::string& value)
     return true;
 }
 
-void printed_secret_forget(const std::string& name)
+void secret_forget_raw(const std::string& name)
 {
     const std::wstring target = target_for(name);
     CredDeleteW(target.c_str(), CRED_TYPE_GENERIC, 0);
 }
 #else
-bool printed_secret_set(const std::string&, const std::string&) { return false; }
-bool printed_secret_get(const std::string&, std::string&) { return false; }
-void printed_secret_forget(const std::string&) {}
+bool secret_set_raw(const std::string&, const std::string&) { return false; }
+bool secret_get_raw(const std::string&, std::string&) { return false; }
+void secret_forget_raw(const std::string&) {}
 #endif
 
 } // namespace Slic3r
