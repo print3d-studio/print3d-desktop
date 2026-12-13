@@ -476,6 +476,8 @@
   // ---- the account, the last step of setup: name and email, then the emailed code ----
   // acctMode: "create" | "signin" (already a member) | "code". The app answers on the "ai" message.
   var acctOn = false, acctDone = false, acctMode = "create", acctEmail = "", acctTips = false, acctWait = false;
+  // Signed out with no printer: sign in first, and the account's printers come back (the app brings them; no setup).
+  var signinFirst = false;
   function signedIn() { var a = window.P3DBridge && window.P3DBridge.ai ? window.P3DBridge.ai() : null; return !!(a && a.account && a.account.signed_in); }
   function okEmail(e) { return /^\S+@\S+\.\S+$/.test(e); }
   function codeVal() { var c = "", a = ov.querySelectorAll("#p3-acode input"); for (var i = 0; i < a.length; i++) c += a[i].value; return c.replace(/\D/g, ""); }
@@ -502,7 +504,7 @@
     g("p3-ago").textContent = code ? "Continue" : "Send My Code";
     g("p3-ago").classList.toggle("off", !ok || busy);
     g("p3-asm").textContent = code ? "Not there? Look in your Promotions or Spam folder." : "No password. We email you a 6-digit code.";
-    g("p3-aalt").textContent = code ? "Send A New Code" : create ? "Already Have An Account? Sign In" : "New Here? Create An Account";
+    g("p3-aalt").textContent = code ? "Send A New Code" : signinFirst ? "Back" : create ? "Already Have An Account? Sign In" : "New Here? Create An Account";
     g("p3-aalt2").textContent = code ? "Use A Different Email" : "";
   }
   function acctGo() {
@@ -523,6 +525,7 @@
   function acctHeard(m) {
     if (!acctOn || !m) return;
     var ac = (m.ai && m.ai.account) || {}, note = m.account_note || "";
+    if (ac.signed_in && signinFirst) { signinFirst = false; acctOn = false; acctDone = true; acctWait = false; feeding = false; ov.classList.remove("acct"); refresh(); return; }
     if (ac.signed_in) { acctOn = false; acctDone = true; acctWait = false; ov.classList.remove("acct"); finish(); return; }
     if (note === "code_sent") { acctWait = false; acctMode = "code"; var b = ov.querySelectorAll("#p3-acode input"); for (var i = 0; i < b.length; i++) b[i].value = ""; acctDraw(); b[0].focus(); return; }
     // A note that is one word ("line", "signed_in") is the app's own: only a sentence is shown.
@@ -595,6 +598,7 @@
       '<div class="mk" id="p3-makers"><div role="button" tabindex="0" class="tile" data-maker="bambu">' + (pics.x2d || "") + '<span>Bambu Lab</span></div>' +
       '<div role="button" tabindex="0" class="tile" data-maker="creality">' + (pics.k2 || "") + '<span>Creality</span></div></div>' +
       '<div class="more" id="p3-more">More Brands Coming Soon</div>' +
+      '<div role="button" tabindex="0" class="alt" id="p3-signin" style="display:none;color:var(--tx-f4f5f5);margin-top:6px">Already Have An Account? Sign In</div>' +
       '<div id="p3-rest">' +
       '<div class="pick" id="p3-tl">Which printer is it?</div><div id="p3-tiles">' + list("bambu") + list("creality") + '</div>' +
       '<div class="hs"><b>1</b><span id="p3-s1"></span></div>' +
@@ -635,9 +639,11 @@
       if (e.target.closest("#p3-aalt")) {
         acctErr("");
         if (acctMode === "code") { if (!acctWait) { acctWait = true; acctDraw(); window.P3DBridge.post("printed_account_code", { email: acctEmail }); } }
+        else if (signinFirst) { signinFirst = false; acctOn = false; feeding = false; acctMode = "create"; ov.classList.remove("acct"); refresh(); }
         else { acctMode = acctMode === "create" ? "signin" : "create"; acctDraw(); g(acctMode === "create" ? "p3-an" : "p3-ae").focus(); }
         return;
       }
+      if (e.target.closest("#p3-signin")) { signinFirst = true; acctMode = "signin"; account(); return; }
       if (e.target.closest("#p3-aalt2")) { acctErr(""); acctMode = acctFrom; acctDraw(); g("p3-ae").focus(); return; }
       var t = e.target.closest(".tile");
       if (t) { model = t.getAttribute("data-model"); refresh(); return; }
@@ -712,6 +718,7 @@
     ov.querySelector(".hero").textContent = pickOnly ? "WHICH PRINTER IS IT?" : back ? "WELCOME BACK" : maker ? "CONNECT YOUR PRINTER" : "WHO MADE YOUR PRINTER?";
     g("p3-rld").textContent = !ours().length ? "Looking for your printers on your Wi-Fi." : isK2() ? "We found your printer. Press Connect to reconnect." : "We found your printer. Type its access code to reconnect.";
     g("p3-makers").style.display = g("p3-more").style.display = maker || pickOnly ? "none" : "";
+    g("p3-signin").style.display = maker || pickOnly || signedIn() || feeding ? "none" : "";
     g("p3-rest").style.display = maker || pickOnly ? "" : "none";
     g("p3-other").style.display = maker && !pickOnly && !busy && !settingUp() ? "" : "none";
     ov.setAttribute("data-maker-on", pickOnly ? "bambu" : maker);

@@ -94,9 +94,13 @@ public:
     void        library_pull();
     void        library_push(const nlohmann::json& spools);
     std::string email() const;
+    // The account's printers as the relay lists them ({printer, name, model}), and the key each is kept under.
+    const nlohmann::json& printer_list() const { return m_printer_list; }
+    static std::string    printer_key(const std::string& serial);
+    // What this computer files the signed-in account's put-away printers under: a hash of its email, "" when signed out.
+    std::string vault_key() const;
 
 private:
-    static std::string printer_key(const std::string& serial);
     PrintedAccount() = default;
     using Done = std::function<void(unsigned status, const nlohmann::json& body)>;
     void call(const char* method, const std::string& path, const nlohmann::json& body, Done done);

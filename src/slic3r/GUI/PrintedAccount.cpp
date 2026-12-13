@@ -18,6 +18,7 @@
 #include <wx/utils.h>
 
 #include <algorithm>
+#include <cctype>
 #include <ctime>
 #include <openssl/evp.h>
 #include <memory>
@@ -79,7 +80,7 @@ void PrintedAccount::start()
         refresh();
     else {
         m_account = json::object();
-        PrintedHub::get().keep_plan_printers(); // signed out, and now known to be
+        PrintedHub::get().account_state(); // signed out, and now known to be: an account's printers are put away
     }
     // An app left open for days must still hear that a plan was renewed, cancelled or ended,
     // and must drop Pro when its paid-to date passes: ask again every hour.
@@ -478,6 +479,13 @@ std::string PrintedAccount::printer_name_kept(const std::string& serial) const
 {
     const auto it = m_printer_names.find(printer_key(serial));
     return it != m_printer_names.end() ? it->second : std::string();
+}
+
+std::string PrintedAccount::vault_key() const
+{
+    std::string mail = email();
+    std::transform(mail.begin(), mail.end(), mail.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return mail.empty() ? std::string() : printer_key("account:" + mail);
 }
 
 std::string PrintedAccount::email() const { return m_signed_in ? text(m_account, "email") : std::string(); }

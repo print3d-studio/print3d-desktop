@@ -472,16 +472,18 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     // printed Pro has its own section: what it covers and Get, or the plan once it is on.
     $("ni-plan").classList.toggle("hide", !gate);
     // The plan you are on is outlined on the Plan page; the menu's foot shows it and offers the next one up.
-    $("plan-free").classList.toggle("cur", lock); $("pro").classList.toggle("cur", !lock);
+    $("pro").classList.toggle("cur", !lock);
     $("tier").classList.toggle("hide", !gate);
     $("tier-wm").src = lock ? "logo-wordmark.svg" : "logo-wordmark-pro.svg"; $("tier-wm").alt = lock ? "PRINT3D" : "PRINT3D Pro";
 
     var ac = (a && a.account) || {}, local = !!(a && a.plan && a.plan.local), price = a && a.plan ? "$" + a.plan.price : "$9.99";
+    // Signed out is no plan at all: Free is only "Your Plan" for a signed-in account (Ian, 2026-12-13).
+    $("plan-free").classList.toggle("cur", lock && !!ac.signed_in); $("plan-free").querySelector(".pf").classList.toggle("hide", !ac.signed_in);
     $("pro").classList.toggle("need", lock); $("pro").classList.toggle("fill", lock);
     $("pro-offer").classList.toggle("hide", !lock); $("pro-on").classList.toggle("hide", lock);
     $("acct").classList.toggle("hide", lock);
     // Your Account shows to anyone signed in, Pro or not: it holds Sign Out (to switch accounts) and the phones.
-    $("acct2").classList.toggle("hide", lock && !ac.signed_in);
+    $("acct2").classList.toggle("hide", !gate);
     $("pro-price").textContent = price;
     // The offer: a trial once per account; then sign-in by emailed code; then Stripe's page.
     var trial = ac.trial_available !== false;
@@ -524,7 +526,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     if (!nameEdit) $("acct-name").textContent = ac.signed_in ? (ac.name || "Not Set") : "\u2013";
     $("acct-email").textContent = ac.signed_in ? ac.email : "\u2013";
     showOthers(ac);
-    $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").classList.toggle("off", !ac.signed_in);
+    $("acct-name-btn").classList.toggle("off", !ac.signed_in); $("acct-signout").textContent = ac.signed_in ? "Sign Out" : "Sign In";
+    $("acct-del").classList.toggle("hide", !ac.signed_in);
     $("ai-on").classList.toggle("hide", !on);
     $("ai-off").classList.toggle("hide", !on);
     $("ai-connect").classList.toggle("hide", !a || on);
@@ -547,7 +550,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   function othersOf(ac){ var d = ac.devices || []; return d.some(function(x){ return x.here; }) ? d.filter(function(x){ return x.kind === "computer" && !x.here; }) : []; }
   function showOthers(ac){
     var n = ac.signed_in ? othersOf(ac).length : 0, sure = Date.now() < othSure;
-    $("acct-here").innerHTML = !ac.signed_in ? "\u2013" : !n ? "Signed in on this computer." :
+    $("acct-here").innerHTML = !ac.signed_in ? "Sign in to bring back your printers and filament library." : !n ? "Signed in on this computer." :
       "Also signed in on " + (n === 1 ? "1 other computer. " : n + " other computers. ") +
       '<span role="button" tabindex="0" class="lnk" style="color:var(--tx-ff8f84);white-space:nowrap" data-act="others-remove">' + (sure ? "Press Again To Sign " + (n === 1 ? "It" : "Them") + " Out" : "Sign " + (n === 1 ? "It" : "Them") + " Out") + '</span>';
   }
@@ -784,7 +787,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       showOthers(acctNow());
     }
     else if (act === "acct-delete") { if (delSure) { delSure = false; P3DBridge.post("printed_account_delete", {}); } else { delSure = true; setTimeout(function(){ delSure = false; showAi(); }, 6000); } showAi(); }
-    else if (act === "acct-signout") { if (!a.classList.contains("off")) P3DBridge.post("printed_account_signout", {}); }
+    else if (act === "acct-signout") { if (acctNow().signed_in) P3DBridge.post("printed_account_signout", {}); else { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } }
     else if (act === "acct-name") {
       if (a.classList.contains("off")) return;
       if (!nameEdit) { nameEdit = true; $("acct-name").innerHTML = '<input class="nm" id="nm" maxlength="60">'; $("nm").value = acctNow().name || ""; $("nm").focus(); a.textContent = "Save"; }

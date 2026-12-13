@@ -647,6 +647,8 @@ void PrintedHub::printer_names_heard()
             live = true;
         } else if (!here.empty() && (kept.empty() || kept == here))
             account.printer_named(serial, here, text_of(m_data, "model")); // sends only what the account lacks (a name, or its model)
+        else if (here.empty() && kept.empty())
+            account.printer_named(serial, printer_name(), text_of(m_data, "model")); // the account carries every printer, named or not
     }
     if (m_data.contains("parked") && m_data["parked"].is_array())
         for (json& other : m_data["parked"]) {
@@ -662,6 +664,8 @@ void PrintedHub::printer_names_heard()
                 parked_named  = true;
             } else if (!here.empty() && (kept.empty() || kept == here))
                 account.printer_named(s, here, text_of(other, "model"));
+            else if (here.empty() && kept.empty())
+                account.printer_named(s, printed_default_name(text_of(other, "name"), text_of(other, "model")), text_of(other, "model"));
         }
     if (live || parked_named)
         save();
@@ -669,6 +673,7 @@ void PrintedHub::printer_names_heard()
         broadcast({{"type", "store"}, {"key", "settings"}, {"value", m_data["store"]["settings"]}});
     if (live || parked_named)
         broadcast({{"type", "link"}, {"link", link_json()}, {"info", info_json()}});
+    adopt_found();
 }
 
 std::string PrintedHub::printer_name() const
@@ -882,9 +887,20 @@ void PrintedHub::keep_plan_printers()
     const int keep   = std::max(0, printed_printers_free - (configured() ? 1 : 0)); // the printer in use stays
     if (int(parked.size()) <= keep)
         return;
+    const std::string acct = PrintedAccount::get().vault_key();
     while (int(parked.size()) > keep) {
         json&             other = parked[parked.size() - 1];
         const std::string id    = text_of(other, "id");
+        if (!acct.empty()) {
+            // Signed in on Free: put away with the account (code kept in the password store), back when Pro is.
+            json away = other;
+            away.erase("code");
+            m_parked_codes.erase(id);
+            m_data["vaults"][acct]["printers"].push_back(std::move(away));
+            BOOST_LOG_TRIVIAL(info) << "printed: on Free, a saved printer was put away with the account (" << text_of(other, "model") << ")";
+            parked.erase(parked.size() - 1);
+            continue;
+        }
         // Its name stays with the account (and in remember()), so it comes back by name if added again on Pro.
         remember(other, other.value("store", json::object()));
         printed_secret_forget(secret_name(id));
@@ -895,9 +911,193 @@ void PrintedHub::keep_plan_printers()
     save();
 }
 
+bool PrintedHub::has_serial(const std::string& serial) const
+{
+    if (serial.empty())
+        return false;
+    if (text_of(m_data, "serial") == serial)
+        return true;
+    if (m_data.contains("parked") && m_data["parked"].is_array())
+        for (const json& p : m_data["parked"])
+            if (text_of(p, "serial") == serial)
+                return true;
+    return false;
+}
+
+// Called whenever the account or plan may have changed, and once at start.
+void PrintedHub::account_state()
+{
+    PrintedAccount&   account = PrintedAccount::get();
+    const std::string key     = account.signed_in() ? account.vault_key() : std::string();
+    const std::string before  = text_of(m_data, "account_key");
+    if (!account.signed_in() && !account.plan_known())
+        return; // not started yet: nothing is known
+    if (account.signed_in() && key.empty())
+        return; // signed in, but which account is not known yet: never put printers away on a guess
+    if (!before.empty() && before != key) {
+        stash(before); // signed out, or another account signed in: the last account's printers go away with it
+        m_data.erase("account_key");
+        save();
+    }
+    if (!key.empty() && account.plan_known()) {
+        if (before != key) {
+            m_data["account_key"] = key;
+            save();
+        }
+        unstash(key);
+        // A printer kept with the account but never on this computer: listened for, and added once heard.
+        look_for_printers();
+    }
+    keep_plan_printers();
+}
+
+void PrintedHub::stash(const std::string& key)
+{
+    const std::string live_id = text_of(m_data, "id");
+    const bool        any     = configured() || !text_of(m_data, "host").empty() || !m_data["parked"].empty();
+    if (any) {
+        park_live(); // the live printer joins the others, its connection stopped
+        save();      // every code is now in the password store under its printer
+        json& vault = m_data["vaults"][key];
+        if (!vault.contains("printers") || !vault["printers"].is_array())
+            vault["printers"] = json::array();
+        for (json other : m_data["parked"]) {
+            other.erase("code");
+            vault["printers"].push_back(std::move(other));
+        }
+        if (!live_id.empty())
+            vault["live"] = live_id;
+        m_data["parked"] = json::array();
+        m_parked_codes.clear();
+        for (auto& [id, o] : m_others) {
+            if (o->link) o->link->stop();
+            if (o->k2) o->k2->stop();
+        }
+        m_others.clear();
+    }
+    // The filament library is the account's: it comes back from the account at the next sign-in.
+    m_data["store"].erase("library");
+    m_data["store"].erase("library_before_account");
+    BOOST_LOG_TRIVIAL(info) << "printed: signed out; " << (any ? "the printers were put away with the account" : "no printers") << ", this computer is clean";
+    save();
+    restart_pages();
+}
+
+void PrintedHub::unstash(const std::string& key)
+{
+    if (!m_data.contains("vaults") || !m_data["vaults"].is_object() || !m_data["vaults"].contains(key))
+        return;
+    json&       vault = m_data["vaults"][key];
+    json        back  = json::array();
+    int         count = (configured() ? 1 : 0) + int(m_data["parked"].size()), brought = 0;
+    const int   limit = printer_limit();
+    for (json other : vault.value("printers", json::array())) {
+        const std::string id = text_of(other, "id");
+        if (!other.is_object() || id.empty())
+            continue;
+        if (has_serial(text_of(other, "serial"))) { // set up again here while signed out: that one stays
+            printed_secret_forget(secret_name(id));
+            continue;
+        }
+        if (count >= limit) {
+            back.push_back(std::move(other));
+            continue;
+        }
+        std::string code;
+        if (other.value("code_stored", false) && printed_secret_get(secret_name(id), code)) {
+            other["code"]       = code;
+            m_parked_codes[id] = code;
+        }
+        m_data["parked"].push_back(std::move(other));
+        ++count;
+        ++brought;
+    }
+    const std::string live_id = text_of(vault, "live");
+    if (back.empty())
+        m_data["vaults"].erase(key);
+    else
+        vault["printers"] = back;
+    if (brought == 0) {
+        save();
+        return;
+    }
+    BOOST_LOG_TRIVIAL(info) << "printed: signed in; " << brought << " printer(s) brought back from the account";
+    if (!configured()) {
+        std::string first = text_of(m_data["parked"][0], "id");
+        for (const json& p : m_data["parked"])
+            if (text_of(p, "id") == live_id)
+                first = live_id;
+        make_live(first);
+    } else
+        save();
+    restart_pages();
+}
+
+void PrintedHub::adopt_found()
+{
+    PrintedAccount& account = PrintedAccount::get();
+    if (!account.signed_in() || !account.plan_known() || !account.printer_names_heard())
+        return;
+    int       count = (configured() ? 1 : 0) + int(m_data["parked"].size());
+    const int limit = printer_limit();
+    const std::string acct = account.vault_key();
+    std::vector<std::string> added;
+    bool want_creality = false;
+    for (const json& kept : account.printer_list()) {
+        const std::string key = text_of(kept, "printer");
+        if (key.empty() || count >= limit)
+            continue;
+        bool here = false;
+        auto mine = [&](const json& p) { return PrintedAccount::printer_key(text_of(p, "serial")) == key; };
+        if (mine(m_data))
+            here = true;
+        for (const json& p : m_data["parked"])
+            here = here || mine(p);
+        if (m_data.contains("vaults") && m_data["vaults"].is_object() && m_data["vaults"].contains(acct))
+            for (const json& p : m_data["vaults"][acct].value("printers", json::array()))
+                here = here || mine(p);
+        if (here)
+            continue;
+        const json* heard = nullptr;
+        for (const json& f : m_found)
+            if (PrintedAccount::printer_key(text_of(f, "serial")) == key)
+                heard = &f;
+        if (heard == nullptr) {
+            want_creality = want_creality || printed_is_creality(text_of(kept, "model"));
+            continue;
+        }
+        std::string model = printed_model_from_code(text_of(*heard, "model"));
+        if (model.empty())
+            model = text_of(kept, "model");
+        if (printed_model(model) == nullptr || printed_is_creality(model) != (text_of(*heard, "maker") == "creality"))
+            continue;
+        json other = json::object();
+        other["id"]     = std::to_string(wxGetUTCTimeMillis().GetValue() + long(added.size()));
+        other["host"]   = text_of(*heard, "host");
+        other["serial"] = text_of(*heard, "serial");
+        other["model"]  = model;
+        other["ams"]    = true;
+        other["name"]   = text_of(kept, "name");
+        other["store"]  = {{"settings", json({{"name", text_of(kept, "name")}}).dump()}};
+        added.push_back(text_of(other, "id"));
+        m_data["parked"].push_back(std::move(other));
+        ++count;
+        BOOST_LOG_TRIVIAL(info) << "printed: a printer kept with the account was found on this network (" << model << ")";
+    }
+    if (want_creality && m_finder)
+        m_finder->ask_creality();
+    if (added.empty())
+        return;
+    if (!configured())
+        make_live(added.front());
+    else
+        save();
+    restart_pages();
+}
+
 void PrintedHub::account_changed(const std::string& note)
 {
-    keep_plan_printers();
+    account_state();
     const json status = PrintedApi::get().ai_status();
     broadcast({{"type", "ai"}, {"ai", status}, {"error", ""}, {"changed", false}, {"account_note", note}});
     // The plan also sets how many printers may be kept: the pages read that with the printer's facts.
@@ -1226,6 +1426,7 @@ void PrintedHub::on_message(const std::string& text)
             for (size_t i = 0; i < parked.size(); ++i)
                 if (text_of(parked[i], "id") == id) {
                     remember(parked[i], parked[i].value("store", json::object()));
+                    PrintedAccount::get().printer_named(text_of(parked[i], "serial"), ""); // forgotten for good: not brought back at sign-in
                     printed_secret_forget(secret_name(id));
                     m_parked_codes.erase(id);
                     parked.erase(i);
@@ -1242,6 +1443,7 @@ void PrintedHub::on_message(const std::string& text)
         m_moved_from.clear();
         m_code_unread = false;
         remember(m_data, m_data["store"]);
+        PrintedAccount::get().printer_named(text_of(m_data, "serial"), ""); // forgotten for good: not brought back at sign-in
         for (const char* key : PRINTER_KEYS)
             m_data.erase(key);
         m_data.erase("id");
@@ -1794,6 +1996,7 @@ void PrintedHub::look_for_printers()
                     return;
                 m_found.push_back(entry);
                 broadcast({{"type", "found"}, {"printers", m_found}});
+                adopt_found(); // one of the account's printers, new to this computer?
             });
         });
     }

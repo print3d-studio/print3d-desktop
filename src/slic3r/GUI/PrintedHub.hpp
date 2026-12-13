@@ -91,6 +91,8 @@ public:
     void account_changed(const std::string& note);
     // On Free, only one printer is kept: the others are removed (Ian, 2026-12-12: "we can't have anyone getting free").
     void keep_plan_printers();
+    // Signing out puts the account's printers away; signing in brings them back (see stash / unstash below).
+    void account_state();
     // The account's printer names have come in (PrintedAccount::printer_names): an unnamed printer
     // takes the name the account keeps for it; one named only here gives the account its name.
     void printer_names_heard();
@@ -159,6 +161,14 @@ private:
     nlohmann::json library_stamp();
     void           remember(const nlohmann::json& printer, const nlohmann::json& store);
     bool           recall();
+    // The account carries the printers (Ian, 2026-12-13): signing out puts every printer away under that account
+    // (stash) and leaves this computer clean; signing in brings them back, up to the plan's limit (unstash), and
+    // adds the account's printers heard on this network that this computer has never had (adopt_found).
+    // Access codes stay in this computer's password store: a Bambu Lab printer new to this computer asks once.
+    void           stash(const std::string& key);
+    void           unstash(const std::string& key);
+    void           adopt_found();
+    bool           has_serial(const std::string& serial) const;
     std::chrono::steady_clock::time_point m_no_saves_until{};
     mutable std::map<std::string, std::string> m_parked_codes; // parked printers' codes as last put in the password store
     void broadcast(const nlohmann::json& message);
