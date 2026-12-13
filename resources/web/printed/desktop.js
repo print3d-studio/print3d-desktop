@@ -824,6 +824,13 @@
     // Shown until a printer is set up, and again if the saved one has never answered this session
     // with an access code problem, so the code can be typed again.
     var show = !link.configured || busy || (!everConnected && link.state === "failed" && /access code/i.test(link.error || ""));
+    // A saved printer that only needs its access code (brought back from the account, or new to this computer):
+    // straight to its address and code box, never Who Made Your Printer.
+    if (show && !link.configured && !busy && !maker && info && info.host && window.P3D_MODELS[info.model]) {
+      g("p3-host").value = info.host; manual = true; manualByUser = true;
+      model = info.model; maker = window.P3D_MODELS[model].maker;
+      refresh();
+    }
     if (show && link.configured && !busy && link.state === "failed") {
       error(link.error);
       // The saved printer: its address is known, so show it typed in.
