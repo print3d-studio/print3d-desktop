@@ -224,8 +224,9 @@ void PrintedHub::load()
         m_data["parked"] = json::array();
     for (json& other : m_data["parked"]) {
         std::string code;
-        if (other.is_object() && text_of(other, "code").empty() && other.value("code_stored", false) &&
-            printed_secret_get(secret_name(text_of(other, "id")), code)) {
+        // Also without the flag: a printer brought back at sign-in by an earlier build kept its code in the store but lost the flag.
+        if (other.is_object() && text_of(other, "code").empty() && !text_of(other, "id").empty() && !printed_is_creality(text_of(other, "model")) &&
+            printed_secret_get(secret_name(text_of(other, "id")), code) && !code.empty()) {
             other["code"] = code;
             m_parked_codes[text_of(other, "id")] = code;
         }
