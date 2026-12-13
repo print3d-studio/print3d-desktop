@@ -135,7 +135,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div class="pill" style="margin-top:6px;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140)" data-tab="printer"><svg class="ic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>Add Printer</div>
     </div>
     <div class="glass pc"><div class="lab">AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
-    <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140)">Sign In</span></div>
+    <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" id="getpro-go" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140)">Sign In</span></div>
     <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
       <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow Rate</div><div class="s">Makes Walls The Right Thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line Sharpness</div><div class="s">Crisp Corners At Speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -383,6 +383,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   window.P3DAi = function(m){
     var ai = (m && m.ai) || {}, pl = ai.plan, ac = ai.account || {}, links = ac.links || [];
     document.getElementById("getpro").classList.toggle("hide", !(pl && pl.gate && !pl.allowed));
+    // Signed in on Free: the card offers Pro, not a sign-in.
+    var go = document.getElementById("getpro-go");
+    go.textContent = ac.signed_in ? (ac.trial_available ? "Start Free Trial" : "Get Pro") : "Sign In";
+    go.setAttribute("data-then", ac.signed_in ? "pro" : "signin");
     function hasLink(name){ for (var i = 0; i < links.length; i++) if (links[i].name === name) return true; return false; }
     // One row per AI app PRINT3D offers: Claude (desktop app or a link) and ChatGPT (a link).
     var rows = [["Claude", !!ai.claude_connected || hasLink("Claude")], ["ChatGPT", hasLink("ChatGPT")]];
