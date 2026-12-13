@@ -40,7 +40,8 @@ public:
     // the paid date the relay gave).
     bool pro() const;
     // The plan is known: nobody is signed in, or the account has been heard from (kept from the last answer).
-    bool plan_known() const { return !m_signed_in || m_account.contains("pro_until"); }
+    // Not the copy kept on disk: a restart right after signing in can still hold the account before it (Dec 12).
+    bool plan_known() const { return !m_signed_in || m_plan_heard; }
 
     void ask_code(const std::string& email);                        // emails a sign-in code
     // name and marketing come from setup's Create Your Account (a sign-in from Settings sends neither).
@@ -136,6 +137,7 @@ private:
     std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
     nlohmann::json                     m_printer_list = nlohmann::json::array(); // as the relay lists them: printer, name, model
     bool                               m_names_heard{false};
+    bool                               m_plan_heard{false}; // the account answered in this run
     int                                m_sign_ins{0};
     std::shared_ptr<wxTimer>           m_library_timer;  // asks for the library's changes every two minutes
 };

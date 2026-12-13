@@ -151,8 +151,10 @@ void PrintedAccount::took(const json& account)
 {
     if (!account.is_object())
         return;
-    m_account = account;
+    m_account    = account;
+    m_plan_heard = true;
     wxGetApp().app_config->set(KEPT, m_account.dump(-1, ' ', false, json::error_handler_t::replace));
+    wxGetApp().app_config->save(); // kept now, not only when the app closes
 }
 
 void PrintedAccount::forget()
@@ -162,8 +164,9 @@ void PrintedAccount::forget()
     m_names_heard  = false;
     printed_secret_forget(KEY_NAME);
     m_token.clear();
-    m_signed_in = false;
-    m_watch     = 0;
+    m_signed_in  = false;
+    m_plan_heard = false;
+    m_watch      = 0;
     m_account   = json::object();
     m_links     = json::array();
     m_new_link_url.clear();
