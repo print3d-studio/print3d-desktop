@@ -1110,7 +1110,11 @@ void PrintedHub::adopt_found()
         if (key.empty() || count >= limit)
             continue;
         bool here = false;
-        auto mine = [&](const json& p) { return PrintedAccount::printer_key(text_of(p, "serial")) == key; };
+        // Saved here already: by the key, or (a Creality) by its old address-made key.
+        auto mine = [&](const json& p) {
+            return PrintedAccount::printer_key(text_of(p, "serial")) == key ||
+                   (printed_is_creality(text_of(p, "model")) && PrintedAccount::printer_key("creality-" + text_of(p, "host")) == key);
+        };
         // A Creality heard by its own serial that the account still keeps under its old address-made one.
         auto heard_as = [&](const json& f) {
             return PrintedAccount::printer_key(text_of(f, "serial")) == key ||
@@ -1133,6 +1137,12 @@ void PrintedHub::adopt_found()
             want_creality = want_creality || printed_is_creality(text_of(kept, "model"));
             continue;
         }
+        // Never twice: a printer heard with the serial of one saved here is that one, whatever key the account has.
+        bool same = text_of(m_data, "serial") == text_of(*heard, "serial");
+        for (const json& p : m_data["parked"])
+            same = same || text_of(p, "serial") == text_of(*heard, "serial");
+        if (same)
+            continue;
         std::string model = printed_model_from_code(text_of(*heard, "model"));
         if (model.empty())
             model = text_of(kept, "model");

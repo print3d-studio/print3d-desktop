@@ -456,9 +456,13 @@ void PrintedAccount::printer_named(const std::string& serial, const std::string&
     for (json& p : m_printer_list)
         if (p.is_object() && text(p, "printer") == key && !model.empty())
             p["model"] = model;
-    if (name.empty())
+    if (name.empty()) {
         m_printer_names.erase(key);
-    else
+        // Gone from the account: from the list it gave too, so it is not looked for (or added) again here.
+        m_printer_list.erase(std::remove_if(m_printer_list.begin(), m_printer_list.end(),
+                                            [&key](const json& p) { return p.is_object() && text(p, "printer") == key; }),
+                             m_printer_list.end());
+    } else
         m_printer_names[key] = name;
     json body = {{"printer", key}, {"name", name}};
     if (!model.empty())
