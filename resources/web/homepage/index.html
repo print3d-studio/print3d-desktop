@@ -92,7 +92,21 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 #ailist{margin-top:12px;display:flex;flex-direction:column;gap:4px}
 .pr.sm{padding:8px 0;border-top:1px solid var(--bd-w-070)}.pr.sm .pic{width:40px;height:40px;border-radius:11px}.pr.sm .pic svg{width:34px;height:34px}.pr.sm .pct{font-size:14px}
 .pr .s .bad{color:var(--tx-ff6b5e)}
-#plist{max-height:330px;overflow-y:auto}
+/* Printers (Ian, Dec 14): as tall as Open A Project, one dropdown: the printer in use, the others drop down over AI. */
+#printers{position:relative;z-index:6;display:flex;flex-direction:column;box-sizing:border-box}
+#plist{margin-top:auto;position:relative}
+#plist .pr.pk{padding:9px 12px 9px 9px;border-radius:16px;background:var(--bg-w-060);border:1px solid var(--hl);border-top:1px solid var(--hl)}
+#plist .pr.pk:hover{border-color:var(--bd-w-220)}
+#plist .cv{margin-left:auto;color:var(--mu);display:flex;flex:none;padding-left:8px}
+#pmenu{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:20;padding:8px;border-radius:20px;background:var(--bg-15181a);border:1px solid var(--bd-w-140);box-shadow:0 18px 40px var(--sh-k-650)}
+#pmenu .pr{padding:9px 10px;border-radius:14px;border:1px solid transparent;border-top:1px solid transparent}
+#pmenu .pr+.pr{margin-top:4px}
+#pmenu .pr:hover{background:var(--bg-w-070)}
+#pmenu .pr.on{background:var(--bg-w-080);border-color:var(--bd-w-160)}
+#pmenu .pr .pic{width:42px;height:42px;border-radius:11px}#pmenu .pr .pic svg{width:36px;height:36px}
+#pmenu .tick{margin-left:auto;color:var(--tx-5be38a);display:flex;flex:none;padding-left:8px}
+#pmenu .add{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:6px;border-top:1px solid var(--bd-w-070);cursor:pointer;color:var(--tx-6ef09a);font-size:13px;border-radius:0 0 12px 12px}
+#pmenu .add.no{color:var(--mu);cursor:default;font-size:12.5px}
 .pr.ai{padding:9px 0;justify-content:space-between}.pr.ai+.pr.ai{border-top:1px solid var(--bd-w-070)}
 .aipill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:var(--bg-w-060);border:1px solid var(--hl);font-size:12px;color:var(--tx-d0d4d7)}
 .aipill .dot{margin-right:7px}
@@ -132,7 +146,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     <div role="button" tabindex="0" class="glass pc hide" id="update" style="flex:none;cursor:pointer;border-color:var(--bd-5be38a-450)"><div class="lab">Update</div>
       <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
       <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a)" id="upgo">Update</div></div></div>
-    <div class="glass pc" id="printers"><div style="display:flex;align-items:center;margin-bottom:6px"><div class="lab">Printers</div><div role="button" tabindex="0" id="pswitch" aria-label="Change printer" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:var(--bg-w-060);border:1px solid var(--hl);font-size:12px;color:var(--tx-d0d4d7);cursor:pointer">Change Printer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div><div id="plist"></div></div>
+    <div class="glass pc" id="printers"><div class="lab">Printers</div><div id="plist"></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:var(--tx-d0d4d7);background:var(--bg-w-050);border:1px solid var(--bd-w-140)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
       <b>Add Your First Printer</b><span>It takes about a minute.</span>
@@ -349,7 +363,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!window.P3DBridge || !window.P3DHub) return;
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
     var nal = s.connected ? (s.alerts || []).length : 0;
-    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name, nal, info.others || [], cards]);
+    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name, nal, info.others || [], cards, pOpen]);
     if (key === lastPrinter) return; lastPrinter = key;
     document.getElementById("printers").classList.toggle("hide", !link.configured);
     document.getElementById("noprinter").classList.toggle("hide", !!link.configured);
@@ -360,10 +374,25 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       right = '<div class="pct">' + pct + '<span style="font-family:Inter,sans-serif;font-size:14px">%</span></div>'; }
     else line = '<span class="dot"></span>' + (s.state === "FINISH" ? "Finished" : "Ready");
     if (nal) line += ' \u00b7 <span style="color:var(--tx-ff6b5e)">' + (nal > 1 ? nal + " Alerts" : "1 Alert") + '</span>';
-    document.getElementById("plist").innerHTML = '<div role="button" class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
-      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My Printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>' +
-      (info.others || []).map(otherRow).join("");
+    var pic = '<div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>', name = esc(s.printer_name || "My Printer");
+    var chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + (pOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6") + '"/></svg>';
+    var tick = '<span class="tick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+    var menu = "";
+    if (pOpen) {
+      var lim = info.printer_limit || 1000, room = 1 + (info.others || []).length < lim, ai = P3DBridge.ai && P3DBridge.ai(), paid = !(ai && ai.plan && ai.plan.gate && !ai.plan.allowed);
+      menu = '<div id="pmenu" role="menu"><div role="button" class="pr on" data-pclose="1">' + pic + '<div style="min-width:0;flex:1"><div class="n">' + name + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + tick + '</div>' +
+        (info.others || []).map(otherRow).join("") +
+        (room ? '<div role="button" class="add" data-padd="1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add Another Printer</div>'
+              : '<div class="add no">' + (paid ? "Up to " + lim + " printers with PRINT3D Pro" : "Must have PRINT3D Pro to add a second printer.") + '</div>') + '</div>';
+    }
+    document.getElementById("plist").innerHTML = '<div role="button" class="pr pk" data-ptoggle="1" aria-expanded="' + pOpen + '">' + pic +
+      '<div style="min-width:0;flex:1"><div class="n">' + name + '</div><div class="s">' + line + '</div></div><span class="cv">' + chev + '</span></div>' + menu;
+    fitPrinters();
   }
+  // As tall as the Open A Project tile beside it, so AI lines up with Projects and Calibration gets the rest.
+  var pOpen = false;
+  function fitPrinters(){ var st = document.querySelector(".starts"), p = document.getElementById("printers"); if (st && p) p.style.height = st.offsetHeight + "px"; }
+  window.addEventListener("resize", fitPrinters);
   // Every other saved printer, under the one in use (Ian, Dec 13: Home is the account's home for all its printers).
   // What each is doing comes from the page that follows them (PrintedHub::ask_cards); a tap makes it the one in use.
   var cards = {};
@@ -466,8 +495,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (ha) { send("printed_print_again", {file: ha.getAttribute("data-again")}); return; }
     var va = e.target.closest("[data-all]");
     if (va) { showAll(va.getAttribute("data-all")); return; }
-    var ps = e.target.closest("#pswitch");
-    if (ps) { P3DBridge.printerMenu(ps); return; }
+    if (e.target.closest("[data-ptoggle]") || e.target.closest("[data-pclose]")) { pOpen = !pOpen && !!e.target.closest("[data-ptoggle]"); showPrinter(); return; }
+    if (e.target.closest("[data-padd]")) { pOpen = false; showPrinter(); P3DBridge.post("printed_add_printer", {}); return; }
+    if (pOpen && !e.target.closest("#pmenu")) { pOpen = false; showPrinter(); }
     var t = e.target.closest("[data-tab]");
     if (t) { send("printed_open_tab", {id: t.getAttribute("data-tab"), then: t.getAttribute("data-then") || ""}); return; }
     var c = e.target.closest("[data-cmd]");
@@ -475,7 +505,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var k = e.target.closest("[data-cal]");
     if (k) { send("printed_calibration", {kind: k.getAttribute("data-cal")}); return; }
     var sw = e.target.closest("[data-switch]");
-    if (sw) { P3DBridge.post("printed_switch", {id: sw.getAttribute("data-switch")}); return; }
+    if (sw) { pOpen = false; P3DBridge.post("printed_switch", {id: sw.getAttribute("data-switch")}); showPrinter(); return; }
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
