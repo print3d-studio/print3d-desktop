@@ -296,6 +296,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!window.P3DHub) return;
     var st = P3DHub.state() || {}, mine = (st.stats && st.stats.log) || [], key = JSON.stringify([mine, others, (window.P3DBridge && (P3DBridge.info() || {}).name) || ""]);
     if (key === lastHist) return; lastHist = key;
+    showCal();
     var log = mine.concat(others.slice().reverse()).sort(function(a, b){ return (b.end || 0) - (a.end || 0); }).slice(0, 60);
     var g = document.getElementById("hgrid");
     g.innerHTML = log.map(histCard).join("");
@@ -389,8 +390,23 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   // Calibration: the printer in use remembers the day each test was last sent to it (PrintedHub::calibration_sent).
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function calRuns(){ try { return JSON.parse((window.__p3dEnv && __p3dEnv.load("calruns")) || "{}") || {}; } catch (e) { return {}; } }
+  // A finished calibration in the printer's own history counts too (Ian, Dec 13: a test that clearly ran showed no date):
+  // Orca names each test's project the same way every time, and history syncs between computers.
+  var CAL_NAMES = [["flow_ratio", /flow calibration|flowrate test/], ["pressure_advance", /^pressure advance test/],
+                   ["temperature", /^nozzle temperature test/], ["retraction", /^retraction( test)?$/], ["max_volumetric", /^max volumetric speed test/]];
+  function calFromHistory(log){
+    var out = {};
+    (log || []).forEach(function(h){
+      if (!h || h.result !== "done" || !h.end) return;
+      var n = String(h.name || "").toLowerCase().replace(/_/g, " ").replace(/\.(gcode|3mf)$/, "").trim();
+      CAL_NAMES.forEach(function(c){ if (c[1].test(n) && (!out[c[0]] || h.end > out[c[0]])) out[c[0]] = h.end; });
+    });
+    return out;
+  }
   function showCal(){
     var runs = calRuns(), rows = document.querySelectorAll("[data-cal]"), st = window.P3DHub ? P3DHub.state() || {} : {};
+    var seen = calFromHistory(st.stats && st.stats.log);
+    Object.keys(seen).forEach(function(k){ if (!runs[k] || seen[k] > runs[k]) runs[k] = Math.floor(seen[k]); });
     var cf = document.getElementById("calfor"); if (cf) cf.textContent = st.printer_name || ((window.P3DBridge && P3DBridge.info()) || {}).name || "";
     for (var i = 0; i < rows.length; i++) {
       var sub = rows[i].querySelector(".s"), t = runs[rows[i].getAttribute("data-cal")];
