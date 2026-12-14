@@ -409,10 +409,12 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     Object.keys(seen).forEach(function(k){ if (!runs[k] || seen[k] > runs[k]) runs[k] = Math.floor(seen[k]); });
     var cf = document.getElementById("calfor"); if (cf) cf.textContent = st.printer_name || ((window.P3DBridge && P3DBridge.info()) || {}).name || "";
     for (var i = 0; i < rows.length; i++) {
-      var sub = rows[i].querySelector(".s"), t = runs[rows[i].getAttribute("data-cal")];
-      if (!sub.getAttribute("data-what")) sub.setAttribute("data-what", sub.textContent);
-      var d = t ? new Date(t * 1000) : null;
-      sub.textContent = sub.getAttribute("data-what") + (d ? " \u00b7 Last run " + MON[d.getMonth()] + " " + d.getDate() : "");
+      // The date sits on its own line under what the test does, so neither wraps a lone word.
+      var sub = rows[i].querySelector(".s"), t = runs[rows[i].getAttribute("data-cal")], d = t ? new Date(t * 1000) : null;
+      var when = rows[i].querySelector(".when");
+      if (!when) { when = document.createElement("div"); when.className = "s when"; sub.parentNode.insertBefore(when, sub.nextSibling); }
+      when.textContent = d ? "Last Run " + MON[d.getMonth()] + " " + d.getDate() : "";
+      when.style.display = d ? "" : "none";
     }
   }
   // Your AI: which AI app is connected (Settings holds the rest).
