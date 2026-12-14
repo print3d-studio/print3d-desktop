@@ -893,7 +893,19 @@ void PrintedHub::follow_others()
 void PrintedHub::ask_cards(PageAnswer done)
 {
     follow_others();
-    ask_page("GET", "/desk/cards", "", std::move(done));
+    ask_page("GET", "/desk/cards", "", [this, done = std::move(done)](int status, const std::string& body) {
+        const json all = status == 200 ? json::parse(body, nullptr, false) : json();
+        if (all.is_object() && all.contains("cards") && all["cards"].is_array())
+            m_cards_last = all["cards"];
+        if (done)
+            done(status, body);
+    });
+}
+
+json PrintedHub::cards_for_phone()
+{
+    ask_cards({});
+    return m_cards_last;
 }
 
 void PrintedHub::setup_picked(const std::string& printer_model, bool returning)

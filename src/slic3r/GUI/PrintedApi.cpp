@@ -1221,13 +1221,16 @@ std::string PrintedApi::phone_ask(const std::string& what, const std::string& ar
             return out(true, json{{"jpeg_base64", got["jpeg_base64"]}});
         return out(false, json(), got.is_object() && got.contains("error") && got["error"].is_string() ? got["error"].get<std::string>() : std::string("camera"));
     }
-    if (what == "printers" || what == "switch" || what == "ai") {
+    if (what == "printers" || what == "switch" || what == "ai" || what == "cards") {
         PrintedApiServer::Answer r;
         const bool ran = on_gui_wait([this, what, a]() -> PrintedApiServer::Answer {
             if (what == "printers")
                 return answer(200, json{{"printers", PrintedHub::get().saved_printers(true)}, {"limit", PrintedHub::get().printer_limit()}});
             if (what == "ai")
                 return answer(200, ai_status());
+            // The phone's Printers card while away: what every printer here is doing, as Home shows it (Dec 14).
+            if (what == "cards")
+                return answer(200, json{{"cards", PrintedHub::get().cards_for_phone()}});
             const std::string why = PrintedHub::get().switch_printer(a.value("id", std::string()), a.value("force", false));
             return why.empty() ? answer(200, json{{"ok", true}}) : fail(409, why);
         }, r, 10);

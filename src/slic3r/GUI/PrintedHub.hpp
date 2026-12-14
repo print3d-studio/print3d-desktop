@@ -145,6 +145,8 @@ public:
     using PageAnswer = std::function<void(int status, const std::string& body)>;
     // The same for what every printer is doing (bridge.js, cards): also keeps the connections to the others going.
     void ask_cards(PageAnswer done);
+    // For the paired phone away from home (Dec 14): the last cards the pages gave, asking for fresh ones on the way.
+    nlohmann::json cards_for_phone();
     void ask_page(const std::string& method, const std::string& path, const std::string& body, PageAnswer done);
 
 private:
@@ -161,6 +163,7 @@ private:
     void           park_live();
     bool           make_live(const std::string& id);
     nlohmann::json others_json() const;
+    nlohmann::json m_cards_last = nlohmann::json::array();
     void           restart_pages();
     // After the pages saved the library: each spool gets an account-wide id and the time of its last
     // change; what changed goes to the account. Returns those changes.
