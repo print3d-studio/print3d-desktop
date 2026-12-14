@@ -369,7 +369,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   window.P3DCards = function(list){ var m = {}; (list || []).forEach(function(c){ if (c && c.id && !c.live) m[c.id] = c.card || {}; }); cards = m; showPrinter(); };
   function otherRow(o){
     var c = cards[o.id], line, right = "", bar = "";
-    if (!c || !c.on) line = '<span class="dot off"></span>' + (c ? "Offline" : "Connecting");
+    if (o.needs_code) line = '<span class="dot off"></span>Needs Its Access Code';
+    else if (!c || !c.on) line = '<span class="dot off"></span>' + (c ? "Offline" : "Connecting");
     else if (c.mode === "needs") line = '<span class="bad">Needs You \u00b7 ' + esc(c.job) + '</span>';
     else if (c.mode === "printing" || c.mode === "ready" || c.mode === "paused") {
       line = (c.mode === "paused" ? "Paused" : "Printing") + " \u00b7 " + esc(c.job) + (c.left > 0 && c.mode !== "paused" ? " \u00b7 " + mins(c.left / 60) + " left" : "");

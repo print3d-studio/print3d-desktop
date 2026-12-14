@@ -1236,6 +1236,9 @@ json PrintedHub::others_json() const
             row["since"]    = stats.contains("since") && stats["since"].is_number() ? stats["since"].get<double>() : 0.0;
             row["lifetime"] = stats.value("manual", false);
         }
+        // A Bambu Lab printer brought back from the account but never given its code on this computer: it cannot be
+        // followed until it is (Home says so instead of "Connecting").
+        row["needs_code"] = !printed_is_creality(text_of(other, "model")) && text_of(other, "code").empty();
         // Which spool of the shared library sits in which of its slots: {"A1": 3, "Ext": 5}.
         const json mine = store != other.end() && store->is_object() ? json::parse(text_of(*store, "slots"), nullptr, false) : json();
         row["slots"] = mine.is_object() && mine.contains("slots") && mine["slots"].is_object() ? mine["slots"] : json::object();
