@@ -387,6 +387,33 @@ static std::string named_in(const json& store)
     return name == "My printer" || name == "My Printer" ? std::string() : name;
 }
 
+// Home's Print History shows every printer on this computer (Ian, Dec 13): the prints of the printers that are not live,
+// newest last as they are kept, each with its printer's name. No file or project: Open and Print Again belong to the
+// printer that is live (sending one of these would go to the wrong printer).
+static json others_history(const json& parked)
+{
+    json out = json::array();
+    if (!parked.is_array())
+        return out;
+    for (const json& p : parked) {
+        if (!p.is_object() || !p.contains("store"))
+            continue;
+        const json st = json::parse(text_of(p["store"], "stats"), nullptr, false);
+        if (!st.is_object() || !st.contains("history") || !st["history"].is_array())
+            continue;
+        const std::string who = printed_default_name(named_in(p["store"]), text_of(p, "model"));
+        for (json h : st["history"]) {
+            if (!h.is_object())
+                continue;
+            h.erase("file");
+            h.erase("project");
+            h["printer"] = who;
+            out.push_back(std::move(h));
+        }
+    }
+    return out;
+}
+
 static void name_in(json& store, const std::string& name)
 {
     json settings = json::parse(text_of(store, "settings"), nullptr, false);
@@ -1490,7 +1517,7 @@ void PrintedHub::send_recent()
     for (const json& f : m_data.value("account_projects", json::array()))
         if (text_of(f, "computer") != me && !text_of(f, "name").empty())
             list.push_back({{"project_name", text_of(f, "name")}, {"time", text_of(f, "time")}, {"plates", text_of(f, "plates")}, {"other", text_of(f, "computer")}});
-    broadcast({{"type", "recent"}, {"list", std::move(list)}});
+    broadcast({{"type", "recent"}, {"list", std::move(list)}, {"others", others_history(m_data["parked"])}});
 }
 
 void PrintedHub::broadcast(const json& message)
@@ -1887,8 +1914,10 @@ void PrintedHub::on_message(const std::string& text)
                 (*p)["store"] = json::object();
             (*p)["store"][key] = data["value"];
             save();
-            if (key == "stats")
+            if (key == "stats") {
                 records_send(*p, (*p)["store"]); // a print finished on a printer followed in the background
+                broadcast({{"type", "others"}, {"others", others_history(m_data["parked"])}});
+            }
         }
     } else if (command == "printed_pref") {
         const std::string key = text_of(data, "key");

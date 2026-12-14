@@ -269,7 +269,8 @@ window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b =
       }
       else if (m.type === "easy") { if (typeof window.P3DEasy === "function") window.P3DEasy(m); }
       else if (m.type === "camera") { if (typeof window.P3DCamera === "function") window.P3DCamera(m); }
-      else if (m.type === "recent") { if (typeof window.P3DRecent === "function") window.P3DRecent(m.list); }
+      else if (m.type === "recent") { if (typeof window.P3DRecent === "function") window.P3DRecent(m.list); if (m.others && typeof window.P3DOthers === "function") window.P3DOthers(m.others); }
+      else if (m.type === "others") { if (typeof window.P3DOthers === "function") window.P3DOthers(m.others || []); }
       else if (m.type === "ai") { ai = m.ai || null; if (typeof window.P3DAi === "function") window.P3DAi(m); }
       else if (m.type === "api") {
         // The app's local API asking what a page would ask (PrintedApi.cpp).

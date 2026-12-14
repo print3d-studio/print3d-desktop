@@ -122,7 +122,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
         <div role="button" tabindex="0" class="arw" data-scroll="hgrid" data-dir="1" aria-label="More"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6"/></svg></div>
         <div role="button" tabindex="0" class="vall" data-all="history">View All</div></div>
       <div class="strip" id="hgrid"></div>
-      <div class="none hide" id="nohistory">Prints on this printer show up here once PRINT3D has watched one finish.</div>
+      <div class="none hide" id="nohistory">Prints show up here once PRINT3D has watched one finish.</div>
     </div>
   </div>
   <div class="col">
@@ -200,8 +200,10 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     arrows("grid");
     if (allShown === "projects") showAll("projects");
   }
-  // Print history: what PRINT3D watched finish on this printer (hubcore's stats), newest first.
-  var lastHist = "", allShown = "";
+  // Print history: what PRINT3D watched finish on every printer, newest first (Ian, Dec 13): the live printer's from
+  // hubcore's stats, the others' from PrintedHub (each with its printer's name).
+  var lastHist = "", allShown = "", others = [];
+  window.P3DOthers = function(list){ others = Array.isArray(list) ? list : []; showHistory(); };
   var RES = {done: "Done", stopped: "Stopped", failed: "Failed"};
   // A project picture that is a photo (a solid rectangle, maybe with clear padding round it, like a
   // MakerWorld cover) is cropped to the photo and fills the tile. A render of the part on a clear
@@ -277,9 +279,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var len = h.seconds > 0 && !h.partial ? mins(h.seconds / 60) : "";
     var at = d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     var pic = /^data:image\//.test(h.thumb || "") ? '<img alt="" onload="P3DFit(this)" src="' + esc(h.thumb) + '">' : CUBE;
-    var who = (window.P3DBridge && (P3DBridge.info() || {}).name) || "My Printer";
+    var who = h.printer || (window.P3DBridge && (P3DBridge.info() || {}).name) || "My Printer";
     // Prints sent from this computer keep their sliced file: open the project, or send it again (on the picture, on hover).
-    var acts = h.file ? '<div class="acts"><div role="button" tabindex="0" class="ha" data-open="' + esc(h.project || h.file) + '">Open</div>' +
+    var acts = h.file && !h.printer ? '<div class="acts"><div role="button" tabindex="0" class="ha" data-open="' + esc(h.project || h.file) + '">Open</div>' +
       '<div role="button" tabindex="0" class="ha" data-again="' + esc(h.file) + '">Print Again</div></div>' : '';
     return '<div class="bd h"><div class="th">' + pic + acts + '</div>' +
       '<div class="meta"><b>' + esc((h.name || "Untitled").replace(/\.gcode(\.3mf)?$|\.3mf$/i, "")) + '</b>' +
@@ -289,8 +291,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   }
   function showHistory(){
     if (!window.P3DHub) return;
-    var st = P3DHub.state() || {}, log = (st.stats && st.stats.log) || [], key = JSON.stringify([log, (window.P3DBridge && (P3DBridge.info() || {}).name) || ""]);
+    var st = P3DHub.state() || {}, mine = (st.stats && st.stats.log) || [], key = JSON.stringify([mine, others, (window.P3DBridge && (P3DBridge.info() || {}).name) || ""]);
     if (key === lastHist) return; lastHist = key;
+    var log = mine.concat(others.slice().reverse()).sort(function(a, b){ return (b.end || 0) - (a.end || 0); }).slice(0, 60);
     var g = document.getElementById("hgrid");
     g.innerHTML = log.map(histCard).join("");
     g.classList.toggle("hide", !log.length);
