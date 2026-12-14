@@ -27,6 +27,7 @@
 #include "libslic3r/calib.hpp"
 #include "libslic3r/Print.hpp"
 
+#include <boost/algorithm/string.hpp>
 #include <boost/asio.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
@@ -2110,8 +2111,13 @@ void PrintedHub::calibration_sent()
     case CalibMode::Calib_Retraction_tower: kind = "retraction"; break;
     default: break;
     }
-    if (kind.empty() && m_cal_pending == "temperature" && std::chrono::steady_clock::now() - m_cal_pending_at < std::chrono::hours(3))
-        kind = m_cal_pending;
+    // The flow rate and temperature tests don't mark the plate: Home's last Run counts for a project that is a calibration
+    // ("PRINT3D YOLO Flow Calibration"), sent within three hours of it.
+    if (kind.empty() && !m_cal_pending.empty() && std::chrono::steady_clock::now() - m_cal_pending_at < std::chrono::hours(3)) {
+        const std::string project = boost::algorithm::to_lower_copy(wxGetApp().plater()->get_project_name().utf8_string());
+        if (project.find("calib") != std::string::npos || m_cal_pending == "temperature")
+            kind = m_cal_pending;
+    }
     m_cal_pending.clear();
     if (kind.empty())
         return;
