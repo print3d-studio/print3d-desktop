@@ -509,6 +509,12 @@
         event = true;
       } else if (name && !cur.name) cur.name = name;
       if (Number(p.total_layer_num) > 0) cur.layers = Number(p.total_layer_num);   // a K2 forgets it the moment it is done
+    } else if (cur && (st === "FINISH" || st === "FAILED" || st === "STOPPED" || st === "IDLE") && ls === "" &&
+               stats.history.some(function (h) { return samePrint(h, { name: cur.name || name, task: cur.task, end: t, seconds: t - cur.start }); })) {
+      // Just opened, and the print it was following already ended and is in the history (another computer saw it end):
+      // nothing to add (Ian, Dec 14).
+      stats.cur = null;
+      event = true;
     } else if (cur && (st === "FINISH" || st === "FAILED" || st === "STOPPED" || st === "IDLE")) {
       var result = st === "FINISH" ? "done" : (cur.stopped || st !== "FAILED") ? "stopped" : "failed";
       stats.history.push({ name: cur.name || name, end: t, seconds: Math.trunc(t - cur.start), result: result, layers: cur.layers || 0, task: cur.task, seen: ls !== "", partial: !!cur.partial, thumb: cur.thumb || "", file: (cur.sent && cur.sent.file) || "", project: (cur.sent && cur.sent.project) || "", plate: (cur.sent && cur.sent.plate) || 0 });
@@ -522,6 +528,27 @@
     }
     statsRt.t = t; statsRt.state = st;
     if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
+  }
+
+  // One print can be kept more than once: each computer (and the phone) that watched it end keeps its own entry, and one
+  // that was off when it ended logs it when it comes back, stamped then (Ian, Dec 14: a print from Dec 13 showed twice
+  // as "1:15 PM" and "1:16 PM"). A printer runs one print at a time, so two entries of the same name whose times
+  // overlap (and whose job numbers agree, where both have one) are the same print: the first to see it end has the real end; the others fill in what it lacks (picture,
+  // file, plate, grams). The kept list is left as it is, so the copies on other computers and phones agree.
+  function startOf(h) { return (Number(h.end) || 0) - (Number(h.seconds) || 0); }
+  function samePrint(a, b) {
+    return a.name === b.name && (!a.task || !b.task || String(a.task) === String(b.task)) && startOf(a) <= (Number(b.end) || 0) && startOf(b) <= (Number(a.end) || 0);
+  }
+  function onePerPrint(list) {
+    var out = [];
+    (list || []).slice().sort(function (a, b) { return (Number(a.end) || 0) - (Number(b.end) || 0); }).forEach(function (h) {
+      if (!h || !(Number(h.end) > 0)) { out.push(h); return; }
+      var first = out.filter(function (o) { return o && samePrint(o, h); })[0];
+      if (!first) { out.push(Object.assign({}, h)); return; }
+      ["thumb", "file", "project", "plate", "grams", "layers"].forEach(function (k) { if (!first[k] && h[k]) first[k] = h[k]; });
+      if (first.partial && !h.partial && Number(h.seconds) > 0) { first.seconds = h.seconds; first.partial = false; }
+    });
+    return out;
   }
 
   function lastResult() { var h = stats && stats.history; return h && h.length ? h[h.length - 1].result : ""; }
@@ -779,7 +806,7 @@
     }
     out.stats = {
       since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: !!stats.manual,
-      prints: stats.prints, failed: stats.failed, history: stats.history.slice(-4).reverse(), log: stats.history.slice().reverse()
+      prints: stats.prints, failed: stats.failed, history: onePerPrint(stats.history).slice(-4).reverse(), log: onePerPrint(stats.history).reverse()
     };
     return out;
   }

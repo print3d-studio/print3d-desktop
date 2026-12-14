@@ -35,6 +35,7 @@
 #include <boost/property_tree/ptree.hpp>
 #include <boost/nowide/fstream.hpp>
 
+#include <algorithm>
 #include <climits>
 #include <ctime>
 #include <cstdlib>
@@ -391,6 +392,39 @@ static std::string named_in(const json& store)
     return name == "My printer" || name == "My Printer" ? std::string() : name;
 }
 
+// The same print kept twice (two computers saw it end, or one logged it late): shown once, as hubcore.js's onePerPrint
+// does for the printer that is live (Ian, Dec 14). Two entries of one name whose times overlap on one printer, with the
+// same job number where both have one, are one print.
+static json one_per_print(json list)
+{
+    auto end_of   = [](const json& h) { return h.value("end", 0LL); };
+    auto start_of = [&](const json& h) { return end_of(h) - static_cast<long long>(h.value("seconds", 0.0)); };
+    if (!list.is_array())
+        return json::array();
+    list.erase(std::remove_if(list.begin(), list.end(), [](const json& h) { return !h.is_object(); }), list.end());
+    std::stable_sort(list.begin(), list.end(), [&](const json& a, const json& b) { return end_of(a) < end_of(b); });
+    json out = json::array();
+    for (const json& h : list) {
+        auto first = std::find_if(out.begin(), out.end(), [&](const json& o) {
+            const std::string ta = text_of(o, "task"), tb = text_of(h, "task");
+            return end_of(h) > 0 && text_of(o, "name") == text_of(h, "name") && (ta.empty() || tb.empty() || ta == tb) &&
+                   start_of(o) <= end_of(h) && start_of(h) <= end_of(o);
+        });
+        if (first == out.end()) {
+            out.push_back(h);
+            continue;
+        }
+        auto blank = [](const json& o, const char* key) {
+            const auto it = o.find(key);
+            return it == o.end() || it->is_null() || (it->is_string() && it->get<std::string>().empty()) || (it->is_number() && it->get<double>() == 0);
+        };
+        for (const char* key : {"thumb", "plate", "grams", "layers"})
+            if (blank(*first, key) && !blank(h, key))
+                (*first)[key] = h[key];
+    }
+    return out;
+}
+
 // Home's Print History shows every printer on this computer (Ian, Dec 13): the prints of the printers that are not live,
 // newest last as they are kept, each with its printer's name. No file or project: Open and Print Again belong to the
 // printer that is live (sending one of these would go to the wrong printer).
@@ -406,7 +440,7 @@ static json others_history(const json& parked)
         if (!st.is_object() || !st.contains("history") || !st["history"].is_array())
             continue;
         const std::string who = printed_default_name(named_in(p["store"]), text_of(p, "model"));
-        for (json h : st["history"]) {
+        for (json h : one_per_print(st["history"])) {
             if (!h.is_object())
                 continue;
             h.erase("file");
