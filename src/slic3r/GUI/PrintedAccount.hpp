@@ -147,6 +147,7 @@ private:
     std::map<std::string, std::string> m_printer_names; // printer_key(serial) -> name, as the relay keeps them
     nlohmann::json                     m_printer_list = nlohmann::json::array(); // as the relay lists them: printer, name, model
     bool                               m_names_heard{false};
+    std::string                        m_records_seen; // the last "the account keeps" line, so it is logged only when it changes
     bool                               m_plan_heard{false}; // the account answered in this run
     int                                m_sign_ins{0};
     std::shared_ptr<wxTimer>           m_library_timer;  // asks for the library's changes every two minutes

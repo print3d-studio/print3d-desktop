@@ -504,9 +504,28 @@ void PrintedAccount::records_pull()
 {
     if (!m_signed_in || text(m_account, "email").empty())
         return;
-    call("GET", "/v1/records", json::object(), [](unsigned status, const json& body) {
-        if (status == 200 && body.contains("records") && body["records"].is_array())
-            PrintedHub::get().records_heard(body["records"]);
+    call("GET", "/v1/records", json::object(), [this](unsigned status, const json& body) {
+        if (status != 200 || !body.contains("records") || !body["records"].is_array()) {
+            BOOST_LOG_TRIVIAL(warning) << "printed records: the account's records could not be read (" << status << ")";
+            return;
+        }
+        // What the account keeps, in a log line whenever it changes (sizes only: never names or files).
+        std::string seen;
+        for (const json& r : body["records"]) {
+            if (!r.is_object() || !r.contains("data") || !r["data"].is_object())
+                continue;
+            const std::string kind = text(r, "kind"), scope = text(r, "scope").substr(0, 8);
+            const json&       d    = r["data"];
+            const size_t n = kind == "history" ? d.value("log", json::array()).size() :
+                             kind == "calruns" ? d.value("runs", json::object()).size() :
+                             kind == "projects" ? d.value("list", json::array()).size() : 0;
+            seen += " " + kind + "@" + scope + "=" + std::to_string(n);
+        }
+        if (seen != m_records_seen) {
+            m_records_seen = seen;
+            BOOST_LOG_TRIVIAL(info) << "printed records: the account keeps" << (seen.empty() ? std::string(" nothing") : seen);
+        }
+        PrintedHub::get().records_heard(body["records"]);
     });
 }
 
@@ -515,9 +534,11 @@ void PrintedAccount::record_push(const std::string& scope, const std::string& ki
     if (!m_signed_in || scope.empty())
         return;
     const long long at = static_cast<long long>(wxGetUTCTimeMillis().GetValue());
-    call("POST", "/v1/records", {{"scope", scope}, {"kind", kind}, {"data", data}, {"at", at}}, [kind](unsigned status, const json&) {
+    call("POST", "/v1/records", {{"scope", scope}, {"kind", kind}, {"data", data}, {"at", at}}, [kind, scope](unsigned status, const json& body) {
         if (status != 200)
             BOOST_LOG_TRIVIAL(warning) << "printed records: the account did not take the " << kind << " (" << status << ")";
+        else
+            BOOST_LOG_TRIVIAL(info) << "printed records: sent " << kind << "@" << scope.substr(0, 8) << (body.is_object() && !body.value("kept", true) ? " (the account's was newer)" : "");
     });
 }
 
