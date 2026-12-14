@@ -986,10 +986,15 @@ void PrintedHub::account_state()
         unstash(key);
         // A printer kept with the account but never on this computer: listened for, and added once heard.
         look_for_printers();
-        // A saved Creality kept without its serial: asked for once, so the account can carry it.
-        bool unnamed = printed_is_creality(text_of(m_data, "model")) && text_of(m_data, "serial").empty();
+        // A saved Creality kept without its serial, or with the old address-made one: asked once, so the account can
+        // carry it by its own serial.
+        auto unknown = [](const json& p) {
+            const std::string serial = text_of(p, "serial");
+            return printed_is_creality(text_of(p, "model")) && (serial.empty() || serial.rfind("creality-", 0) == 0);
+        };
+        bool unnamed = unknown(m_data);
         for (const json& other : m_data["parked"])
-            unnamed = unnamed || (printed_is_creality(text_of(other, "model")) && text_of(other, "serial").empty());
+            unnamed = unnamed || unknown(other);
         if (unnamed && m_finder)
             m_finder->ask_creality();
     }
