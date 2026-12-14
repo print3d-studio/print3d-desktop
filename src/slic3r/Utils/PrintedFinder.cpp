@@ -132,7 +132,11 @@ bool PrintedFinder::parse_creality(const std::string& answer, const std::string&
         return false;
     Printer p;
     p.host     = host;
-    p.serial   = "creality-" + host; // its real serial number is not needed, so it is not kept
+    // Its own serial number from /info, so the account knows it whatever address the network gives it (Dec 13: it was
+    // "creality-<address>", lost on a new address). Its network card's address when there is no serial; the address last.
+    const auto field = [&j](const char* key) { return j.contains(key) && j[key].is_string() ? plain(j[key].get<std::string>(), 64) : std::string(); };
+    const std::string sn = field("sn"), mac = field("mac");
+    p.serial   = !sn.empty() ? sn : !mac.empty() ? "mac-" + mac : "creality-" + host;
     p.model    = plain(j["model"].get<std::string>(), 32);
     p.creality = true;
     if (p.model.empty())

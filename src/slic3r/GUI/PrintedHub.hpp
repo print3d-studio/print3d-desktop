@@ -53,6 +53,9 @@ public:
     // own way of sending them (WebViewPanel::SendRecentList) did not reach printed's Home.
     void send_recent();
 
+    // Home opened a calibration ("flow_ratio", "temperature", ...): its date is kept when that test is sent to the printer.
+    void calibration_opened(const std::string& kind);
+
     // Sends one message to every page ({type: ...}; bridge.js hands it on).
     void tell_pages(const nlohmann::json& message) { broadcast(message); }
 
@@ -229,6 +232,9 @@ private:
     void start_k2_upload(const std::string& host, const std::string& remote, bool second);
     void k2_upload_dropped(int run, const std::string& host, const std::string& remote, bool second);
     std::atomic<int>             m_upload_run{0};   // which upload the callbacks belong to
+    std::string                           m_cal_pending;    // the calibration Home opened last, until a print is sent
+    std::chrono::steady_clock::time_point m_cal_pending_at;
+    void                                  calibration_sent();
     nlohmann::json               m_job;             // null when no file is waiting
     std::string                  m_job_file;
     std::function<void()>        m_job_closer;

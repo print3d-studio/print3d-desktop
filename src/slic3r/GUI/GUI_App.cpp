@@ -5800,6 +5800,7 @@ std::string GUI_App::handle_web_request(std::string cmd)
                     const std::string kind = root.get_child("data").get<std::string>("kind", std::string());
                     if (const auto it = kinds.find(kind); it != kinds.end()) {
                         const CalibKind calib = it->second;
+                        CallAfter([kind] { PrintedHub::get().calibration_opened(kind); });
                         CallAfter([this, calib] {
                             if (mainframe == nullptr)
                                 return;

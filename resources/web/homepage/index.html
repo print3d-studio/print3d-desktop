@@ -90,6 +90,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .mini{height:4px;border-radius:9px;background:var(--tk-w-080);margin-top:7px;width:170px}.mini i{display:block;height:100%;background:var(--tk-5be38a);border-radius:9px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--tk-5be38a);display:inline-block;margin-right:6px;box-shadow:0 0 8px var(--gr)}
 #ailist{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+.pr.sm{padding:8px 0;border-top:1px solid var(--bd-w-070)}.pr.sm .pic{width:40px;height:40px;border-radius:11px}.pr.sm .pic svg{width:34px;height:34px}.pr.sm .pct{font-size:14px}
+.pr .s .bad{color:var(--tx-ff6b5e)}
+#plist{max-height:330px;overflow-y:auto}
 .pr.ai{padding:9px 0;justify-content:space-between}.pr.ai+.pr.ai{border-top:1px solid var(--bd-w-070)}
 .aipill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:var(--bg-w-060);border:1px solid var(--hl);font-size:12px;color:var(--tx-d0d4d7)}
 .aipill .dot{margin-right:7px}
@@ -137,7 +140,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     </div>
     <div class="glass pc"><div class="lab">AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
     <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" id="getpro-go" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140)">Sign In</span></div>
-    <div class="glass cal"><div class="lab" style="margin-bottom:4px">Calibration</div>
+    <div class="glass cal"><div style="display:flex;align-items:baseline;margin-bottom:4px"><div class="lab">Calibration</div><div id="calfor" style="margin-left:auto;font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%"></div></div>
       <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow Rate</div><div class="s">Makes Walls The Right Thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line Sharpness</div><div class="s">Crisp Corners At Speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="temperature"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></div><div><div class="n">Temperature</div><div class="s">Best Heat For A New Filament</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -345,7 +348,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (!window.P3DBridge || !window.P3DHub) return;
     var link = P3DBridge.link(), info = P3DBridge.info(), s = P3DHub.state();
     var nal = s.connected ? (s.alerts || []).length : 0;
-    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name, nal]);
+    var key = JSON.stringify([link, info.model, s.connected, s.state, s.job, s.percent, s.remaining_min, s.printer_name, nal, info.others || [], cards]);
     if (key === lastPrinter) return; lastPrinter = key;
     document.getElementById("printers").classList.toggle("hide", !link.configured);
     document.getElementById("noprinter").classList.toggle("hide", !!link.configured);
@@ -357,13 +360,35 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     else line = '<span class="dot"></span>' + (s.state === "FINISH" ? "Finished" : "Ready");
     if (nal) line += ' \u00b7 <span style="color:var(--tx-ff6b5e)">' + (nal > 1 ? nal + " Alerts" : "1 Alert") + '</span>';
     document.getElementById("plist").innerHTML = '<div role="button" class="pr" data-tab="printer"><div class="pic">' + ((window.P3D_PRINTERS || {})[info.model] || "") + '</div>' +
-      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My Printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>';
+      '<div style="min-width:0"><div class="n">' + esc(s.printer_name || "My Printer") + '</div><div class="s">' + line + '</div>' + (busy ? '<div class="mini"><i style="width:' + pct + '%"></i></div>' : "") + '</div>' + right + '</div>' +
+      (info.others || []).map(otherRow).join("");
   }
-  // Calibration: each test remembers the day it was last opened from here.
+  // Every other saved printer, under the one in use (Ian, Dec 13: Home is the account's home for all its printers).
+  // What each is doing comes from the page that follows them (PrintedHub::ask_cards); a tap makes it the one in use.
+  var cards = {};
+  window.P3DCards = function(list){ var m = {}; (list || []).forEach(function(c){ if (c && c.id && !c.live) m[c.id] = c.card || {}; }); cards = m; showPrinter(); };
+  function otherRow(o){
+    var c = cards[o.id], line, right = "", bar = "";
+    if (!c || !c.on) line = '<span class="dot off"></span>' + (c ? "Offline" : "Connecting");
+    else if (c.mode === "needs") line = '<span class="bad">Needs You \u00b7 ' + esc(c.job) + '</span>';
+    else if (c.mode === "printing" || c.mode === "ready" || c.mode === "paused") {
+      line = (c.mode === "paused" ? "Paused" : "Printing") + " \u00b7 " + esc(c.job) + (c.left > 0 && c.mode !== "paused" ? " \u00b7 " + mins(c.left / 60) + " left" : "");
+      right = '<div class="pct">' + (c.pct || 0) + '<span style="font-family:Inter,sans-serif;font-size:12px">%</span></div>';
+      bar = '<div class="mini"><i style="width:' + (c.pct || 0) + '%"></i></div>';
+    }
+    else if (c.mode === "failed") line = '<span class="bad">Print Failed</span>';
+    else line = '<span class="dot"></span>' + ({done: "Finished", stopped: "Stopped"}[c.mode] || "Ready");
+    if (c && c.on && c.alert && c.mode !== "needs" && c.mode !== "failed") line += ' \u00b7 <span class="bad">' + esc(c.alert.title || "1 Alert") + '</span>';
+    return '<div role="button" class="pr sm" data-switch="' + esc(o.id) + '"><div class="pic">' + ((window.P3D_PRINTERS || {})[o.model] || "") + '</div>' +
+      '<div style="min-width:0"><div class="n">' + esc(o.name || "My Printer") + '</div><div class="s">' + line + '</div>' + bar + '</div>' + right + '</div>';
+  }
+  setInterval(function(){ var i = window.P3DBridge && P3DBridge.info(); if (i && (i.others || []).length && !document.hidden) P3DBridge.post("printed_cards", {}); }, 5000);
+  // Calibration: the printer in use remembers the day each test was last sent to it (PrintedHub::calibration_sent).
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function calRuns(){ try { return JSON.parse((window.__p3dEnv && __p3dEnv.load("calruns")) || "{}") || {}; } catch (e) { return {}; } }
   function showCal(){
-    var runs = calRuns(), rows = document.querySelectorAll("[data-cal]");
+    var runs = calRuns(), rows = document.querySelectorAll("[data-cal]"), st = window.P3DHub ? P3DHub.state() || {} : {};
+    var cf = document.getElementById("calfor"); if (cf) cf.textContent = st.printer_name || ((window.P3DBridge && P3DBridge.info()) || {}).name || "";
     for (var i = 0; i < rows.length; i++) {
       var sub = rows[i].querySelector(".s"), t = runs[rows[i].getAttribute("data-cal")];
       if (!sub.getAttribute("data-what")) sub.setAttribute("data-what", sub.textContent);
@@ -371,7 +396,6 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       sub.textContent = sub.getAttribute("data-what") + (d ? " \u00b7 Last run " + MON[d.getMonth()] + " " + d.getDate() : "");
     }
   }
-  function ranCal(kind){ var runs = calRuns(); runs[kind] = Math.floor(Date.now() / 1000); if (window.__p3dEnv) __p3dEnv.save("calruns", JSON.stringify(runs)); showCal(); }
   // Your AI: which AI app is connected (Settings holds the rest).
   // A newer printed is out: one card that stays until it is installed; it opens the update window.
   function showUpdate(u){
@@ -428,7 +452,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var c = e.target.closest("[data-cmd]");
     if (c) { send(c.getAttribute("data-cmd")); return; }
     var k = e.target.closest("[data-cal]");
-    if (k) { ranCal(k.getAttribute("data-cal")); send("printed_calibration", {kind: k.getAttribute("data-cal")}); }
+    if (k) { send("printed_calibration", {kind: k.getAttribute("data-cal")}); return; }
+    var sw = e.target.closest("[data-switch]");
+    if (sw) { P3DBridge.post("printed_switch", {id: sw.getAttribute("data-switch")}); return; }
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 

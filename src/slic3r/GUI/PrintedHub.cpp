@@ -24,6 +24,8 @@
 #include "slic3r/Utils/PrintedUpload.hpp"
 
 #include "libslic3r/Utils.hpp"
+#include "libslic3r/calib.hpp"
+#include "libslic3r/Print.hpp"
 
 #include <boost/asio.hpp>
 #include <boost/filesystem/operations.hpp>
@@ -33,6 +35,7 @@
 #include <boost/nowide/fstream.hpp>
 
 #include <climits>
+#include <ctime>
 #include <cstdlib>
 #include <vector>
 #include <cstddef>
@@ -1103,6 +1106,11 @@ void PrintedHub::adopt_found()
             continue;
         bool here = false;
         auto mine = [&](const json& p) { return PrintedAccount::printer_key(text_of(p, "serial")) == key; };
+        // A Creality heard by its own serial that the account still keeps under its old address-made one.
+        auto heard_as = [&](const json& f) {
+            return PrintedAccount::printer_key(text_of(f, "serial")) == key ||
+                   (text_of(f, "maker") == "creality" && PrintedAccount::printer_key("creality-" + text_of(f, "host")) == key);
+        };
         if (mine(m_data))
             here = true;
         for (const json& p : m_data["parked"])
@@ -1114,7 +1122,7 @@ void PrintedHub::adopt_found()
             continue;
         const json* heard = nullptr;
         for (const json& f : m_found)
-            if (PrintedAccount::printer_key(text_of(f, "serial")) == key)
+            if (heard_as(f))
                 heard = &f;
         if (heard == nullptr) {
             want_creality = want_creality || printed_is_creality(text_of(kept, "model"));
@@ -1822,6 +1830,13 @@ void PrintedHub::on_message(const std::string& text)
             m_asked.erase(it);
             done(data.value("status", 500), text_of(data, "body"));
         }
+    } else if (command == "printed_cards") {
+        // Home: what every saved printer is doing, for its Printers card (followed in the background, never sent anything).
+        ask_cards([this](int status, const std::string& body) {
+            const json all = status == 200 ? json::parse(body, nullptr, false) : json();
+            if (all.is_object() && all.contains("cards") && all["cards"].is_array())
+                broadcast({{"type", "cards"}, {"cards", all["cards"]}});
+        });
     } else if (command == "printed_recent") {
         send_recent();
     } else if (command == "printed_ai_status" || command == "printed_ai_connect" || command == "printed_ai_disconnect" || command == "printed_plan_start" || command == "printed_plan_stop") {
@@ -2054,6 +2069,45 @@ void PrintedHub::clear_job()
 // Copies the waiting file to the printer and tells the pages how it goes:
 //   {type: "send", state: "uploading", sent, total} | "uploaded" | "failed" (error) | "cancelled"
 // Starting the print is the page's next step (POST /api/print, answered by hubcore.js).
+void PrintedHub::calibration_opened(const std::string& kind)
+{
+    m_cal_pending    = kind;
+    m_cal_pending_at = std::chrono::steady_clock::now();
+}
+
+// A print is going to the printer in use: if it is a calibration test, that printer's "Last run" date for it is today
+// (Ian, Dec 13: it was kept when Run was pressed on Home, sent or not). The plate says which test it is; the
+// temperature tower does not say, so Home's last Run counts for it, within three hours.
+void PrintedHub::calibration_sent()
+{
+    std::string kind;
+    switch (wxGetApp().plater()->fff_print().calib_mode()) {
+    case CalibMode::Calib_PA_Line:
+    case CalibMode::Calib_PA_Pattern:
+    case CalibMode::Calib_PA_Tower:
+    case CalibMode::Calib_Auto_PA_Line: kind = "pressure_advance"; break;
+    case CalibMode::Calib_Flow_Rate: kind = "flow_ratio"; break;
+    case CalibMode::Calib_Temp_Tower: kind = "temperature"; break;
+    case CalibMode::Calib_Vol_speed_Tower: kind = "max_volumetric"; break;
+    case CalibMode::Calib_Retraction_tower: kind = "retraction"; break;
+    default: break;
+    }
+    if (kind.empty() && m_cal_pending == "temperature" && std::chrono::steady_clock::now() - m_cal_pending_at < std::chrono::hours(3))
+        kind = m_cal_pending;
+    m_cal_pending.clear();
+    if (kind.empty())
+        return;
+    if (!m_data.contains("store") || !m_data["store"].is_object())
+        m_data["store"] = json::object();
+    json runs  = calruns_in(m_data["store"]);
+    runs[kind] = static_cast<double>(std::time(nullptr));
+    m_data["store"]["calruns"] = runs.dump();
+    save();
+    broadcast({{"type", "store"}, {"key", "calruns"}, {"value", m_data["store"]["calruns"]}});
+    records_send(m_data, m_data["store"]);
+    BOOST_LOG_TRIVIAL(info) << "printed: a calibration test was sent (" << kind << "); its date is kept for this printer";
+}
+
 void PrintedHub::start_upload()
 {
     if (!m_job.is_object() || m_job_file.empty() || m_upload || m_k2_upload || m_k2_again)
@@ -2063,6 +2117,7 @@ void PrintedHub::start_upload()
         broadcast({{"type", "send"}, {"state", "failed"}, {"error", "No printer is set up."}});
         return;
     }
+    calibration_sent();
     if (is_k2()) {
         start_k2_upload(text_of(m_data, "host"), remote, false);
         return;
@@ -2214,8 +2269,12 @@ void PrintedHub::look_for_printers()
             on_gui([this, p] {
                 heard(p);
                 // kept: the name the account keeps for this printer (a returning member sees it named).
+                // A Creality the account still keeps under its old address-made serial is the same printer.
+                std::string kept = PrintedAccount::get().printer_name_kept(p.serial);
+                if (kept.empty() && p.creality)
+                    kept = PrintedAccount::get().printer_name_kept("creality-" + p.host);
                 const json entry = {{"host", p.host}, {"serial", p.serial}, {"model", p.model}, {"name", p.name}, {"lan_only", p.lan_only},
-                                    {"maker", p.creality ? "creality" : "bambu"}, {"kept", PrintedAccount::get().printer_name_kept(p.serial)}};
+                                    {"maker", p.creality ? "creality" : "bambu"}, {"kept", kept}};
                 for (auto& known : m_found) {
                     if (text_of(known, "serial") == p.serial) {
                         if (known == entry)
@@ -2229,12 +2288,28 @@ void PrintedHub::look_for_printers()
                     return;
                 m_found.push_back(entry);
                 broadcast({{"type", "found"}, {"printers", m_found}});
-                // A saved Creality kept without its serial (before it was taken at connect): it is this one.
+                // A saved Creality kept without its serial, or with the old address-made one: it is this one. It takes its real
+                // serial; the account moves its name to it, and its history and calibration dates go to the account under it.
                 bool named = false;
+                const bool real = p.creality && p.serial.rfind("creality-", 0) != 0;
                 auto fill = [&](json& sp) {
-                    if (p.creality && text_of(sp, "serial").empty() && text_of(sp, "host") == p.host && printed_is_creality(text_of(sp, "model"))) {
-                        sp["serial"] = p.serial;
-                        named        = true;
+                    const std::string was = text_of(sp, "serial");
+                    if (!p.creality || text_of(sp, "host") != p.host || !printed_is_creality(text_of(sp, "model")) ||
+                        !(was.empty() || (real && was.rfind("creality-", 0) == 0)))
+                        return;
+                    sp["serial"] = p.serial;
+                    named        = true;
+                    if (!was.empty()) {
+                        PrintedAccount& account = PrintedAccount::get();
+                        std::string     name    = account.printer_name_kept(was);
+                        if (name.empty() && sp.contains("store"))
+                            name = named_in(sp["store"]);
+                        if (!name.empty())
+                            account.printer_named(p.serial, name, text_of(sp, "model"));
+                        account.printer_named(was, "", ""); // the old key is let go
+                        if (sp.contains("store") && sp["store"].is_object())
+                            records_send(sp, sp["store"]);
+                        BOOST_LOG_TRIVIAL(info) << "printed: a Creality now goes by its own serial (" << text_of(sp, "model") << ")";
                     }
                 };
                 fill(m_data);
