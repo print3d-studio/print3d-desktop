@@ -9,6 +9,10 @@ namespace GUI {
 // has no pages of its own for these yet. The code stays; only the doors are closed.
 inline constexpr bool printed_upstream_extras = false;
 
+// printed: Orca's old-style question windows (wxWidgets dialogs that ask during an ordinary step) are not shown; the
+// choice a beginner would make is taken instead (Ian: no old-style pop-ups anywhere in PRINT3D).
+inline constexpr bool printed_no_old_dialogs = true;
+
 // printed's own version (the engine underneath keeps upstream's numbering), and where the app
 // asks whether a newer one is out: latest.json (PrintedUpdater.hpp), on printed's site or, if it is
 // not there, with the newest release on GitHub. Nothing about the user or the computer is sent.

@@ -308,6 +308,7 @@
 #include "../Utils/OrcaCloudServiceAgent.hpp"
 #include "StepMeshDialog.hpp"
 #include "GeometryImportDialog.hpp"
+#include "PrintedPolicy.hpp"
 #include "libslic3r/Format/ImportNames.hpp"
 #include "libslic3r/Utils.hpp"
 #include <stdexcept>
@@ -10424,7 +10425,8 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
 
         bool new_model_auto_drop = true;
         int single_object_answer = false;
-        if (ask_multi) {
+        // PRINT3D: no old-style question here; several files load as separate objects, dropped to the plate.
+        if (ask_multi && !printed_no_old_dialogs) {
             RichMessageDialog dlg(q, _L("Load these files as a single object with multiple parts?\n"),
                 _L("An object with multiple parts was detected"), wxICON_QUESTION | wxYES_NO);
 

@@ -1,4 +1,5 @@
 #include "GeometryImportDialog.hpp"
+#include "PrintedPolicy.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -243,7 +244,9 @@ bool show_geometry_import_options(wxWindow* parent, const std::string& format, G
     if (options.chosen)
         return true;
     options.chosen = true;
-    if (!options.show_dialog)
+    // PRINT3D: no old-style windows (Ian, Dec 13: this one came up on every calibration). The saved choices, or Orca's
+    // defaults (keep the file's names), apply without asking.
+    if (!options.show_dialog || printed_no_old_dialogs)
         return true;
 
     // One choice per format applies to all of its files in this import operation.

@@ -372,7 +372,9 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (o.needs_code) line = '<span class="dot off"></span>Needs Its Access Code';
     else if (!c || !c.on) line = '<span class="dot off"></span>' + (c ? "Offline" : "Connecting");
     else if (c.mode === "needs") line = '<span class="bad">Needs You \u00b7 ' + esc(c.job) + '</span>';
-    else if (c.mode === "printing" || c.mode === "ready" || c.mode === "paused") {
+    // Getting ready (heating, levelling): the printer's own words and no percentage, until it really prints.
+    else if (c.mode === "ready") line = esc(c.label || "Getting Ready") + " \u00b7 " + esc(c.job);
+    else if (c.mode === "printing" || c.mode === "paused") {
       line = (c.mode === "paused" ? "Paused" : "Printing") + " \u00b7 " + esc(c.job) + (c.left > 0 && c.mode !== "paused" ? " \u00b7 " + mins(c.left / 60) + " left" : "");
       right = '<div class="pct">' + (c.pct || 0) + '<span style="font-family:Inter,sans-serif;font-size:12px">%</span></div>';
       bar = '<div class="mini"><i style="width:' + (c.pct || 0) + '%"></i></div>';
