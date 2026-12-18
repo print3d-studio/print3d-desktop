@@ -7,7 +7,8 @@
    NEVER write a colour straight into a page: take the name nearest to it here, or it will vanish in one of the two.
    Not themed on purpose: filament colours, the camera picture and what lies on it, the printer drawings (bottom of this file). */
 :root,html[data-theme="dark"]{
-  --glass:linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.018));
+  /* Flat, like Apple's dark materials: a soft white sheen this faint breaks into visible steps (Ian, Dec 18). */
+  --glass:linear-gradient(rgba(255,255,255,0.045),rgba(255,255,255,0.045));
   --glass-lift:inset 0 1px 0 rgba(255,255,255,0.14),0 30px 70px rgba(0,0,0,0.6);
   --tile:linear-gradient(160deg,#2B2E31,#1A1C1E);
   --page:linear-gradient(transparent,transparent);

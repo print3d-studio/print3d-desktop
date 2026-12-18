@@ -6,6 +6,9 @@ nav[aria-label="Main"]{display:none!important}
 html,body{height:100%;overflow:hidden;-webkit-user-select:none;user-select:none;cursor:default}
 body>div:first-of-type{height:100vh!important;min-height:0!important;padding:4px 16px 16px!important;
   background:radial-gradient(620px 480px at 30% 50%,var(--gl-ff8a3d-080),transparent 70%),radial-gradient(520px 420px at 92% 22%,var(--gl-5be38a-055),transparent 70%),var(--page),var(--bg-050607)!important}
+/* Dark: the page glows drawn ahead of time with dither (no rings; scripts/printed_glow.py), on their own layer. */
+html[data-theme="dark"] body,html[data-theme="dark"] body>div:first-of-type{background:transparent!important}
+html[data-theme="dark"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(glow-printer.png) 0 0/100% 100% no-repeat;will-change:transform}
 body>div:first-of-type>div{height:100%!important;min-height:0!important;max-width:none!important}
 .g12{flex:1 1 auto!important;min-height:0!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:14px!important;align-items:stretch}
 .g12>.c5{order:1;grid-column:span 5!important}

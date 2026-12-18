@@ -12,6 +12,10 @@
 :root{--bg:var(--bg-050607);--tx:var(--tx-f4f5f5);--mu:var(--tx-a3a9ad);--dim:var(--tx-6f767b);--gr:var(--tx-5be38a);--rd:var(--tx-ff6b5e);--am:var(--tx-f5b759);--hl:var(--bd-w-100);--hl2:var(--bd-w-140);--sunk:var(--bg-k-280)}
 html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
 body{background-image:radial-gradient(700px 500px at 60% 55%,var(--gl-5be38a-070),transparent 70%),radial-gradient(600px 420px at 100% 100%,var(--gl-ff8a3d-050),transparent 70%),var(--page)}
+/* Dark: the same two glows, drawn ahead of time with dither so they never show rings (scripts/printed_glow.py).
+   On their own layer, so the page redrawing never has to redraw them. */
+html[data-theme="dark"] body{background:transparent}
+html[data-theme="dark"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(glow-page.png) 0 0/100% 100% no-repeat;will-change:transform}
 .ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .glass{border-radius:22px;background:var(--glass);border:1px solid var(--hl);box-shadow:var(--glass-lift)}
 .lab{font-family:Michroma,sans-serif;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}

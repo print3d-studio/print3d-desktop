@@ -193,6 +193,8 @@ html,body{height:100%;background:var(--bg);font-family:Inter,-apple-system,"Sego
     }
     // The filament box's slots in a row of four; external spools centred on a row of their own.
     var box = slots.filter(function(x){ return !x.ext; }), out = slots.filter(function(x){ return x.ext; }).concat(P3DBridge.spools.empties(s)).sort(function(a, b){ return a.n - b.n; });
+    // An empty slot of the box still shows, greyed, like an empty external position (Ian, Dec 18: A4 went missing).
+    if (box.length || (P3DBridge.info() || {}).ams) box = [0, 1, 2, 3].map(function(i){ return box.filter(function(x){ return x.n === i; })[0] || { n: i, slot: "A" + (i + 1), empty: true }; });
     $("slots").innerHTML = (box.length ? box : out).map(tile).join("");
     $("slots").classList.toggle("ext", !box.length);
     $("eslots").innerHTML = box.length ? out.map(tile).join("") : "";

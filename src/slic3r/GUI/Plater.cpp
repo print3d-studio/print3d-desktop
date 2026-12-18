@@ -16742,8 +16742,39 @@ void Plater::load_project(wxString const& filename2,
 
     // printed: files from the internet carry the printer they were made for. The one to prepare for is the one the
     // user has. After this function: the project counts as "loading" until it returns.
+    // Ask first (Ian, Dec 18: a MakerWorld kit set up for a P1S and PETG printed PLA far too hot on his X2D).
+    // Sync To My Printer moves the file onto the user's printer and the filament loaded; closing the window
+    // leaves it as it came. "Don't ask again" makes the sync silent from then on.
     if (!res.empty() && PrintedHub::get().has_printer() && !PrintedHub::get().prepares_live())
-        CallAfter([this] { printed_use_live_printer(true); });
+        CallAfter([this] {
+            AppConfig* cfg = wxGetApp().app_config;
+            if (cfg->get("printed_sync_file_printer") != "always") {
+                const Preset& made = wxGetApp().preset_bundle->printers.get_edited_preset();
+                std::string   from = made.config.has("printer_model") ? made.config.opt_string("printer_model") : std::string();
+                if (from.empty())
+                    from = made.name;
+                std::string mine;
+                for (const auto& pr : PrintedHub::get().saved_printers())
+                    if (pr.value("live", false))
+                        mine = pr.value("name", std::string());
+                // TRN %1% is the printer a downloaded file was set up for ("Bambu Lab P1S"), %2% the name of the user's printer.
+                const wxString msg = mine.empty() ?
+                    from_u8((boost::format(_u8L("This file was set up for a %1%. Sync it to your printer so it prints with your printer's settings "
+                                                "and the filament you have loaded.")) % from).str()) :
+                    from_u8((boost::format(_u8L("This file was set up for a %1%. Sync it to %2% so it prints with your printer's settings "
+                                                "and the filament you have loaded.")) % from % mine).str());
+                MessageDialog dlg(this, msg, _L("Made For A Different Printer"), wxOK | wxICON_INFORMATION);
+                dlg.SetButtonLabel(wxID_OK, _L("Sync To My Printer"), true);
+                dlg.show_dsa_button(_L("Don't ask again"));
+                dlg.Layout();
+                dlg.Fit();
+                if (dlg.ShowModal() != wxID_OK)
+                    return;
+                if (dlg.get_checkbox_state())
+                    cfg->set("printed_sync_file_printer", "always");
+            }
+            printed_use_live_printer(true);
+        });
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << __LINE__ << " load project done";
 }
