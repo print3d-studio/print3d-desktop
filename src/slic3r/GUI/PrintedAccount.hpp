@@ -103,6 +103,9 @@ public:
     static std::string    printer_key(const std::string& serial);
     // What this computer files the signed-in account's put-away printers under: a hash of its email, "" when signed out.
     std::string vault_key() const;
+    // Chat With Us: one POST to the relay's /v1/chat/... with this computer's key when signed in (the conversation is
+    // the account's), else as a guest (the body carries the app's own chat key). `done` runs on the GUI thread.
+    void chat(const std::string& path, const nlohmann::json& body, std::function<void(unsigned status, const nlohmann::json& body)> done);
 
 private:
     PrintedAccount() = default;

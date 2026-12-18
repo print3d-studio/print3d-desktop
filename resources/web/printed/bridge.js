@@ -286,6 +286,7 @@ window.P3D_DRAWBOX = function (k, b) { return !/^(none|one|ht)$/.test(b) && (b =
       else if (m.type === "update") { update = m.update || null; if (typeof window.P3DUpdate === "function") window.P3DUpdate(update); }
       else if (m.type === "reload") { location.reload(); }
       else if (m.type === "found") { if (typeof window.P3DFound === "function") window.P3DFound(m.printers || []); }
+      else if (m.type === "chat") { if (typeof window.P3DChat === "function") window.P3DChat(m); }
     },
     post: post,
     // The menu of saved printers, opened under an element (a second call closes it).

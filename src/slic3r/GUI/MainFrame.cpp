@@ -2433,6 +2433,33 @@ bool MainFrame::get_remembered_print_select(PrintSelectType& out) const
     return false;
 }
 
+// printed: Chat With Us (chat.html) in a small window of its own at the top right of PRINT3D. One at a time: the button
+// brings it back to the front when it is already open.
+static wxDialog* s_printed_chat = nullptr;
+static void printed_open_chat(wxWindow* parent)
+{
+    if (s_printed_chat != nullptr) {
+        s_printed_chat->Show();
+        s_printed_chat->Raise();
+        return;
+    }
+    auto* dlg = new wxDialog(parent, wxID_ANY, _L("Chat With Us"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+    dlg->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
+    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(new PrintedWebPage(dlg, "chat.html"), 1, wxEXPAND);
+    dlg->SetSizer(sizer);
+    dlg->SetClientSize(dlg->FromDIP(wxSize(400, 640)));
+    dlg->SetMinClientSize(dlg->FromDIP(wxSize(340, 420)));
+    const wxRect frame = parent->GetScreenRect();
+    dlg->SetPosition(wxPoint(frame.GetRight() - dlg->GetSize().x - dlg->FromDIP(16), frame.GetTop() + dlg->FromDIP(96)));
+    dlg->Bind(wxEVT_CLOSE_WINDOW, [dlg](wxCloseEvent&) {
+        s_printed_chat = nullptr;
+        dlg->Destroy();
+    });
+    s_printed_chat = dlg;
+    dlg->Show();
+}
+
 wxBoxSizer* MainFrame::create_side_tools()
 {
     enable_multi_machine = wxGetApp().is_enable_multi_machine();
@@ -2509,6 +2536,19 @@ wxBoxSizer* MainFrame::create_side_tools()
     sizer->Add(FromDIP(9), 0, 0, 0, 0);
     // Last, so it sits right beside the gear (Slice and Print are hidden on Home).
     sizer->Add(m_new_project_btn, 0, wxALIGN_CENTER_VERTICAL);
+    sizer->Add(FromDIP(10), 0, 0, 0, 0);
+    // printed: Chat With Us, on every page, drawn like the gear beside it (Ian, 2026-12-18).
+    auto* chat_btn = new Button(this, wxString(), "p3d_chat", wxNO_BORDER, 18);
+    chat_btn->SetCornerRadius(FromDIP(20));
+    chat_btn->SetMinSize(FromDIP(wxSize(40, 40)));
+    chat_btn->SetBackgroundColour(StateColor::darkModeColorFor(wxColour(5, 6, 7)));
+    chat_btn->SetBackgroundColor(StateColor(std::pair{wxColour(40, 41, 42), (int) StateColor::Hovered},
+                                            std::pair{wxColour(22, 23, 24), (int) StateColor::Normal}));
+    chat_btn->SetBorderWidth(1);
+    chat_btn->SetBorderColor(StateColor(std::pair{wxColour(40, 41, 42), (int) StateColor::Normal}));
+    chat_btn->SetToolTip(_L("Chat With Us"));
+    chat_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { printed_open_chat(this); });
+    sizer->Add(chat_btn, 0, wxALIGN_CENTER_VERTICAL);
     sizer->Add(FromDIP(10), 0, 0, 0, 0);
 
     sizer->Layout();

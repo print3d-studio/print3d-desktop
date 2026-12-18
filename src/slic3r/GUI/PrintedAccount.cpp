@@ -613,6 +613,13 @@ void PrintedAccount::call(const char* method, const std::string& path, const jso
         .perform();
 }
 
+void PrintedAccount::chat(const std::string& path, const json& body, std::function<void(unsigned, const json&)> done)
+{
+    if (path != "/v1/chat/send" && path != "/v1/chat/poll")
+        return;
+    call("POST", path, body, [done](unsigned status, const json& answer) { done(status, answer); });
+}
+
 void PrintedAccount::ask_code(const std::string& email)
 {
     if (m_busy)

@@ -1633,6 +1633,41 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_contact") {
         // Settings > About: a new email to PRINT3D's support address (fixed here, never from the page).
         wxLaunchDefaultBrowser("mailto:support@tryprint3d.com?subject=PRINT3D%20" + wxString::FromUTF8(printed_version));
+    } else if (command == "printed_chat") {
+        // Chat With Us (chat.html): a message to Ian, or a question for his replies, passed to the relay. A guest's
+        // conversation is found by this computer's own random chat key, made once and kept in the app's settings.
+        const std::string op = text_of(data, "op");
+        if (op != "send" && op != "poll")
+            return;
+        auto*       cfg   = wxGetApp().app_config;
+        std::string guest = cfg->get("printed_chat_key");
+        if (guest.size() != 64) {
+            std::random_device rd;
+            static const char* digits = "0123456789abcdef";
+            guest.clear();
+            for (int i = 0; i < 64; ++i)
+                guest += digits[rd() % 16];
+            cfg->set("printed_chat_key", guest);
+        }
+        json body = data.contains("body") && data["body"].is_object() ? data["body"] : json::object();
+        body["guest"]  = guest;
+        if (op == "send") {
+            // What Ian sees beside the message: this app's version and computer are said here, not by the page.
+            json ctx = body.contains("ctx") && body["ctx"].is_object() ? body["ctx"] : json::object();
+            ctx["app"] = std::string("PRINT3D ") + printed_version;
+#if defined(__APPLE__)
+            ctx["os"] = "Mac";
+#elif defined(_WIN32)
+            ctx["os"] = "Windows";
+#else
+            ctx["os"] = "Linux";
+#endif
+            body["ctx"] = ctx;
+        }
+        const int seq  = data.contains("seq") && data["seq"].is_number_integer() ? data["seq"].get<int>() : 0;
+        PrintedAccount::get().chat("/v1/chat/" + op, body, [this, op, seq](unsigned status, const json& answer) {
+            broadcast({{"type", "chat"}, {"op", op}, {"seq", seq}, {"status", static_cast<int>(status)}, {"body", answer}});
+        });
     } else if (command == "printed_maint_guide") {
         // Settings > Maintenance: the maker's own maintenance guide for this kind of printer. Only these addresses,
         // picked by a short key; nothing from the page is opened as it is.
