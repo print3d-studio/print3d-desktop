@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <climits>
 #include <ctime>
+#include <map>
 #include <cstdlib>
 #include <vector>
 #include <cstddef>
@@ -1631,6 +1632,23 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_contact") {
         // Settings > About: a new email to PRINT3D's support address (fixed here, never from the page).
         wxLaunchDefaultBrowser("mailto:support@tryprint3d.com?subject=PRINT3D%20" + wxString::FromUTF8(printed_version));
+    } else if (command == "printed_maint_guide") {
+        // Settings > Maintenance: the maker's own maintenance guide for this kind of printer. Only these addresses,
+        // picked by a short key; nothing from the page is opened as it is.
+        static const std::map<std::string, const char*> guides = {
+            {"x2d", "https://wiki.bambulab.com/en/x2d/maintenance/periodic-maintenance"},
+            {"h2", "https://wiki.bambulab.com/en/h2/maintenance/period-maintenance"},
+            {"x1", "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"},
+            {"p1", "https://wiki.bambulab.com/en/p1/maintenance/p1p-maintenance"},
+            {"a1", "https://wiki.bambulab.com/en/a1/maintenance/basic-maintenance"},
+            {"a1mini", "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"},
+            {"k2", "https://wiki.creality.com/en/k2-flagship-series/k2/maintenance-tips"},
+            {"k1", "https://wiki.creality.com/en/k1-flagship-series/k1c/maintenance-tips"},
+            {"ender", "https://wiki.creality.com/en/ender-series/ender-3-v3-ke/maintenance"},
+            {"cfs", "https://wiki.creality.com/en/cfs/maintenance-tips"}};
+        const auto g = guides.find(text_of(data, "guide"));
+        if (g != guides.end())
+            wxLaunchDefaultBrowser(wxString::FromUTF8(g->second));
     } else if (command == "printed_find") {
         // A setup screen is showing: listen for printers announcing themselves for a while
         // longer (the screen asks again every few seconds while it is open), and say what

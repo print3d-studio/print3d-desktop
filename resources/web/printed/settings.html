@@ -210,6 +210,99 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
 .plans #pro-get{height:44px;padding:0 28px;justify-content:center;background:var(--bg-gn-140);border-color:var(--bd-gn-600);color:var(--tx);font-weight:600}
 .plans #pro-get:hover{background:var(--bg-gn-220)}
 .plans #pro-after{text-wrap:balance}
+
+/* Maintenance and Stats (care.js; Ian, Dec 18). Task rows follow Home's Calibration rows. */
+.hdr{display:flex;align-items:flex-end;gap:12px}
+.ppick{position:relative;display:flex;align-items:center;gap:10px;height:46px;padding:0 12px 0 6px;border-radius:999px;background:var(--bg-w-060);border:1px solid var(--hl);cursor:pointer;font-size:13.5px;font-weight:600;white-space:nowrap}
+.ppick:hover{border-color:var(--bd-w-220)}.ppick.one{cursor:default;padding-right:16px}.ppick.one:hover{border-color:var(--hl)}
+.ppick .pic,.mmenu .pic{width:34px;height:34px;border-radius:50%;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;overflow:hidden;flex:none}
+.ppick .pic svg,.mmenu .pic svg{width:30px;height:30px}
+.ppick .cv{color:var(--mu);display:flex}
+.mmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:15;min-width:230px;padding:8px;border-radius:20px;background:var(--bg-15181a);border:1px solid var(--bd-w-140);box-shadow:0 18px 40px var(--sh-k-650)}
+.mmenu .mi{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:14px;font-size:13.5px;font-weight:500;cursor:pointer;border:1px solid transparent}
+.mmenu .mi:hover{background:var(--bg-w-070)}.mmenu .mi.on{background:var(--bg-w-080);border-color:var(--bd-w-160)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .sg{height:34px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;color:var(--tx-d0d4d7);border:1px solid var(--hl);background:var(--bg-w-040);cursor:pointer;white-space:nowrap}
+.seg .sg.on{background:var(--bg-w-140);border-color:var(--bd-w-280);color:var(--tx);font-weight:600}
+.mtop{display:flex;align-items:center;gap:16px;padding:16px 18px}
+.mtop .pic{width:84px;height:84px;border-radius:18px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
+.mtop .pic svg{width:72px;height:72px}
+.mtop .n{font-size:15.5px;font-weight:600}.mtop .s{font-size:12.5px;color:var(--mu);margin-top:3px}
+.mtop .nums{margin-top:10px;align-items:flex-end}.mtop .nums .v{font-size:16px}
+.mtop .live{display:inline-flex;align-items:center;gap:6px;margin-left:10px;height:22px;padding:0 9px;border-radius:999px;background:var(--bg-5be38a-120);color:var(--tx-6ef09a);font-size:11.5px;font-weight:500;vertical-align:middle}.mtop .live i{width:6px;height:6px;border-radius:50%;background:var(--dt-5be38a)}.mtop .live.off{background:var(--bg-w-070);color:var(--mu)}.mtop .live.off i{background:var(--dim)}
+.sum{margin-left:auto;display:flex;gap:10px;flex:none}
+.sb{width:118px;padding:12px 14px;border-radius:16px;background:var(--sunk);border:1px solid var(--hl);display:flex;flex-direction:column;gap:7px}
+.sb .v{font-family:Michroma,sans-serif;font-size:22px;line-height:1}
+.sb .t{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:6px}.sb .t i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.sb.am{border-color:var(--bd-f5b759-450,rgba(245,183,89,.45))}.sb.am .v{color:var(--am)}.sb.am i{background:var(--am)}
+.sb.so i{background:var(--tx-d0d4d7)}.sb.ok i{background:var(--dt-5be38a)}
+.tasks{padding:14px 18px 6px}
+.tasks .hd{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.tasks .hd .src{margin-left:auto;font-size:12px;color:var(--dim)}
+.tr{display:flex;align-items:center;gap:13px;padding:11px 0;border-top:1px solid var(--bd-w-060)}
+.tr:first-child{border-top:none}
+.tr .ci{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--bg-w-050);border:1px solid var(--hl);color:var(--mu);flex-shrink:0}
+.tr.due .ci{color:var(--am);border-color:rgba(245,183,89,.35);background:rgba(245,183,89,.07)}
+.tr .tx{min-width:0;flex:1}
+.tr .n{font-size:14px;font-weight:500}.tr .s{font-size:12px;color:var(--mu);margin-top:3px}
+.tr .bar{height:4px;border-radius:9px;background:var(--tk-w-080);margin-top:8px;width:340px;max-width:100%;overflow:hidden}
+.tr .bar i{display:block;height:100%;border-radius:9px;background:var(--tk-5be38a)}.tr .bar i.am{background:var(--am)}
+.st2{flex:none;width:120px;display:flex;justify-content:flex-end}
+.pl{height:26px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;font-size:12px;font-weight:600;white-space:nowrap}
+.pl.am{background:var(--bg-f5b759-140);color:var(--tx-f5b759)}
+.pl.so{background:var(--bg-w-070);color:var(--tx-d0d4d7);font-weight:500}
+.pl.ok{background:var(--bg-5be38a-140);color:var(--tx-6ef09a)}
+.pl.nd{background:transparent;border:1px solid var(--hl);color:var(--mu);font-weight:500}
+.tr .acts{flex:none;display:flex;gap:8px;align-items:center}
+.pen{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg-w-050);border:1px solid var(--hl);color:var(--mu);cursor:pointer}
+.pen:hover{border-color:var(--bd-w-300);color:var(--tx)}
+.foot{font-size:12px;color:var(--dim);text-align:center}
+.foot .lnk{margin-left:6px}
+.modal .sheet.wide{width:520px;align-items:stretch;gap:12px;padding:24px 26px 22px}
+.sheet .tp{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.sheet .tp .pic{width:70px;height:70px;border-radius:16px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center}
+.sheet .tp .pic svg{width:60px;height:60px}
+.sheet .ld{font-size:13px;color:var(--mu);line-height:1.5;text-align:center;text-wrap:balance}.sheet .ld b{color:var(--tx);font-weight:600}
+.bigin{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:2px}
+.bigin input{width:150px;height:52px;border-radius:14px;border:1px solid var(--bd-5be38a-600);background:var(--sunk);color:var(--tx);font-family:Michroma,sans-serif;font-size:22px;text-align:center;outline:none;-webkit-user-select:text;user-select:text}
+.bigin span{font-size:14px;color:var(--mu)}
+.fld{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--bd-w-070)}
+.fld .t{font-size:13.5px}.fld .d{font-size:11.5px;color:var(--mu);margin-top:2px;text-wrap:balance}
+.fld .r{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.fld input{height:36px;border-radius:10px;border:1px solid var(--hl2);background:var(--sunk);color:var(--tx);font:inherit;font-size:14px;padding:0 10px;outline:none;text-align:center;-webkit-user-select:text;user-select:text}
+.fld .unit{font-size:13px;color:var(--mu);min-width:40px}
+.sheet .row2 .btn{font-size:14px}
+.sheet .lnk{text-align:center;align-self:center}
+.sheet .del{align-self:center}
+#ed-nin{height:40px;border-radius:12px;border:1px solid var(--bd-5be38a-600);background:var(--sunk);color:var(--tx);font:inherit;font-size:14px;padding:0 12px;outline:none;text-align:center;width:100%;-webkit-user-select:text;user-select:text}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{padding:16px 18px;display:flex;flex-direction:column;gap:9px}
+.tile .v{font-family:Michroma,sans-serif;font-size:28px;line-height:1}
+.tile .v small{font-family:Inter,sans-serif;font-size:14px;color:var(--mu);margin-left:4px}
+.tile .s{font-size:12px;color:var(--mu)}.tile .s b{font-weight:600}
+.two{flex:1;min-height:300px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+.chart{padding:16px 18px;display:flex;flex-direction:column;position:relative}
+.chart .hd{display:flex;align-items:center}
+.chart .hd .seg{margin-left:auto}.chart .hd .seg .sg{height:28px;padding:0 11px;font-size:12px}
+.bars{flex:1;display:flex;align-items:flex-end;gap:10px;margin-top:16px;min-height:170px;padding-bottom:22px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;position:relative}
+.bars .b i{display:block;width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,var(--tk-5be38a),rgba(91,227,138,.45))}
+.bars .b.lo i{background:var(--tk-w-140)}
+.bars .b span{position:absolute;bottom:-20px;font-size:10.5px;color:var(--dim);white-space:nowrap}
+.bars .b em{font-style:normal;font-size:11px;color:var(--mu)}
+.chart .empty{position:absolute;inset:60px 18px 40px;display:grid;place-items:center;font-size:13px;color:var(--mu);text-align:center;text-wrap:balance}
+.byp{padding:16px 18px;overflow:auto}
+.pp{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--bd-w-060)}
+.pp:first-child{border-top:none}
+.pp .pic{width:46px;height:46px;border-radius:13px;background:var(--sunk);border:1px solid var(--hl);display:grid;place-items:center;flex:none}
+.pp .pic svg{width:40px;height:40px}
+.pp .tx{flex:1;min-width:0}.pp .n{font-size:14px;font-weight:600}.pp .s{font-size:12px;color:var(--mu);margin-top:3px}
+.pp .share{height:4px;border-radius:9px;background:var(--tk-w-080);margin-top:8px;overflow:hidden}.pp .share i{display:block;height:100%;background:var(--tk-5be38a);border-radius:9px}
+.cols{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.cl{display:flex;align-items:center;gap:10px;font-size:13px}
+.cl .sw{width:16px;height:16px;border-radius:50%;border:1px solid var(--bd-w-220);flex:none}
+.cl .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cl .g{color:var(--mu);font-size:12px;flex:none}
+.cl .ln{flex:2;height:4px;border-radius:9px;background:var(--tk-w-080);overflow:hidden}.cl .ln i{display:block;height:100%;background:var(--mu);opacity:.55}
 .hide{display:none!important}
 </style>
 </head>
@@ -220,6 +313,8 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div role="button" tabindex="0" class="ni on" data-pg="general"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>General</div>
     <div role="button" tabindex="0" class="ni hide" data-pg="pro" id="ni-plan"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/></svg>Plan</div>
     <div role="button" tabindex="0" class="ni" data-pg="printers"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg>Printer</div>
+    <div role="button" tabindex="0" class="ni" data-pg="maint" onclick="window.P3DCareDraw&&setTimeout(P3DCareDraw,0)"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9l-8 8a2.1 2.1 0 0 1-3-3l8-8a4 4 0 0 0-1.9-1.9z"/><path d="M15 3.5a4 4 0 0 1 5.5 5.5l-2.4-.6-.6-2.4z"/></svg>Maintenance</div>
+    <div role="button" tabindex="0" class="ni" data-pg="stats" onclick="window.P3DCareDraw&&setTimeout(P3DCareDraw,0)"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Stats</div>
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
     <div role="button" tabindex="0" class="ni nipro hide" id="tier" data-pg="pro" aria-label="Your plan"><img id="tier-wm" src="logo-wordmark.svg" alt="PRINT3D"></div>
@@ -313,6 +408,53 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
       <div class="glass card hide" id="pnone"><div class="note">No printer yet. Add one and it shows up here.</div></div>
       <div class="glass away hide" id="away"><span>Control and view your printer remotely from your phone.</span><div role="button" tabindex="0" class="btn" data-act="gopro" style="height:34px;padding:0 16px;font-size:13px">Get PRINT3D Pro</div></div>
     </div>
+    <div class="pg" id="pg-maint">
+      <div class="hdr"><div><h1>MAINTENANCE</h1><div class="lead">Keep each printer running well. PRINT3D counts the hours and tells you when something is due.</div></div>
+        <div style="flex:1"></div>
+        <div style="position:relative"><div role="button" tabindex="0" class="ppick" id="mt-pick" data-care="menu"></div><div class="mmenu hide" id="mt-menu"></div></div></div>
+      <div class="glass card hide" id="mt-none"><div class="note">Add a printer and its maintenance shows up here.</div></div>
+      <div id="mt-has" style="display:flex;flex-direction:column;gap:12px">
+      <div class="glass mtop">
+        <div class="pic" id="mt-pic"></div>
+        <div style="min-width:0">
+          <div class="n"><span id="mt-name"></span><span class="live" id="mt-live"></span></div>
+          <div class="s" id="mt-model"></div>
+          <div class="nums"><div><div class="lab">Hours Run</div><div class="v" id="mt-hours"></div></div><div><div class="lab">Filament Used</div><div class="v" id="mt-fil"></div></div><div><div class="lab">Counting Since</div><div class="v" id="mt-since"></div></div><div class="edit" role="button" tabindex="0" data-care="setup">Edit</div></div>
+        </div>
+        <div class="sum" id="mt-sum">
+          <div class="sb am"><div class="v" id="mt-n-am">0</div><div class="t"><i></i>Due Now</div></div>
+          <div class="sb so"><div class="v" id="mt-n-so">0</div><div class="t"><i></i>Due Soon</div></div>
+          <div class="sb ok"><div class="v" id="mt-n-ok">0</div><div class="t"><i></i>All Good</div></div>
+        </div>
+      </div>
+      <div class="glass card hide" id="mt-off" style="text-align:center;padding:26px"><div class="note" style="margin-bottom:14px">Tell PRINT3D how many hours this printer has printed, and it keeps track of what's due.</div><div role="button" tabindex="0" class="btn" data-care="setup" style="height:40px;padding:0 20px;font-size:14px">Set Up Maintenance</div></div>
+      <div class="glass tasks" id="mt-tasks">
+        <div class="hd"><div class="lab">Tasks</div><div class="src" id="mt-src"></div><div role="button" tabindex="0" class="btn" id="mt-guide" data-care="guide" style="height:30px;padding:0 12px;font-size:12px">Full Guide</div><div role="button" tabindex="0" class="btn" data-care="add" style="height:30px;padding:0 12px;font-size:12px"><svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M12 5v14M5 12h14"/></svg>Add Task</div></div>
+        <div id="mt-list"></div>
+      </div>
+      <div class="foot">Due dates follow your printer. Print more and they come sooner.<span role="button" tabindex="0" class="lnk" data-care="showall">Show Hidden Tasks</span></div>
+      </div>
+    </div>
+    <div class="pg" id="pg-stats">
+      <div class="hdr"><div><h1>STATS</h1><div class="lead">What your printers have made since you started using PRINT3D.</div></div>
+        <div style="flex:1"></div><div class="seg" id="stt-seg"></div></div>
+      <div class="glass card hide" id="stt-none"><div class="note">Add a printer and what it prints is counted here.</div></div>
+      <div id="stt-has" style="display:flex;flex-direction:column;gap:12px;flex:1">
+      <div class="tiles">
+        <div class="glass tile"><div class="lab">Prints</div><div class="v" id="stt-prints"></div><div class="s" id="stt-prints-s"></div></div>
+        <div class="glass tile"><div class="lab">Print Hours</div><div class="v" id="stt-hours"></div><div class="s" id="stt-hours-s"></div></div>
+        <div class="glass tile"><div class="lab">Filament Used</div><div class="v" id="stt-fil"></div><div class="s" id="stt-fil-s"></div></div>
+        <div class="glass tile"><div class="lab">Success Rate</div><div class="v" id="stt-rate"></div><div class="s" id="stt-rate-s"></div></div>
+      </div>
+      <div class="two">
+        <div class="glass chart"><div class="hd"><div class="lab" id="stt-ttl">Prints Per Week</div><div class="seg" id="stt-mseg"></div></div>
+          <div class="bars" id="stt-bars"></div><div class="empty hide" id="stt-empty">Prints show up here as PRINT3D sees them finish.</div></div>
+        <div class="glass byp"><div class="lab">By Printer</div><div id="stt-byp"></div>
+          <div class="lab" style="margin-top:14px">Top Colors</div><div class="cols" id="stt-cols"></div></div>
+      </div>
+      <div class="foot">Only prints PRINT3D saw are counted. Printed before?<span role="button" tabindex="0" class="lnk" data-care="earlier">Add Earlier Hours</span></div>
+      </div>
+    </div>
     <div class="pg on" id="pg-general">
       <div><h1>GENERAL</h1><div class="lead">How PRINT3D looks and behaves on this computer.</div></div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Appearance</div>
@@ -360,6 +502,25 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   <div class="row2" id="pair-ask"><div role="button" tabindex="0" class="btn" data-act="pair-close">Not Now</div><div role="button" tabindex="0" class="btn green" data-act="pair-show">Show Code</div></div>
   <div class="row2 hide" id="pair-mng"><div role="button" tabindex="0" class="btn" id="pair-more" data-act="pair-show">Pair Another</div><div role="button" tabindex="0" class="btn green" data-act="pair-close">Done</div></div>
   <div role="button" tabindex="0" class="btn hide" id="pair-done" data-act="pair-close" style="height:40px;padding:0 26px">Done</div>
+</div></div>
+<div class="modal hide" id="m-setup"><div class="glass sheet wide">
+  <div class="tp"><div class="pic" id="su-pic"></div><h2>SET UP MAINTENANCE</h2>
+    <div class="ld">How many hours has <b id="su-name"></b> printed so far? <span id="su-lead"></span></div></div>
+  <div class="hsteps" id="su-steps"></div>
+  <div class="bigin"><input id="su-h" inputmode="decimal" maxlength="7" aria-label="Print hours"><span>hours</span></div>
+  <div class="hnote">PRINT3D counts on from here. Every task starts fresh today, and you can change any of them later.</div>
+  <div class="row2"><div role="button" tabindex="0" class="btn" id="su-skip" data-care="setup-skip">Skip</div><div role="button" tabindex="0" class="btn green" data-care="setup-save">Start Counting</div></div>
+</div></div>
+<div class="modal hide" id="m-edit"><div class="glass sheet wide">
+  <div class="tp"><h2 id="ed-title">EDIT TASK</h2><div class="ld" id="ed-name"></div><input id="ed-nin" maxlength="48" placeholder="Task Name" aria-label="Task name"></div>
+  <div style="display:flex;justify-content:center"><div class="seg" id="ed-kinds"></div></div>
+  <div>
+    <div class="fld" id="ed-every" style="border-top:none"><div><div class="t">Repeat Every</div><div class="d" id="ed-maker"></div></div><div class="r"><input id="ed-n" inputmode="decimal" maxlength="6" style="width:72px"><span class="unit" id="ed-unit">Days</span></div></div>
+    <div class="fld"><div><div class="t">Last Done</div><div class="d">Pick the day, or leave it on today.</div></div><div class="r"><input id="ed-last" maxlength="20" style="width:150px"></div></div>
+  </div>
+  <div class="row2"><div role="button" tabindex="0" class="btn" data-care="edit-cancel">Cancel</div><div role="button" tabindex="0" class="btn green" data-care="edit-save">Save</div></div>
+  <div role="button" tabindex="0" class="lnk" id="ed-reset" data-care="edit-reset">Use The Maker's Schedule</div>
+  <div role="button" tabindex="0" class="del" id="ed-remove" data-care="edit-remove">Hide This Task</div>
 </div></div>
 <div class="modal hide" id="si-modal"><div class="glass sheet" id="si-slot"><h2>SIGN IN</h2></div></div>
 </div>
@@ -730,7 +891,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + name);
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
   }
-  if (/^#(ai|pro|printers|general|about)$/.test(location.hash)) openSection(location.hash.slice(1));
+  if (/^#(ai|pro|printers|maint|stats|general|about)$/.test(location.hash)) openSection(location.hash.slice(1));
   // Home's "Connect Your AI" opens this page on its AI section.
   window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { openSection("pro"); if (!acctNow().signed_in) { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
@@ -840,5 +1001,6 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
   setInterval(function(){ if (askedAi && $("pg-ai").classList.contains("on") && !document.hidden && acctNow().signed_in) P3DBridge.post("printed_account_links", {}); }, 30000);
 })();
 </script>
+<script src="care.js"></script>
 </body>
 </html>
