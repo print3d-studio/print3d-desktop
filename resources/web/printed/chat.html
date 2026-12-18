@@ -96,7 +96,8 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   window.P3DAi = function(m){ var a = m && m.ai && m.ai.account; signed = !!(a && a.signed_in); $("mailrow").classList.toggle("hide", signed); };
   // Asked every 2 seconds while the window is open; it also says whether the person is typing right now.
   function typing(){ return Date.now() - keyAt < 4000 && !!$("txt").value.trim(); }
-  function poll(){ if (document.hidden) return; P3DBridge.post("printed_chat", {op: "poll", seq: ++seq, body: {after: last, typing: typing()}}); }
+  // While they type, the unsent text goes along too, so Ian can start on an answer (said in the Privacy Policy).
+  function poll(){ if (document.hidden) return; var on = typing(); P3DBridge.post("printed_chat", {op: "poll", seq: ++seq, body: {after: last, typing: on, draft: on ? $("txt").value.slice(0, 4000) : ""}}); }
   function send(){
     var t = $("txt").value.trim();
     if ((!t && !image) || sending) return;
