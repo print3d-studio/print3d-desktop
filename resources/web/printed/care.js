@@ -318,7 +318,28 @@
     if ($("pg-maint") && $("pg-maint").classList.contains("on")) drawMaint();
     if ($("pg-stats") && $("pg-stats").classList.contains("on")) drawStats();
   }
+  // Home shows the Usage numbers and the top of the Maintenance list from the same data.
+  function summary(n){
+    var p = printers().filter(function(x){ return x.live; })[0]; if (!p) return null;
+    var r = load().printers[p.id], sch = tasksFor(p.model, p.ams);
+    if (!r) return { name: p.name, setup: false, due: 0, rows: [] };
+    var rows = sch.tasks.map(function(t){ var own = (r.tasks || {})[t.id] || {}; return { t: t, own: own, s: status(t, own, p) }; })
+      .concat((r.extra || []).map(function(x){ var own = (r.tasks || {})[x.id] || {}; own.every = { kind: x.kind, n: x.n }; return { t: T(x.id, "task", x.name, x.kind, x.n, ""), own: own, s: status(T(x.id, "task", x.name, x.kind, x.n, ""), own, p) }; }))
+      .filter(function(x){ return !x.own.off; });
+    rows.sort(function(a, b){ var o = {am: 0, so: 1, ok: 2, nd: 3}; return (o[a.s.cls] - o[b.s.cls]) || (b.s.p - a.s.p); });
+    return { name: p.name, setup: true, due: rows.filter(function(x){ return x.s.cls === "am"; }).length,
+      rows: rows.slice(0, n || 3).map(function(x){ return { icon: I[x.t.icon] || I.task, name: x.t.name, every: every(x.t, x.own).every, pill: x.s.pill, cls: x.s.cls }; }) };
+  }
+  function totals(){
+    var ps = printers(), lib = {}, g = 0;
+    try { lib = JSON.parse((window.P3DHub && P3DHub.handle("GET", "/api/library", "").body) || "{}") || {}; } catch (e) {}
+    (lib.items || []).forEach(function(i){ g += Number(i.used) || 0; });
+    return { prints: ps.reduce(function(a, p){ return a + p.prints; }, 0), hours: ps.reduce(function(a, p){ return a + p.hours; }, 0), grams: g };
+  }
+  window.P3DCare = { summary: summary, totals: totals };
+  var inSettings = !!$("pg-maint");
   window.P3DCareDraw = function(){ lastKey = ""; lastStats = ""; if (window.P3DBridge) P3DBridge.post("printed_recent", {}); draw(); };
+  if (!inSettings) return;
   setInterval(function(){ if (!document.hidden) draw(); }, 3000);
   setTimeout(function(){ if (window.P3DCareDraw) P3DCareDraw(); }, 600);
   document.addEventListener("click", function(e){

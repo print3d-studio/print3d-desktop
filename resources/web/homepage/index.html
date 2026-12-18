@@ -113,6 +113,28 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
 .dot.off{background:var(--dim);box-shadow:none}
 .pill{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 
+/* Usage, and Calibration and Maintenance sharing one card with tabs (Ian, Dec 18). */
+.use{padding:14px 18px;flex:none}
+.use .hd{display:flex;align-items:center}.use .hd .more{margin-left:auto;font-size:12px;color:var(--mu);cursor:pointer}.use .hd .more:hover{color:var(--tx)}
+.use .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.use .t{padding:10px 12px;border-radius:14px;background:var(--bg-w-045);border:1px solid var(--hl)}
+.use .t .v{font-family:Michroma,sans-serif;font-size:17px;line-height:1;white-space:nowrap}.use .t .v small{font-family:Inter,sans-serif;font-size:11px;color:var(--mu);margin-left:3px}
+.use .t .k{font-size:11px;color:var(--mu);margin-top:6px}
+.cal .top{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.cal .top .for{margin-left:auto;font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+.tabs{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--sunk);border:1px solid var(--hl);flex:none}
+.tabs .tb{height:28px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mu);cursor:pointer;white-space:nowrap}
+.tabs .tb:hover{color:var(--tx)}.tabs .tb.on{background:var(--bg-w-140);color:var(--tx);font-weight:600}
+.tabs .tb i{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;font-size:11px;font-weight:600;background:var(--bg-f5b759-140);color:var(--tx-f5b759)}
+#calrows,#mtrows{flex:1;min-height:0;display:flex;flex-direction:column}
+#calrows .cr:nth-child(n+4){display:none}
+#calrows .cr:first-child,#mtrows .cr:first-child{border-top:none}
+.cal .cr .pl{height:24px;padding:0 10px;border-radius:999px;display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;white-space:nowrap;margin-left:auto;flex:none}
+.pl.am{background:var(--bg-f5b759-140);color:var(--tx-f5b759)}.pl.so{background:var(--bg-w-070);color:var(--tx-d0d4d7);font-weight:500}.pl.ok{background:var(--bg-5be38a-140);color:var(--tx-6ef09a)}.pl.nd{border:1px solid var(--hl);color:var(--mu);font-weight:500}
+.cal .cr.due .ci{color:var(--tx-f5b759);border-color:var(--bd-f5b759-450,rgba(245,183,89,.45))}
+.cfoot{flex:none;padding-top:9px;border-top:1px solid var(--bd-w-060);display:flex;justify-content:center;font-size:12.5px;color:var(--mu)}
+.cfoot span{cursor:pointer}.cfoot span:hover{color:var(--tx)}
+#allgrid .cal{grid-column:1 / -1;max-width:640px;flex:none}#allgrid .cal .cr{display:flex!important;flex:none}
 .hide{display:none!important}
 .pill.main{background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a)}.pill.main:hover{background:var(--bg-5be38a-220);border-color:var(--bd-5be38a-800)}
 </style>
@@ -147,6 +169,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
       <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a)" id="upgo">Update</div></div></div>
     <div class="glass pc" id="printers"><div class="lab">Printers</div><div id="plist"></div></div>
+    <div class="glass use" id="usage"><div class="hd"><div class="lab">Usage</div><div role="button" tabindex="0" class="more" data-tab="settings" data-then="stats">All Stats ›</div></div><div class="g"><div class="t"><div class="v" id="u-prints">0</div><div class="k">Prints</div></div><div class="t"><div class="v" id="u-hours">0</div><div class="k">Print Hours</div></div><div class="t"><div class="v" id="u-fil">0</div><div class="k">Filament</div></div></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:var(--tx-d0d4d7);background:var(--bg-w-050);border:1px solid var(--bd-w-140)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
       <b>Add Your First Printer</b><span>It takes about a minute.</span>
@@ -154,12 +177,16 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     </div>
     <div class="glass pc"><div class="lab">AI</div><div id="ailist"><div class="note">Checking.</div></div></div>
     <div role="button" tabindex="0" class="glass pc hide" id="getpro" data-tab="settings" data-then="pro" style="flex:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 18px"><img src="logo-wordmark-pro.svg" alt="PRINT3D Pro" style="height:11px"><span role="button" tabindex="0" id="getpro-go" data-tab="settings" data-then="signin" style="margin-left:auto;height:32px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--tx-f4f5f5);background:var(--bg-w-070);border:1px solid var(--bd-w-140)">Sign In</span></div>
-    <div class="glass cal"><div style="display:flex;align-items:baseline;margin-bottom:4px"><div class="lab">Calibration</div><div id="calfor" style="margin-left:auto;font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%"></div></div>
+    <div class="glass cal"><div class="top"><div class="tabs"><div role="button" tabindex="0" class="tb on" data-ctab="cal">Calibration</div><div role="button" tabindex="0" class="tb" data-ctab="mt">Maintenance<i class="hide" id="mtdue"></i></div></div><div class="for" id="calfor"></div></div>
+      <div id="calrows">
       <div role="button" class="cr" data-cal="flow_ratio"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M8 12h8"/></svg></div><div><div class="n">Flow Rate</div><div class="s">Makes Walls The Right Thickness</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="pressure_advance"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div><div><div class="n">Line Sharpness</div><div class="s">Crisp Corners At Speed</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="temperature"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></div><div><div class="n">Temperature</div><div class="s">Best Heat For A New Filament</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="retraction"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></div><div><div class="n">Retraction</div><div class="s">Stops Stringing Between Parts</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div role="button" class="cr" data-cal="max_volumetric"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M4 20l7-7M4 20v-5M4 20h5M20 4l-7 7M20 4v5M20 4h-5"/></svg></div><div><div class="n">Max Speed</div><div class="s">How Fast This Filament Can Flow</div></div><div class="go">Run<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      </div>
+      <div id="mtrows" class="hide"></div>
+      <div class="cfoot"><span role="button" tabindex="0" id="calmore" data-all="calibration">All Calibration Tests ›</span><span role="button" tabindex="0" id="mtmore" class="hide" data-tab="settings" data-then="maint">Open Maintenance ›</span></div>
     </div>
   </div>
 </div>
@@ -333,6 +360,11 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     allShown = which;
     document.getElementById("all").classList.toggle("hide", !which);
     if (!which) return;
+    if (which === "calibration") {
+      document.getElementById("alltitle").textContent = "CALIBRATION";
+      document.getElementById("allgrid").innerHTML = '<div class="glass cal">' + document.getElementById("calrows").innerHTML + '</div>';
+      return;
+    }
     document.getElementById("alltitle").textContent = which === "history" ? "PRINT HISTORY" : "PROJECTS";
     var src = document.getElementById(which === "history" ? "hgrid" : "grid"), dst = document.getElementById("allgrid");
     dst.textContent = "";
@@ -493,6 +525,8 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     if (ho) { send("homepage_open_recentfile", {path: ho.getAttribute("data-open")}); return; }
     var ha = e.target.closest("[data-again]");
     if (ha) { send("printed_print_again", {file: ha.getAttribute("data-again")}); return; }
+    var ct = e.target.closest("[data-ctab]");
+    if (ct) { careTab = ct.getAttribute("data-ctab"); showCare(); return; }
     var va = e.target.closest("[data-all]");
     if (va) { showAll(va.getAttribute("data-all")); return; }
     if (e.target.closest("[data-ptoggle]") || e.target.closest("[data-pclose]")) { pOpen = !pOpen && !!e.target.closest("[data-ptoggle]"); showPrinter(); return; }
@@ -509,6 +543,26 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   });
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
+  // Usage and Maintenance (care.js works the numbers out; Settings has the full pages).
+  var careTab = "cal", lastCare = "";
+  function showCare(){
+    var C = window.P3DCare; if (!C) return;
+    var tt = C.totals(), sm = C.summary(3);
+    document.getElementById("u-prints").textContent = tt.prints;
+    document.getElementById("u-hours").innerHTML = Math.round(tt.hours) + "<small>h</small>";
+    document.getElementById("u-fil").innerHTML = tt.grams >= 1000 ? (Math.round(tt.grams / 100) / 10) + "<small>kg</small>" : Math.round(tt.grams) + "<small>g</small>";
+    var tabs = document.querySelectorAll("[data-ctab]"); for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("on", tabs[i].getAttribute("data-ctab") === careTab);
+    document.getElementById("calrows").classList.toggle("hide", careTab !== "cal"); document.getElementById("calmore").classList.toggle("hide", careTab !== "cal");
+    document.getElementById("mtrows").classList.toggle("hide", careTab !== "mt"); document.getElementById("mtmore").classList.toggle("hide", careTab !== "mt");
+    var due = sm && sm.due ? sm.due : 0, b = document.getElementById("mtdue"); b.textContent = due; b.classList.toggle("hide", !due);
+    var key = JSON.stringify(sm); if (key === lastCare) return; lastCare = key;
+    function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+    document.getElementById("mtrows").innerHTML = !sm ? '<div class="note">Add a printer and its maintenance shows up here.</div>' :
+      !sm.setup ? '<div role="button" class="cr" data-tab="settings" data-then="maint"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9l-8 8a2.1 2.1 0 0 1-3-3l8-8a4 4 0 0 0-1.9-1.9z"/></svg></div><div><div class="n">Set Up Maintenance</div><div class="s">PRINT3D Tells You What Is Due</div></div><div class="go">Start<svg class="ic" viewBox="0 0 24 24" width="13" height="13"><path d="M9 6l6 6-6 6"/></svg></div></div>' :
+      sm.rows.map(function(r){ return '<div role="button" class="cr' + (r.cls === "am" ? " due" : "") + '" data-tab="settings" data-then="maint"><div class="ci"><svg class="ic" viewBox="0 0 24 24" width="17" height="17">' + r.icon + '</svg></div><div><div class="n">' + esc(r.name) + '</div><div class="s">' + esc(r.every.replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); })) + '</div></div><span class="pl ' + r.cls + '">' + esc(r.pill) + '</span></div>'; }).join("");
+  }
+  setInterval(function(){ if (!document.hidden) showCare(); }, 4000);
+  setTimeout(showCare, 800);
   showProjects([]);
   send("get_recent_projects");
   // Also through printed's own channel (PrintedHub::send_recent), which also tells Home when a
@@ -517,5 +571,6 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
   if (window.P3DBridge) P3DBridge.watch(function(){ if (!window.__askedRecent) { window.__askedRecent = true; P3DBridge.post("printed_recent", {}); } });
 })();
 </script>
+<script src="../printed/care.js"></script>
 </body>
 </html>
