@@ -71,6 +71,8 @@ namespace GUI {
 using json = nlohmann::json;
 namespace fs = boost::filesystem;
 
+void printed_open_chat(wxWindow* parent); // MainFrame.cpp: Chat With Us in its own window
+
 namespace {
 
 fs::path data_file() { return fs::path(data_dir()) / "printed" / "printer.json"; }
@@ -1633,6 +1635,10 @@ void PrintedHub::on_message(const std::string& text)
     } else if (command == "printed_contact") {
         // Settings > About: a new email to PRINT3D's support address (fixed here, never from the page).
         wxLaunchDefaultBrowser("mailto:support@tryprint3d.com?subject=PRINT3D%20" + wxString::FromUTF8(printed_version));
+    } else if (command == "printed_chat_open") {
+        // Settings > Support > Start Chat.
+        if (wxGetApp().mainframe != nullptr)
+            printed_open_chat(wxGetApp().mainframe);
     } else if (command == "printed_chat") {
         // Chat With Us (chat.html): a message to Ian, or a question for his replies, passed to the relay. A guest's
         // conversation is found by this computer's own random chat key, made once and kept in the app's settings.

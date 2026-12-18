@@ -321,6 +321,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     <div role="button" tabindex="0" class="ni" data-pg="stats" onclick="window.P3DCareDraw&&setTimeout(P3DCareDraw,0)"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Stats</div>
     <div role="button" tabindex="0" class="ni" data-pg="ai"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>AI</div>
     <div role="button" tabindex="0" class="ni" data-pg="about"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>About</div>
+    <div role="button" tabindex="0" class="ni" data-pg="support"><svg class="ic" viewBox="0 0 24 24" width="17" height="17"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 20.5 11.5z"/></svg>Support</div>
     <div role="button" tabindex="0" class="ni nipro hide" id="tier" data-pg="pro" aria-label="Your plan"><img id="tier-wm" src="logo-wordmark.svg" alt="PRINT3D"></div>
   </div>
   <div class="main">
@@ -477,14 +478,18 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
         <div class="row"><div><div class="t">Slicer Settings</div><div class="d">Units, language, and everything else from the slicer.</div></div><div class="r"><div role="button" class="btn" data-act="prefs">Open</div></div></div>
       </div>
     </div>
+    <div class="pg" id="pg-support">
+      <div><h1>SUPPORT</h1><div class="lead">Something not working, or have an idea? We're here.</div></div>
+      <div class="glass card"><div class="lab" style="margin-bottom:4px">Get In Touch</div>
+        <div class="row"><div><div class="t">Chat With Us</div><div class="d">Message us right here. We usually reply within a few hours.</div></div><div class="r"><div role="button" tabindex="0" class="btn" data-act="chat">Start Chat</div></div></div>
+        <div class="row"><div><div class="t">Email Us</div><div class="d">support@tryprint3d.com</div></div><div class="r"><div role="button" tabindex="0" class="btn" data-act="contact">Email Us</div></div></div>
+      </div>
+    </div>
     <div class="pg" id="pg-about">
       <div><h1>ABOUT</h1><div class="lead">Your version, updates, and the license.</div></div>
       <div class="glass card" style="display:flex;align-items:center;gap:16px;padding:22px 24px"><div style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em">PRINT3D</div><span class="badge" id="ab-ver">Version</span></div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">Updates</div>
         <div class="row"><div><div class="t" id="up-t">Check For Updates</div><div class="d" id="up-d">PRINT3D also checks by itself when you open it.</div></div><div class="r"><div role="button" tabindex="0" class="btn" data-act="update" id="up-b">Check Now</div></div></div>
-      </div>
-      <div class="glass card"><div class="lab" style="margin-bottom:4px">Contact</div>
-        <div class="row"><div><div class="t">Help And Feedback</div><div class="d">Questions, problems or ideas: support@tryprint3d.com</div></div><div class="r"><div role="button" class="btn" data-act="contact">Email Us</div></div></div>
       </div>
       <div class="glass card"><div class="lab" style="margin-bottom:4px">License</div>
         <div class="row"><div><div class="t">Free Software</div><div class="d">PRINT3D is published under the GNU AGPL v3, and so is its source code.</div></div></div>
@@ -895,7 +900,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     var pgs = document.querySelectorAll(".pg"); for (var j = 0; j < pgs.length; j++) pgs[j].classList.toggle("on", pgs[j].id === "pg-" + name);
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
   }
-  if (/^#(ai|pro|printers|maint|stats|general|about)$/.test(location.hash)) openSection(location.hash.slice(1));
+  if (/^#(ai|pro|printers|maint|stats|general|about|support)$/.test(location.hash)) openSection(location.hash.slice(1));
   // Home's "Connect Your AI" opens this page on its AI section.
   window.P3DAction = (function (prev) { return function (name) { if (name === "settings_ai") openSection("ai"); else if (name === "settings_maint" || name === "settings_stats") { openSection(name.slice(9)); if (window.P3DCareDraw) P3DCareDraw(); } else if (name === "settings_pro") openSection("pro"); else if (name === "settings_signin") { openSection("pro"); if (!acctNow().signed_in) { wantPlan = false; proMsg = ""; step = "email"; showAi(); setTimeout(function(){ $("si-e").focus(); }, 0); } } else if (typeof prev === "function") prev(name); }; })(window.P3DAction);
   document.addEventListener("click", function(e){
@@ -949,6 +954,7 @@ img.wmi{height:11px;display:block;margin:3px 0 5px}
     else if (act === "pair-close") pairClose();
     else if (act === "update") { if (!a.classList.contains("off")) P3DBridge.post("printed_update", { "do": (P3DBridge.update() || {}).version ? "show" : "check" }); }
     else if (act === "contact") P3DBridge.post("printed_contact", {});
+    else if (act === "chat") P3DBridge.post("printed_chat_open", {});
     else if (act === "phones-manage") { if (!a.classList.contains("off")) phonesManage(); }
     else if (act === "phone-name") { phoneSave(); phEdit = a.getAttribute("data-id"); phDraft = (phonesOf(acctNow()).filter(function(d){ return d.id === phEdit; })[0] || {}).name || "iPhone"; showAi(); }
     else if (act === "phone-name-save") { phoneSave(); showAi(); }
