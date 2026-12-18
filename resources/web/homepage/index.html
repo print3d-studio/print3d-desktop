@@ -169,7 +169,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
       <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div style="flex:1;min-width:0"><div id="uptitle" style="font-size:14.5px;font-weight:600"></div><div class="note" id="upnote" style="margin-top:2px"></div></div>
       <div style="height:34px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;background:var(--bg-5be38a-140);border:1px solid var(--bd-5be38a-600);color:var(--tx-6ef09a)" id="upgo">Update</div></div></div>
     <div class="glass pc" id="printers"><div class="lab">Printers</div><div id="plist"></div></div>
-    <div class="glass use" id="usage"><div class="hd"><div class="lab">Usage</div><div role="button" tabindex="0" class="more" data-tab="settings" data-then="stats">All Stats ›</div></div><div class="g"><div class="t"><div class="v" id="u-prints">0</div><div class="k">Prints</div></div><div class="t"><div class="v" id="u-hours">0</div><div class="k">Print Hours</div></div><div class="t"><div class="v" id="u-fil">0</div><div class="k">Filament</div></div></div></div>
+    <div class="glass use" id="usage"><div class="hd"><div class="lab">Usage</div><div role="button" tabindex="0" class="more" data-tab="settings" data-then="stats">All Stats ›</div></div><div class="g"><div class="t"><div class="v" id="u-prints">0</div><div class="k">Prints<span class="qi" id="u-prints-q" data-qtip="">?</span></div></div><div class="t"><div class="v" id="u-hours">0</div><div class="k">Print Hours<span class="qi" id="u-hours-q" data-qtip="">?</span></div></div><div class="t"><div class="v" id="u-fil">0</div><div class="k">Filament<span class="qi" id="u-fil-q" data-qtip="">?</span></div></div></div></div>
     <div class="glass emp hide" id="noprinter" style="flex:none;padding:24px">
       <div style="width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:var(--tx-d0d4d7);background:var(--bg-w-050);border:1px solid var(--bd-w-140)"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7 7h10M8 17h8"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg></div>
       <b>Add Your First Printer</b><span>It takes about a minute.</span>
@@ -550,6 +550,7 @@ h1{font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing
     var tt = C.totals(), sm = C.summary(3);
     document.getElementById("u-prints").textContent = tt.prints;
     document.getElementById("u-hours").innerHTML = Math.round(tt.hours) + "<small>h</small>";
+    ["prints", "hours", "fil"].forEach(function(k){ document.getElementById("u-" + k + "-q").setAttribute("data-qtip", k === "fil" ? tt.tips.grams : tt.tips[k]); });
     document.getElementById("u-fil").innerHTML = tt.grams >= 1000 ? (Math.round(tt.grams / 100) / 10) + "<small>kg</small>" : Math.round(tt.grams) + "<small>g</small>";
     var tabs = document.querySelectorAll("[data-ctab]"); for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("on", tabs[i].getAttribute("data-ctab") === careTab);
     document.getElementById("calrows").classList.toggle("hide", careTab !== "cal"); document.getElementById("calmore").classList.toggle("hide", careTab !== "cal");

@@ -281,6 +281,7 @@
     sel.forEach(function(p){ prints += p.prints; failed += Math.min(p.failed, p.prints); hours += p.hours; if (p.since) since = Math.min(since, p.since); log = log.concat(p.log.map(function(h){ var c = {}; for (var k in h) c[k] = h[k]; c.who = p.id; return c; })); });
     var grams = 0, money = 0, ppk = Number(lib.price_per_kg) || 0;
     sel.forEach(function(p){ grams += p.grams; }); money = grams / 1000 * ppk;
+    var tp = tips(sel); ["prints", "hours", "fil"].forEach(function(k){ var q = $("stt-" + k + "-q"); if (q) q.setAttribute("data-qtip", k === "fil" ? tp.grams : tp[k]); });
     $("stt-prints").textContent = prints;
     $("stt-prints-s").innerHTML = '<b style="color:var(--tx-6ef09a)">' + (prints - failed) + ' Done</b> \u00b7 ' + failed + " Didn't Finish";
     $("stt-hours").innerHTML = Math.round(hours) + "<small>h</small>";
@@ -333,9 +334,37 @@
     var ps = printers(), lib = {}, g = 0;
     try { lib = JSON.parse((window.P3DHub && P3DHub.handle("GET", "/api/library", "").body) || "{}") || {}; } catch (e) {}
     ps.forEach(function(p){ g += p.grams; });
-    return { prints: ps.reduce(function(a, p){ return a + p.prints; }, 0), hours: ps.reduce(function(a, p){ return a + p.hours; }, 0), grams: g };
+    var t = { prints: ps.reduce(function(a, p){ return a + p.prints; }, 0), hours: ps.reduce(function(a, p){ return a + p.hours; }, 0), grams: g };
+    t.tips = tips(ps);
+    return t;
   }
-  window.P3DCare = { summary: summary, totals: totals };
+  // The words behind the "?" next to Prints, Print Hours and Filament: since when each one is counted.
+  function tips(ps){
+    var since = 0, typed = false;
+    ps.forEach(function(p){ if (p.since && (!since || p.since < since)) since = p.since; if (p.lifetime) typed = true; });
+    var d = since ? mdy(since) : mdy(now());
+    var counted = "PRINT3D started counting on " + d + ", when it first connected to " + (ps.length > 1 ? "your printers" : "your printer") + ".";
+    var own = typed ? "Includes the totals you typed in from your printer's screen. " + counted : counted;
+    return { prints: own, hours: own, grams: counted + " Filament used before then isn't included." };
+  }
+  // One floating label for every [data-qtip] on the page, so a card's edges never cut it off.
+  (function(){
+    var box = null;
+    function show(el){
+      if (!box) { box = document.createElement("div"); box.style.cssText = "position:fixed;z-index:9999;max-width:240px;padding:9px 11px;border-radius:10px;background:rgba(24,24,26,.97);border:1px solid rgba(255,255,255,.12);color:#eee;font:12px/1.4 Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none"; document.body.appendChild(box); }
+      box.textContent = el.getAttribute("data-qtip") || ""; box.style.display = "block";
+      var r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+      var x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8;
+      if (y < 8) y = r.bottom + 8;
+      box.style.left = x + "px"; box.style.top = y + "px";
+    }
+    document.addEventListener("mouseover", function(e){ var el = e.target.closest && e.target.closest("[data-qtip]"); if (el) show(el); });
+    document.addEventListener("mouseout", function(e){ var el = e.target.closest && e.target.closest("[data-qtip]"); if (el && box && !el.contains(e.relatedTarget)) box.style.display = "none"; });
+    var st = document.createElement("style");
+    st.textContent = ".qi{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;border-radius:50%;border:1px solid currentColor;font:600 9px/1 Inter,sans-serif;opacity:.55;cursor:help;vertical-align:1px}.qi:hover{opacity:1}";
+    document.head.appendChild(st);
+  })();
+  window.P3DCare = { summary: summary, totals: totals, tips: function(){ return tips(printers()); } };
   var inSettings = !!$("pg-maint");
   window.P3DCareDraw = function(){ lastKey = ""; lastStats = ""; if (window.P3DBridge) P3DBridge.post("printed_recent", {}); draw(); };
   if (!inSettings) return;
