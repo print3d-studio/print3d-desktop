@@ -41,6 +41,9 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
 .err{font-size:12px;color:var(--tx-ff6b5e);text-align:center}
 .att{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu)}.att img{height:38px;border-radius:8px;border:1px solid var(--bd-w-140,rgba(255,255,255,.14))}
 .att span{cursor:pointer;text-decoration:underline}
+.dots{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;border-radius:18px;border-bottom-left-radius:6px;background:var(--bg-w-070,rgba(255,255,255,.07));border:1px solid var(--bd-w-080,rgba(255,255,255,.08))}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--mu);animation:b 1.2s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 .hide{display:none!important}
 </style>
 </head>
@@ -63,7 +66,10 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   function $(id){ return document.getElementById(id); }
   function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function when(t){ var d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : d.toLocaleDateString([], {month: "short", day: "numeric"}) + ", " + d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); }
-  var shown = {}, last = 0, seq = 0, image = "", signed = null, sending = false;
+  var shown = {}, last = 0, seq = 0, image = "", signed = null, sending = false, keyAt = 0;
+  // Three dots at the bottom while PRINT3D is typing a reply.
+  var dots = el("div", "dots hide"); dots.innerHTML = "<i></i><i></i><i></i>";
+  function showDots(on){ var stick = near(); $("msgs").appendChild(dots); dots.classList.toggle("hide", !on); if (on && stick) bottom(); $("hours").lastChild.textContent = on ? "Typing…" : "Usually Replies Within A Few Hours"; }
   function store(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) {} return ""; }
   function printer(){ var i = (window.P3DBridge && P3DBridge.info()) || {}; return i.model ? (window.P3D_FULL ? P3D_FULL(i.model) : i.model) : ""; }
   function ctxLine(){ var i = (window.P3DBridge && P3DBridge.info()) || {}; return [i.version ? "PRINT3D " + i.version : "", /Mac/.test(navigator.platform) ? "Mac" : /Win/.test(navigator.platform) ? "Windows" : "", printer()].filter(Boolean).join(" · "); }
@@ -85,9 +91,12 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
     if (m.status !== 200) { if (m.op === "send") err((m.body && m.body.error) || "That did not send. Try again."); return; }
     err("");
     (m.body.msgs || []).forEach(add);
+    if (m.op === "poll") showDots(!!m.body.typing);
   };
   window.P3DAi = function(m){ var a = m && m.ai && m.ai.account; signed = !!(a && a.signed_in); $("mailrow").classList.toggle("hide", signed); };
-  function poll(){ if (document.hidden) return; P3DBridge.post("printed_chat", {op: "poll", seq: ++seq, body: {after: last}}); }
+  // Asked every 2 seconds while the window is open; it also says whether the person is typing right now.
+  function typing(){ return Date.now() - keyAt < 4000 && !!$("txt").value.trim(); }
+  function poll(){ if (document.hidden) return; P3DBridge.post("printed_chat", {op: "poll", seq: ++seq, body: {after: last, typing: typing()}}); }
   function send(){
     var t = $("txt").value.trim();
     if ((!t && !image) || sending) return;
@@ -128,14 +137,14 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   };
   $("attx").onclick = clearImage;
   $("send").onclick = send;
-  $("txt").oninput = grow;
+  $("txt").oninput = function(){ var was = typing(); keyAt = Date.now(); grow(); if (!was && typing()) poll(); };
   $("txt").onkeydown = function(e){ if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
   $("mail").value = store("p3d_chat_mail");
   function start(){
     $("ctx").textContent = ctxLine() || "PRINT3D";
     P3DBridge.post("printed_ai_status", {});
     poll();
-    setInterval(poll, 4000);
+    setInterval(poll, 2000);
     $("txt").focus();
   }
   if (window.P3DBridge && P3DBridge.watch) { var once = false; P3DBridge.watch(function(){ if (!once) { once = true; start(); } else $("ctx").textContent = ctxLine() || "PRINT3D"; }); }
