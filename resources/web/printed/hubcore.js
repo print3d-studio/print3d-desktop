@@ -77,6 +77,8 @@
     if (typeof stats.prints !== "number") stats.prints = 0;
     if (typeof stats.failed !== "number") stats.failed = 0;
     if (!Array.isArray(stats.history)) stats.history = [];
+    // Filament used on this printer since printed started following it (the history keeps only 40 prints).
+    if (typeof stats.grams !== "number") stats.grams = stats.history.reduce(function (g, h) { return g + (Number(h.grams) || 0); }, 0);
     alertStore = loadJSON("alerts", {});
     ["ignored", "cleared", "seen"].forEach(function (k) { if (!isDict(alertStore[k])) alertStore[k] = {}; });
   }
@@ -525,6 +527,7 @@
       event = true;
       // Stopped before it began printing: the percentage is still the last print's, and nothing was used.
       stats.history[stats.history.length - 1].grams = countFilament(result, p, gettingReady(ls) && t - lt < 120);
+      stats.grams += Number(stats.history[stats.history.length - 1].grams) || 0;
     }
     statsRt.t = t; statsRt.state = st;
     if (event || t - statsRt.saved > 60) { saveJSON("stats", stats); statsRt.saved = t; }
@@ -806,7 +809,7 @@
     }
     out.stats = {
       since: stats.since, hours: Math.round((stats.run / 3600.0) * 10) / 10, lifetime: !!stats.manual,
-      prints: stats.prints, failed: stats.failed, history: onePerPrint(stats.history).slice(-4).reverse(), log: onePerPrint(stats.history).reverse()
+      prints: stats.prints, failed: stats.failed, grams: Math.round(stats.grams || 0), history: onePerPrint(stats.history).slice(-4).reverse(), log: onePerPrint(stats.history).reverse()
     };
     return out;
   }

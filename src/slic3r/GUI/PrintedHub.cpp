@@ -1293,6 +1293,7 @@ json PrintedHub::others_json() const
             row["prints"]   = stats.contains("prints") && stats["prints"].is_number() ? stats["prints"].get<double>() : 0.0;
             row["since"]    = stats.contains("since") && stats["since"].is_number() ? stats["since"].get<double>() : 0.0;
             row["lifetime"] = stats.value("manual", false);
+            row["grams"]    = stats.contains("grams") && stats["grams"].is_number() ? std::round(stats["grams"].get<double>()) : 0.0;
         }
         // A Bambu Lab printer brought back from the account but never given its code on this computer: it cannot be
         // followed until it is (Home says so instead of "Connecting").

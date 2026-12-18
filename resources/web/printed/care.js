@@ -112,11 +112,11 @@
     var info = (window.P3DBridge && P3DBridge.info()) || {}, link = (window.P3DBridge && P3DBridge.link()) || {}, s = (window.P3DHub && P3DHub.state()) || {}, st = s.stats || {};
     var out = [];
     if (link.configured) out.push({ id: info.id || "live", live: true, name: s.printer_name || "My Printer", model: info.model || "", ams: !!info.ams,
-      connected: !!s.connected, hours: Number(st.hours) || 0, prints: Number(st.prints) || 0, failed: Number(st.failed) || 0, since: st.since || 0, lifetime: !!st.lifetime, log: st.log || [] });
+      connected: !!s.connected, hours: Number(st.hours) || 0, prints: Number(st.prints) || 0, failed: Number(st.failed) || 0, since: st.since || 0, lifetime: !!st.lifetime, grams: Number(st.grams) || 0, log: st.log || [] });
     (info.others || []).forEach(function(o){
       var mine = othersHist.filter(function(h){ return h.printer === (o.name || "My Printer"); });
       out.push({ id: o.id, live: false, name: o.name || "My Printer", model: o.model || "", ams: true, connected: false, hours: Number(o.hours) || 0,
-        prints: Number(o.prints) || 0, failed: mine.filter(function(h){ return h.result !== "done"; }).length, since: o.since || 0, lifetime: !!o.lifetime, log: mine });
+        prints: Number(o.prints) || 0, failed: mine.filter(function(h){ return h.result !== "done"; }).length, since: o.since || 0, lifetime: !!o.lifetime, grams: Number(o.grams) || 0, log: mine });
     });
     return out;
   }
@@ -273,22 +273,21 @@
     if (sPick !== "all" && !ps.some(function(p){ return p.id === sPick; })) sPick = "all";
     var sel = sPick === "all" ? ps : ps.filter(function(p){ return p.id === sPick; });
     var lib = {}; try { lib = JSON.parse((window.P3DHub && P3DHub.handle("GET", "/api/library", "").body) || "{}") || {}; } catch (e) {}
-    var key = JSON.stringify([sPick, sMetric, sel.map(function(p){ return [p.id, p.hours, p.prints, p.failed, p.log.length]; }), (lib.items || []).map(function(i){ return i.used; }), ps.length]);
+    var key = JSON.stringify([sPick, sMetric, sel.map(function(p){ return [p.id, p.hours, p.prints, p.failed, p.grams, p.log.length]; }), (lib.items || []).map(function(i){ return i.used; }), ps.length]);
     if (key === lastStats) return; lastStats = key;
     $("stt-seg").innerHTML = [["all", "All Printers"]].concat(ps.map(function(p){ return [p.id, p.name]; })).map(function(x){ return '<div role="button" tabindex="0" class="sg' + (x[0] === sPick ? " on" : "") + '" data-care="spick" data-id="' + esc(x[0]) + '">' + esc(x[1]) + '</div>'; }).join("");
     $("stt-seg").classList.toggle("hide", ps.length < 2);
     var prints = 0, failed = 0, hours = 0, since = now(), log = [];
     sel.forEach(function(p){ prints += p.prints; failed += Math.min(p.failed, p.prints); hours += p.hours; if (p.since) since = Math.min(since, p.since); log = log.concat(p.log.map(function(h){ var c = {}; for (var k in h) c[k] = h[k]; c.who = p.id; return c; })); });
     var grams = 0, money = 0, ppk = Number(lib.price_per_kg) || 0;
-    if (sPick === "all") (lib.items || []).forEach(function(i){ var u = Number(i.used) || 0; grams += u; money += u / 1000 * (Number(i.price) > 0 && Number(i.full) > 0 ? Number(i.price) / Number(i.full) * 1000 : ppk); });
-    else { log.forEach(function(h){ grams += Number(h.grams) || 0; }); money = grams / 1000 * ppk; }
+    sel.forEach(function(p){ grams += p.grams; }); money = grams / 1000 * ppk;
     $("stt-prints").textContent = prints;
     $("stt-prints-s").innerHTML = '<b style="color:var(--tx-6ef09a)">' + (prints - failed) + ' Done</b> \u00b7 ' + failed + " Didn't Finish";
     $("stt-hours").innerHTML = Math.round(hours) + "<small>h</small>";
     var days = Math.max(1, (now() - since) / DAY), perDay = hours / days;
     $("stt-hours-s").textContent = perDay >= 1 ? "About " + Math.round(perDay) + " hours a day" : perDay > 0 ? "About " + Math.max(1, Math.round(perDay * 7)) + " hours a week" : "Nothing yet";
     $("stt-fil").innerHTML = grams >= 1000 ? (Math.round(grams / 100) / 10) + "<small>kg</small>" : Math.round(grams) + "<small>g</small>";
-    $("stt-fil-s").textContent = money >= 1 ? "About $" + Math.round(money) + " of filament" : sPick === "all" ? "Counted off your spools" : "From the prints listed below";
+    $("stt-fil-s").textContent = money >= 1 ? "About $" + Math.round(money) + " of filament" : "Counted since " + md(since);
     $("stt-rate").innerHTML = prints ? Math.round((prints - failed) / prints * 100) + "<small>%</small>" : "\u2013";
     var recent = log.filter(function(h){ return h.end > now() - 30 * DAY; }), rd = recent.filter(function(h){ return h.result === "done"; }).length;
     $("stt-rate-s").textContent = recent.length ? rd + " of " + recent.length + " in the last 30 days" : "Prints that finished";
@@ -333,7 +332,7 @@
   function totals(){
     var ps = printers(), lib = {}, g = 0;
     try { lib = JSON.parse((window.P3DHub && P3DHub.handle("GET", "/api/library", "").body) || "{}") || {}; } catch (e) {}
-    (lib.items || []).forEach(function(i){ g += Number(i.used) || 0; });
+    ps.forEach(function(p){ g += p.grams; });
     return { prints: ps.reduce(function(a, p){ return a + p.prints; }, 0), hours: ps.reduce(function(a, p){ return a + p.hours; }, 0), grams: g };
   }
   window.P3DCare = { summary: summary, totals: totals };
