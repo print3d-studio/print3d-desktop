@@ -66,7 +66,7 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   function $(id){ return document.getElementById(id); }
   function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function when(t){ var d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : d.toLocaleDateString([], {month: "short", day: "numeric"}) + ", " + d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); }
-  var shown = {}, last = 0, seq = 0, image = "", signed = null, sending = false, keyAt = 0;
+  var shown = {}, last = 0, cut = 0, seq = 0, image = "", signed = null, sending = false, keyAt = 0;
   // Three dots at the bottom while PRINT3D is typing a reply.
   var dots = el("div", "dots hide"); dots.innerHTML = "<i></i><i></i><i></i>";
   function showDots(on){ var stick = near(); $("msgs").appendChild(dots); dots.classList.toggle("hide", !on); if (on && stick) bottom(); $("hours").lastChild.textContent = on ? "Typing…" : "Usually Replies Within A Few Hours"; }
@@ -90,6 +90,13 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
     if (m.status === 0) { err(m.op === "send" ? "PRINT3D could not reach its service. Check your internet and try again." : ""); return; }
     if (m.status !== 200) { if (m.op === "send") err((m.body && m.body.error) || "That did not send. Try again."); return; }
     err("");
+    // Ended by PRINT3D in the inbox: everything up to the cut is cleared here, so the next chat starts fresh.
+    if (typeof m.body.cut === "number" && m.body.cut > cut) {
+      cut = m.body.cut;
+      var old = Object.keys(shown).some(function(i){ return +i <= cut; });
+      if (old) { var box = $("msgs"); while (box.children.length > 2) box.removeChild(box.lastChild); shown = {}; }
+      last = Math.max(last, cut);
+    }
     (m.body.msgs || []).forEach(add);
     if (m.op === "poll") showDots(!!m.body.typing);
   };
