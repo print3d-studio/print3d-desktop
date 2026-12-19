@@ -76,7 +76,9 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   function near(){ var b = $("msgs"); return b.scrollHeight - b.scrollTop - b.clientHeight < 80; }
   function bottom(){ var b = $("msgs"); b.scrollTop = b.scrollHeight; }
   function add(m){
-    if (shown[m.id]) return; shown[m.id] = 1; last = Math.max(last, m.id);
+    if (shown[m.id]) return; shown[m.id] = 1;
+    // Each time the window opens it starts fresh (Ian, Dec 19): what was shown here once is not shown again.
+    if (m.id > last) { last = m.id; try { window.__p3dEnv.save("chat_seen", String(last)); } catch (e) {} }
     var stick = near(), side = m.ian ? "them" : "me", box = $("msgs");
     var pend = box.querySelectorAll(".wait"); for (var i = 0; i < pend.length; i++) pend[i].remove();
     if (m.text) box.appendChild(el("div", "m " + side, m.text));
@@ -149,6 +151,7 @@ textarea::placeholder,.mail input::placeholder{color:var(--dim,#6F767B)}
   $("txt").onkeydown = function(e){ if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
   $("mail").value = store("p3d_chat_mail");
   function start(){
+    try { last = Math.max(last, Number(window.__p3dEnv.load("chat_seen")) || 0); } catch (e) {}
     $("ctx").textContent = ctxLine() || "PRINT3D";
     P3DBridge.post("printed_ai_status", {});
     poll();
