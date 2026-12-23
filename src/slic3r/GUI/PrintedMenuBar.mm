@@ -54,7 +54,7 @@ void printed_menubar_install(const std::string& icon_path, std::function<void(co
         // The file is drawn at twice the size; 16 points tall, as wide as the mark is.
         const NSSize px = image.size;
         image.size      = px.height > 0 ? NSMakeSize(16.0 * px.width / px.height, 16.0) : NSMakeSize(21, 16);
-        image.template  = YES; // white on a dark menu bar, black on a light one, like the system's items
+        [image setTemplate:YES]; // white on a dark menu bar, black on a light one, like the system's items
         g_item.button.image = image;
         [image release];
     } else
