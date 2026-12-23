@@ -1,4 +1,5 @@
 #include "PrintedHub.hpp"
+#include "PrintedHelper.hpp"
 #include "PrintedTheme.hpp"
 #include "Widgets/StateColor.hpp"
 
@@ -2067,6 +2068,9 @@ void PrintedHub::on_message(const std::string& text)
             broadcast({{"type", "prefs"}, {"prefs", m_data["prefs"]}});
             call_app(command, data);
         }
+    } else if (command == "printed_helper") {
+        // The menu bar panel (PrintedHelper): its size, closing it, bringing PRINT3D forward.
+        printed_helper_message(data);
     } else {
         call_app(command, data);
     }

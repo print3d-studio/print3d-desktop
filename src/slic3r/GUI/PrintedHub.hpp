@@ -271,6 +271,7 @@ public:
     // `page` is a file name under resources/web/printed, such as "printer.html".
     PrintedWebPage(wxWindow* parent, const std::string& page);
     ~PrintedWebPage() override;
+    wxWebView* browser() const { return m_browser; }
 
 private:
     wxWebView* m_browser{nullptr};

@@ -485,6 +485,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/PrintedApi.hpp
     GUI/PrintedEasy.cpp
     GUI/PrintedEasy.hpp
+    GUI/PrintedHelper.cpp
+    GUI/PrintedHelper.hpp
     GUI/PrintedHub.cpp
     GUI/PrintedHub.hpp
     GUI/PrintedSend.cpp
@@ -953,6 +955,8 @@ if (APPLE)
             GUI/MacIME.hpp
             GUI/Accessibility/AccessibilityMac.mm
             GUI/Accessibility/AccessibilityMac.h
+            GUI/PrintedMenuBar.mm
+            GUI/PrintedMenuBar.hpp
         )
     FIND_LIBRARY(DISKARBITRATION_LIBRARY DiskArbitration)
 endif ()

@@ -113,6 +113,7 @@
 #include "Widgets/Label.hpp"
 #include "PrintedAccount.hpp"
 #include "PrintedApi.hpp"
+#include "PrintedHelper.hpp"
 #include "PrintedEasy.hpp"
 #include "PrintedHub.hpp"
 #include "PrintedSend.hpp"
@@ -524,6 +525,8 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     case GUI_App::EAppMode::Editor:
         m_taskbar_icon = std::make_unique<OrcaSlicerTaskBarIcon>(wxTBI_DOCK);
         m_taskbar_icon->SetIcon(wxIcon(Slic3r::var("OrcaSlicer-mac_256px.ico"), wxBITMAP_TYPE_ICO), SLIC3R_APP_FULL_NAME);
+        // The PRINT3D mark in the menu bar, with the printer panel under it (Ian, Dec 23).
+        printed_helper_start();
         break;
     case GUI_App::EAppMode::GCodeViewer:
         break;
@@ -1357,6 +1360,7 @@ void MainFrame::shutdown()
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "MainFrame::shutdown enter";
     m_idle.stop();
+    printed_helper_stop(); // the menu bar mark and its panel
     if (ProjectPanel* project = ProjectPanel::if_built())
         project->shutdown();
     m_plugin_pages->shutdown();
